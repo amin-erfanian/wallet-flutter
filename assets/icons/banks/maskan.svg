@@ -1,0 +1,20 @@
+<svg
+    width="1024"
+    height="1024"
+    viewBox="0 0 1024 1024"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <path
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M851.268 172.673H172.73V851.27H851.268V172.673ZM987 37H37V987.002H987V37Z"
+      fill="#E74C0A"
+    />
+    <path
+      fill-rule="evenodd"
+      clip-rule="evenodd"
+      d="M825.148 647.667V501.546L512.003 376.264L198.858 501.546V647.667L512.003 522.446L825.148 647.667Z"
+      fill="#E74C0A"
+    />
+  </svg>

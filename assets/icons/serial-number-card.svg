@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="312" height="196" viewBox="0 0 312 196" fill="none">
+    <rect width="312" height="196" rx="8" fill="url(#paint0_linear_12663_9334)" />
+    <g opacity="0.1">
+      <rect x="76" y="135" width="160" height="8" rx="4" fill="#E1445A" />
+      <rect x="84" y="149" width="145" height="6" rx="3" fill="#559DB9" />
+      <rect x="100" y="4" width="112" height="8" rx="4" fill="#559DB9" />
+      <rect x="128" y="16" width="56" height="8" rx="4" fill="#559DB9" />
+      <rect x="40" y="10" width="32" height="40" rx="16" fill="#559DB9" />
+      <rect x="40" y="110" width="32" height="40" rx="16" fill="#559DB9" />
+      <rect width="32" height="6" rx="3" transform="matrix(1 0 0 -1 256 44)" fill="#559DB9" />
+      <rect width="56" height="6" rx="3" transform="matrix(1 0 0 -1 244 58)" fill="#559DB9" />
+      <path
+        d="M244 168H300V116C300 100.536 287.464 88 272 88C256.536 88 244 100.536 244 116V168Z"
+        fill="#8ECCEE"
+      />
+      <path d="M120 172H124V192H120V172Z" fill="black" />
+      <path d="M188 172H192V192H188V172Z" fill="black" />
+      <path d="M128 172H134V192H128V172Z" fill="black" />
+      <path d="M138 172H144V192H138V172Z" fill="black" />
+      <path d="M148 172H154V192H148V172Z" fill="black" />
+      <path d="M158 172H164V192H158V172Z" fill="black" />
+      <path d="M168 172H174V192H168V172Z" fill="black" />
+      <path d="M178 172H184V192H178V172Z" fill="black" />
+      <circle cx="272" cy="22" r="12" fill="#559DB9" />
+      <rect x="32.5" y="60.5" width="47" height="39" rx="11.5" fill="#E79E54" stroke="black" />
+      <rect width="56" height="16" rx="8" transform="matrix(1 0 0 -1 244 176)" fill="#559DB9" />
+    </g>
+    <path
+      d="M30.7929 30.2929C30.4024 30.6834 30.4024 31.3166 30.7929 31.7071L37.1569 38.0711C37.5474 38.4616 38.1805 38.4616 38.5711 38.0711C38.9616 37.6805 38.9616 37.0474 38.5711 36.6569L32.9142 31L38.5711 25.3431C38.9616 24.9526 38.9616 24.3195 38.5711 23.9289C38.1805 23.5384 37.5474 23.5384 37.1569 23.9289L30.7929 30.2929ZM71 32C71.5523 32 72 31.5523 72 31C72 30.4477 71.5523 30 71 30V32ZM31.5 32H71V30H31.5V32Z"
+      fill="#DC1E1E"
+    />
+    <rect x="9" y="2" width="12" height="54" rx="6" stroke="#DC1E1E" stroke-width="2" />
+    <rect x="12" y="5" width="6" height="48" rx="3" fill="black" />
+    <defs>
+      <linearGradient
+        id="paint0_linear_12663_9334"
+        x1="-20"
+        y1="0"
+        x2="336.5"
+        y2="4.37546e-06"
+        gradientUnits="userSpaceOnUse"
+      >
+        <stop stop-color="#C4E0F6" />
+        <stop offset="0.505208" stop-color="#F4EEE5" />
+        <stop offset="1" stop-color="#C4E0F6" />
+      </linearGradient>
+    </defs>
+  </svg>

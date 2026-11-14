@@ -1,0 +1,48 @@
+// Which route shows which ported view. Each migration phase adds its screens here;
+// routes without an entry show ComingSoonView with the route title.
+import '../../components/general/premium_gift_modal.dart';
+import '../../components/general/premium_purchase_bottom_sheet.dart';
+import '../../views/auth/change_password_view.dart';
+import '../../views/tools/passcode/passcode.dart';
+import '../../views/tools/passcode/set_passcode.dart';
+import '../../views/tools/premium/premium.dart';
+import '../../views/auth/forget_password/forget_password_view.dart';
+import '../../views/auth/forget_password/reset_password_view.dart';
+import '../../views/auth/login_view.dart';
+import '../../views/auth/signup/otp_confirm_view.dart';
+import '../../views/auth/signup/signup_view.dart';
+import '../../views/intro/intro_view.dart';
+import '../../views/lock_view.dart';
+import '../../views/payment/payment_result_view.dart';
+import '../../views/tools/palette/palette.dart';
+import '../../views/tools/settings/settings.dart';
+import '../../views/tools/tools_view.dart';
+import 'route_names.dart';
+import 'routes.dart';
+
+void registerViews() {
+  sheetBuilders.addAll({
+    RouteNames.premiumPurchase: premiumPurchaseSheetPage,
+    RouteNames.setPasscode: setPasscodeSheetPage,
+    RouteNames.premiumGift: premiumGiftSheetPage,
+    RouteNames.signupPremium: signupPremiumSheetPage,
+  });
+
+  viewBuilders.addAll({
+    RouteNames.intro: (state) => const IntroView(),
+    RouteNames.palette: (state) => const PaletteView(),
+    RouteNames.settings: (state) => const SettingsView(),
+    RouteNames.login: (state) => const LoginView(),
+    RouteNames.signupView: (state) => const SignupView(),
+    RouteNames.signupConfirm: (state) => const OtpConfirmView(),
+    RouteNames.forgetPasswordView: (state) => const ForgetPasswordView(),
+    RouteNames.resetPassword: (state) => const ResetPasswordView(),
+    RouteNames.changePassword: (state) => const ChangePasswordView(),
+    RouteNames.lock: (state) => const LockView(),
+    RouteNames.tools: (state) => const ToolsView(),
+    RouteNames.premium: (state) => const PremiumView(),
+    RouteNames.passcode: (state) => const PasscodeView(),
+    RouteNames.paymentSuccess: (state) => const PaymentResultView(success: true),
+    RouteNames.paymentFailed: (state) => const PaymentResultView(success: false),
+  });
+}

@@ -1,0 +1,143 @@
+// GENERATED from client/src/constants/tools-tiles.js by js2dart.mjs. Data identical to the Vue app.
+// ignore_for_file: constant_identifier_names
+
+const DEFAULT_QUICK_ACCESS_TILE_KEYS = [
+  'loan',
+  'budget',
+  'assets',
+  'categories',
+];
+
+const MAX_QUICK_ACCESS_ITEMS = 4;
+
+const TOOLS_TILES = [
+  {
+    'title': 'تنظیمات',
+    'color': '#90a4ae',
+    'icon': 'settings',
+    'redirectUrl': 'settings',
+    'description': 'تنظیمات عمومی و ظاهری برنامه',
+    'key': 'settings',
+  },
+  {
+    'title': 'اکانت ویژه',
+    'color': '#efbf04',
+    'icon': 'premium',
+    'redirectUrl': 'premium',
+    'description': 'با پولاتو پلاس به تمامی امکانات دسترسی نامحدود داشته باش',
+    'key': 'premium',
+  },
+  {
+    'title': 'بودجه‌بندی',
+    'color': '#ba68c8',
+    'icon': 'budget',
+    'redirectUrl': 'budget',
+    'description': 'بودجه بندی ماهیانه برای کنترل مخارج',
+    'key': 'budget',
+  },
+  {
+    'title': 'منابع مالی',
+    'color': '#7986cb',
+    'icon': 'wallet',
+    'redirectUrl': 'resources',
+    'description': 'مشاهده، افزودن و ویرایش حساب و تغییر ترتیب آنها',
+    'key': 'resources',
+  },
+  {
+    'title': 'اقساط',
+    'color': '#53c5d5',
+    'icon': 'loan',
+    'redirectUrl': 'loan',
+    'description': 'ثبت تسهیلات و یادآوری پرداخت اقساط',
+    'key': 'loan',
+  },
+  {
+    'title': 'مدیریت چک',
+    'color': '#f06292',
+    'icon': 'check',
+    'redirectUrl': 'check',
+    'description': 'افزودن و مدیریت چک و یادآوری سررسید',
+    'key': 'check',
+  },
+  {
+    'title': 'بدهی و طلب',
+    'color': '#ff8a65',
+    'icon': 'deal',
+    'redirectUrl': 'debt',
+    'description': 'مدیریت و ثبت یادآور برای بدهی به دیگران یا طلب از آنها',
+    'key': 'debt',
+  },
+  {
+    'title': 'یادداشت و سررسید',
+    'color': '#a1887f',
+    'icon': 'note',
+    'redirectUrl': 'notes',
+    'description': 'ثبت یادداشت مالی و مشاهده سررسید',
+    'key': 'notes',
+  },
+  {
+    'title': 'دارایی‌ها',
+    'color': '#aed581',
+    'icon': 'assets',
+    'redirectUrl': 'assets',
+    'description': 'ثبت دارایی‌هایی مثل طلا یا بیتکوین و مشاهده ارزش آنها',
+    'key': 'assets',
+  },
+  {
+    'title': 'نرخ طلا و ارز',
+    'color': '#ffb74d',
+    'icon': 'coin',
+    'redirectUrl': 'currency',
+    'description': 'مشاهده نرخ روز انواع ارز، طلا و سهام',
+    'key': 'currency',
+  },
+  {
+    'title': 'دسته‌بندی',
+    'color': '#ff6f61',
+    'icon': 'category',
+    'redirectUrl': 'categories',
+    'description': 'مشاهده، افزودن و ویرایش دسته‌بندی‌ها',
+    'key': 'categories',
+  },
+  {
+    'title': 'بازیابی تراکنش',
+    'color': '#7fc97f',
+    'icon': 'import',
+    'redirectUrl': 'import-tx',
+    'description': 'بازیابی تراکنش‌ها از فایل اکسل، قابل استفاده جهت انتقال اطلاعات از سایر برنامه‌ها',
+    'key': 'import',
+  },
+  {
+    'title': 'رمز ورود',
+    'color': '#ffd54f',
+    'icon': 'lock',
+    'redirectUrl': 'passcode',
+    'description': 'با تعیین رمز ورود، فقط خودت به اطلاعاتت دسترسی داری',
+    'key': 'passcode',
+  },
+  {
+    'title': 'مدیریت افراد',
+    'color': '#ce93d8',
+    'icon': 'contact',
+    'redirectUrl': 'contacts',
+    'description': 'افزودن و مدیریت مخاطبین برای فعالیت‌های مشترک با افراد',
+    'key': 'contacts',
+  },
+  {
+    'title': 'پیامک‌های بانکی',
+    'color': '#ff6f61',
+    'icon': 'sms',
+    'redirectUrl': 'tx-messages',
+    'description': 'مشاهده و مدیریت پیامک‌های بانکی',
+    'key': 'tx-messages',
+  },
+  {
+    'title': 'ارتباط با ما',
+    'color': '#4dd0e1',
+    'icon': 'support',
+    'redirectUrl': 'support',
+    'description': 'پشتیبانی، گزارش باگ و ارسال پیام به تیم پولاتو',
+    'key': 'support',
+  },
+];
+

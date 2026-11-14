@@ -1,0 +1,59 @@
+// Route names, identical to router/config/routes.js (plus the custom pages and
+// bottom sheets that became routes in the Flutter app).
+class RouteNames {
+  // auth layout
+  static const login = 'login';
+  static const signupView = 'signup-view';
+  static const signupConfirm = 'signup-confirm';
+  static const forgetPasswordView = 'forget-password-view';
+  static const resetPassword = 'reset-password';
+  static const changePassword = 'change-password';
+
+  // main layout
+  static const dashboard = 'dashboard';
+  static const dashboardSettings = 'dashboard-settings';
+  static const transactions = 'transactions';
+  static const txMessagesList = 'tx-messages-list';
+  static const budget = 'budget';
+  static const due = 'due';
+  static const tools = 'tools';
+  static const premium = 'premium';
+  static const txMessages = 'tx-messages';
+  static const categories = 'categories';
+  static const settings = 'settings';
+  static const sync = 'sync';
+  static const local = 'local';
+  static const cloud = 'cloud';
+  static const palette = 'palette';
+  static const resources = 'resources';
+  static const notes = 'notes';
+  static const loan = 'loan';
+  static const importTx = 'import-tx';
+  static const support = 'support';
+  static const assets = 'assets';
+  static const currency = 'currency';
+  static const contacts = 'contacts';
+  static const debt = 'debt';
+  static const guides = 'guides';
+  static const passcode = 'passcode';
+  static const check = 'check';
+
+  // no layout
+  static const lock = 'lock';
+  static const intro = 'intro';
+  static const paymentSuccess = 'payment-success';
+  static const paymentFailed = 'payment-failed';
+
+  // custom pages (were in-page <transition> blocks)
+  static const profile = 'profile';
+  static const notifications = 'notifications';
+  static const widgetSettings = 'widget-settings';
+  static const titledTransactions = 'titled-transactions';
+
+  // bottom sheets
+  static const addTransaction = 'add-transaction';
+  static const premiumPurchase = 'premium-purchase';
+  static const setPasscode = 'set-passcode';
+  static const premiumGift = 'premium-gift';
+  static const signupPremium = 'signup-premium';
+}

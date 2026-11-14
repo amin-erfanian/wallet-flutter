@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Same splash as the Capacitor app (res/drawable/splash.xml): white + 200dp logo -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@android:color/white" />
+    <item
+        android:width="200dp"
+        android:height="200dp"
+        android:drawable="@drawable/splash_logo"
+        android:gravity="center" />
+</layer-list>
