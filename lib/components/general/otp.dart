@@ -29,6 +29,18 @@ class _OtpInputState extends State<OtpInput> {
     _focus.addListener(() => setState(() {}));
   }
 
+  /// v-model: the parent can reset the code (e.g. after "ارسال مجدد").
+  @override
+  void didUpdateWidget(OtpInput old) {
+    super.didUpdateWidget(old);
+    if (widget.value != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
+
   @override
   void dispose() {
     _controller.dispose();

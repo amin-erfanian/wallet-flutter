@@ -1,7 +1,7 @@
 // Port of components/general/confirmation-modal.vue.
 // Completes with true (confirm) / false (cancel or dismissed).
 // [onConfirm] runs with the submit button in its loading state (submitLoading);
-// the modal closes when it completes.
+// the modal closes when it completes, and stays open if it throws.
 import 'package:flutter/material.dart';
 
 import '../../theme/poolato_colors.dart';
@@ -71,9 +71,13 @@ class _ConfirmationContentState extends State<_ConfirmationContent> {
       setState(() => _loading = true);
       try {
         await widget.onConfirm!();
-      } finally {
+      } catch (_) {
+        // The Vue parent closes the modal only on success (v-model); on an
+        // error (already toasted by the store) it stays open.
         if (mounted) setState(() => _loading = false);
+        return;
       }
+      if (mounted) setState(() => _loading = false);
     }
     if (mounted) Navigator.of(context).pop(true);
   }

@@ -56,4 +56,6 @@ class RouteNames {
   static const setPasscode = 'set-passcode';
   static const premiumGift = 'premium-gift';
   static const signupPremium = 'signup-premium';
+  static const resetDataOtp = 'reset-data-otp';
+  static const verifyPasscode = 'verify-passcode';
 }

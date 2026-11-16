@@ -2,15 +2,16 @@
 
 > **To the next Claude session:** read this file first, then `MIGRATION_PLAN.md` (full plan + inventories) and `PROGRESS.md` (detailed checklist). Continue from "Next steps" below. Update this file and `PROGRESS.md` at the end of every work session.
 
-Last updated: 2026-11-11 (session 1)
+Last updated: 2026-11-16 (session 3)
 
 ---
 
 ## 1. What the project is
 
-- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, v1.22.1 (versionCode 58). Persian RTL personal-finance app "Poolato".
+- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v1.24.3 (versionCode 63)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
+  - **The port follows client commit `7dc68ea5`.** After a pull, diff from there (`git -C c:\poolato\client diff --stat 7dc68ea5 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
 - **Server (read-only reference):** `c:\poolato\server` (Express + Mongoose). Models in `server/models`, routes in `server/routes`.
-- **Target:** `c:\poolato\client-flutter`, Flutter Android app, Dart package `poolato`.
+- **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`.
 - The user sends commands from `c:\poolato`. The user's global CLAUDE.md describes blocked networks and mirrors (see section 6).
 
 ## 2. Decisions the user approved (do not re-ask)
@@ -20,7 +21,7 @@ Last updated: 2026-11-11 (session 1)
 | Palettes | Keep the 6 palettes (spring, coral, ocean, lavender, sunset, berry) × light/dark/system. **Spring is the default.** `#42b883` is not used anywhere. |
 | Passcode lock | **ON** (it was commented out in the Vue guard). Re-locks when the app goes to background. |
 | Modals, action sheets, option menus | Imperative routes (`showBaseModal`, `showActionBottomSheet`, popup). **Custom pages and bottom sheets are named go_router routes.** |
-| Folder | `c:\poolato\client-flutter` |
+| Folder | `c:\poolato\flutter` |
 | Signing key | User has the key. The project uses the same applicationId `ir.poolato_co.app.twa` so it installs as an update and the legacy IndexedDB can be migrated. The user may still pick a new key/listing; then automatic migration is impossible. Decide at release. |
 | State | Riverpod 3 (no codegen). One Pinia store = one Notifier. |
 | Storage | drift/SQLite (IndexedDB replacement, offline-first) + shared_preferences (localStorage / persisted Pinia) + flutter_secure_storage (`token`, `premium-token`; never expire). |
@@ -35,120 +36,170 @@ Last updated: 2026-11-11 (session 1)
   - `sheetBuilders[RouteNames.x] = (state) => BottomSheetPage(...)` for sheet routes;
   - routes without an entry show `ComingSoonView(title)`.
   - Add new sheet routes with `_sheetRoute(...)` and custom pages with `_customPage(...)` in `routes.dart`, and new names in `route_names.dart`.
+  - A sheet route cannot hand a value back to the page that opened it the way a Vue prop could (e.g. `isLoading`). When that matters, the sheet runs the store action itself (see `reset_data_otp.dart`).
 - **Transitions:** `lib/router/transitions.dart`:
   - `FadeTransitionPage`: 0.2s, used for all routes;
   - `SlidePage`: 0.4s, or 0.3s for dashboard pages, `Cubic(.54,.35,.29,.99)`, enters from the right;
   - `SlideUpPage`: 0.3s;
   - `BottomSheetPage`, which uses `PoolatoSheetRoute` in `components/common/base/base_bottom_sheet.dart`: sizes content / full / percent, the Vue drag thresholds, `showPoolatoSheet` for imperative use.
+  - `kCssEase` = CSS `ease`; reuse it, don't redefine it.
 - **Guards:** `lib/router/config/guards.dart`: intro, auth routes, passcode lock with `redirectPath`.
+- **Router refresh timing** (`router/router.dart`): user-store changes and unlocking refresh go_router **after the next frame**, because they often follow a sheet's pop, and refreshing in the same tick brings the popped sheet back. Locking refreshes immediately. Keep this when adding refresh triggers.
 - **Theme:** `lib/theme/`: every `--palette-*` token is in `palette_tokens.dart`; use `context.palette.primary` or `context.palette['token-name']`. `typography.dart` has every `typography()` level, `space(n)` = 4n px, and `Radii`.
 - **DB:** `lib/index_db/index_db.dart`.
   - 16 tables from `TableSpec`s: same stores and keys as walletDB v13.
-  - Each table has real columns plus an `extras` JSON column, and a lossless Map⇄row codec. Records stay Maps, like the JS objects, so store logic ports 1:1.
+  - Each table has real columns plus an `extras` JSON column, and a lossless Map⇄row codec. Records stay Maps (`Rec` = `Map<String, dynamic>`, from `simple_stores.dart`), like the JS objects, so store logic ports 1:1.
   - No drift codegen: the tables are created in the `onCreate` hook.
   - `dbPromise` global is in `database_provider.dart`; tests swap it with `setDatabaseForTesting(PoolatoDatabase(NativeDatabase.memory()))`.
-  - The DAO functions keep the IDB names (`idbGetResources`, …) in `simple_stores.dart`.
-- **localStorage:** `lib/modules/storage_manager/local_storage.dart`: synchronous `localStorage.getItem/setItem/removeItem`, same key names as Vue.
-- **HTTP:** `lib/libs/http.dart` (dio): same headers, unwrapping and 401 handling; throws `HttpError`.
+  - The DAO functions keep the IDB names (`idbGetResources`, …) in `simple_stores.dart`. `deleteAllData()` = `deleteDatabase('walletDB')` (re-seeds default categories).
+- **localStorage:** `lib/modules/storage_manager/local_storage.dart`: synchronous `localStorage.getItem/setItem/removeItem` and (new) `clear()`, same key names as Vue.
+- **`window.location.reload()`** → `reloadApp(ref, router, location:)` in `utilities/reload_app.dart`: invalidates the user/application providers, runs `reloadAppData()`, then `router.go` so the guards run again.
+- **HTTP:** `lib/libs/http.dart` (dio): same headers, unwrapping and 401 handling; throws `HttpError`. Error and "no connection" toasts only show when `showErrorNotification` is true (the default). JS `SILENT` = `showErrorNotification: false`; background calls (sync, startup fetches) use it.
+- **Dates:** `lib/libs/jalaali.dart` is a 1:1 port of jalaali-js (no input validation, rolls over like JS). Use it, not shamsi_date. `splitJalaali()` = `str.split('/').map(Number)`; `jsDay()` = JS `getDay()`. Date utilities live in `lib/utilities/` (`jalaali_calculations`, `get_formatted_date`, `period_context_manager`, …). Functions that read "now" take an optional `now:` for tests.
+- **IDs:** `ObjectId().toHexString()` in `lib/libs/object_id.dart` (bson-objectid replacement).
+- **JS sort:** `jsSorted(list, compareByIndex)` in `lib/utilities/js_array.dart`. Dart's `List.sort` is not stable; JS's is.
+- **Stores (pattern, see `stores/category/`):** `<name>_state.dart` = immutable state + getters (getters.js); `<name>_notifier.dart` = `<name>Provider` + actions with the same names. Premium limits: `eventBus.publish(AppEvents.premiumPurchase, key)` then `throw const PremiumPurchaseError()`. Schemas (yup) → `lib/schemas/*_schema.dart` with `validateX()` throwing `SchemaValidationError(message)`.
 - **Constants:** `lib/constants/*` were GENERATED from the JS files with `js2dart.mjs` (section 7). Do not hand-edit; regenerate instead.
 - **Icons:** `assets/icons/**.svg` (298, extracted from the `.icon.vue` files) + `BaseIcon('name', path: '/banks', size:, color:)`. `currentColor` follows `color`.
 - **Event bus:** `lib/modules/event_bus/event_bus.dart`, same API. `PREMIUM_PURCHASE` makes the app push the `premium-purchase` sheet route.
-- **Sync:** `lib/sync_service/sync_service.dart` is the orchestrator. Each feature registers its entity sync in `SyncRegistry.group1/2/3` and its store reload in `reloads`.
+- **Sync:** `lib/sync_service/sync_service.dart` is the orchestrator.
+  - `SyncRegistry.group1/2/3` and `reloads` are **keyed Maps**: register with `SyncRegistry.group1['resources'] = () => …` (in `app.dart`, next to `profile` and `categories`). Group 2 keys must be `debts`, `checks`, `transactions`, `assetTransactions`, so the progress weights apply.
+  - `initialSync()` is single-flight and returns whether every step succeeded. `syncProgress` (ChangeNotifier) drives the initial sync overlay.
+  - After the groups, `rebuildBalances()` runs. It and `prepareBalances()` call the hooks `SyncRegistry.rebuildBalances` / `needsBalanceMigration`, which are null until the balance ledger is ported (Phase 4/5).
+  - Entity syncs use `diffForSync` (`sync_diff.dart`) + `idbPutMany`.
+  - `main_layout.dart` runs `reloadAppData()` on mount, then `prepareBalances()` → auto-sync (also on resume).
+- **Biometric:** `utilities/biometric_utilities.dart` (local_auth). `MainActivity` is a `FlutterFragmentActivity` and the themes are AppCompat; both are required by local_auth. Tests can stub `debugIsBiometricAvailable` / `debugVerifyBiometric`.
 - **Settings page:** some items are wired through `SettingsHooks` (in `views/tools/settings/settings.dart`). Fill those in when the related feature is ported.
 
-## 4. Done so far (session 1)
+## 4. Done so far
 
-**Phase 0 (spikes):**
-- [x] Project created, appId `ir.poolato_co.app.twa`, version `1.22.1+59`.
-- [x] All dependencies resolved through the mirror.
-- [x] Debug APK builds with every native plugin.
-- [ ] Device spikes, still open (need a phone with the 1.22.1 app): reading the legacy IndexedDB, and headless Dart SMS parsing.
+**Session 1:** Phase 0 (spikes, except the two device spikes), Phase 1 (foundation), most of Phases 2 and 3. Details in `PROGRESS.md`.
 
-**Phase 1 (foundation): DONE, APK builds.**
-- Theme, fonts, icons, constants, env config.
-- Cipher: CryptoJS-compatible AES, tested against a real crypto-js vector.
-- DB layer + tests, `localStorage`, HTTP, error reporter, toast.
-- Router + guards + layouts (main shell with footer and double-back-to-exit, auth layout), `main.dart` / `app.dart`.
-- Base widgets: icon, bottom_sheet, modal, button, return_header, toggle, skeleton, checkbox/radio, expansion, sheet_header, text/password input; action sheets (`showActionBottomSheet`, `showAlterBottomAction`), `showConfirmationModal`, otp, numpad, profile_avatar.
+**Session 2 (2026-11-16):**
+- **Jalali date stack:** `libs/jalaali.dart`; utilities `jalaali_calculations`, `get_formatted_date`, `period_context_manager`, `get_period_type_filter_range` (takes lastSalaryDate / firstTransactionDate as params until the transaction store exists), `compare_jalaali_date_utilities`, `remove_date_padding_utilities`. Checked against vectors generated by the real jalaali-js and the Vue utility files under node.
+- **Pickers:** `components/general/date_picker.dart` (`DatePicker` + shared `JalaaliMonthPicker`), `calendar.dart` (due bullets), `components/common/custom_picker.dart` (snapping wheel), `time_picker.dart`; plus `components/common/base/base_select.dart`.
+- **Profile page (Phase 3 done):**
+  - `components/view_component/tools/profile/profile.dart` is registered for `RouteNames.profile`.
+  - Name, gender, birthdate; submit; logout with optional sync first; delete data.
+  - New sheet route `reset-data-otp`.
+  - Profile sync registered in sync group 1 (it was missing).
+- **Update modal:** `components/general/update_modal.dart`, run from `main_layout.dart` on mount.
+- `showConfirmationModal` now stays open when `onConfirm` throws.
+- **Phase 3 debug APK built.**
+- **Phase 4 started (category data layer):** `ObjectId`, `jsSorted`, `PremiumPurchaseError`, `services/category_service.dart`, `schemas/category_schema.dart`, `stores/category/*`, `sync_service/categories.dart` (registered).
+- **Tests:** 33 passing (`flutter test`); `flutter analyze` clean.
+- Final debug APK rebuild with all of the above: OK.
 
-**Phase 2 (intro, user store, settings): mostly done, APK builds.**
-- User store with the same persisted `user` JSON blob, application store.
-- Intro: welcome and theme steps. The currency, wallet and reminder steps are **placeholders**.
-- Palette page, settings page (pickers and reminders still need wiring).
-
-**Phase 3 (auth, profile, premium, passcode): mostly done.**
-- Login, signup, OTP confirm, forget/reset/change password.
-- Lock screen; `/tools/passcode` + `set-passcode` sheet.
-- Tools hub. The `profile` route exists, but the profile **screen is a placeholder**.
-- `isPremiumUser` (RS256), payment service, premium page, `premium-purchase` paywall sheet, payment success/failed, `poolato://` deep links.
-- Premium token refresh + gift / signup-gift sheets in the main layout.
-
-**Tests:** 15 passing (`flutter test`): cipher, converters, DB, intro flow, lock wrong/right, main shell, paywall, set passcode.
+**Session 3 (2026-11-16): applied the client pull 1.22.1 → 1.24.3** (`d9c67da5..7dc68ea5`, 30 commits, 145 files) to the ported code. Full list in PROGRESS.md "Client sync log". Highlights:
+- **Biometric unlock:** local_auth, `PasscodeEntry`, the `verify-passcode` sheet. The passcode page now asks for the current passcode before turning it off or changing it.
+- **Initial sync overlay** after login.
+- **OTP "ارسال مجدد"** on three screens.
+- **Sync:** `diffForSync`, `idbPutMany`, single-flight sync with progress, balance-rebuild hooks; auto-sync ported.
+- **HTTP:** SILENT background calls.
+- **Data, theme and dates:** adjustment categories; new palette tokens; base sheet safe-area padding; relative-date helpers.
+- **Version** 1.24.3+64.
+- **Fix:** a router refresh race that re-opened popped sheets.
+- **Tests:** 42 passing; analyze clean. The APK was not built this session (see section 9).
 
 ## 5. Next steps, in order
 
-1. **Jalali date picker + calendar + time picker.** Ports of `components/general/date-picker.vue`, `calendar.vue`, `components/common/time-picker.vue`, `custom-picker.vue`; use `shamsi_date`. Also port `utilities/jalaali-calculations.js`, `getFormattedDate.js`, `period-context-manager.js`, `get-period-type-filter-range.js`.
-2. **Profile page** (`components/view-component/tools/profile/profile.vue`):
-   - name, gender (needs `base-select`), birthdate (date picker);
-   - submit changes (`updateProfile`);
-   - logout: wipe DB + `localStorage`, with an optional "sync then logout";
-   - delete data via the `reset-data-otp` sheet.
-   - Register it in `views.dart` under `RouteNames.profile`.
-3. **App-update popup** (`components/general/update-modal.vue`, uses `applicationProvider.hasUpdate`). Then mark the Phase 3 APK build done.
-4. **Phase 4: wallets, categories, currency selection.**
-   - **Stores and data:**
-     - `stores/resource` (409 lines) and `stores/category` as Riverpod notifiers;
-     - `stores/shared` getters (defaultResource / defaultExpenseCategory / defaultIncomeCategory);
-     - `services/resource.service.js`, `services/category.service.js`;
-     - `sync-service/resources.js`, `sync-service/categories.js`, registered in `SyncRegistry`.
-   - **Wallet screens:**
-     - views: `views/add-resource/*` (sheets `add-resource-type`, `add-bank-resource`, `add-non-bank-resource`), `views/tools/resources/resources.vue`, `currencies-breakdown`, the `titled-transactions` custom page;
-     - components: `components/general/bank-selection.vue`, `components/view-component/tools/resources/*` (`transfer` can wait for Phase 5).
-   - **Category screens:** `views/tools/category/category-list.vue` and `components/view-component/tools/categories/*`.
-   - **Shared sheets and pickers:**
-     - `components/shared/currencies-bottom-sheet.component.vue` and `icon-palette-bottom-sheet`;
-     - `constants/banks` + `utilities/bank-logo.utilities.js` + `composables/useMainCurrency`.
-   - **Fill in placeholders:** intro steps `main_currency.dart` and `resource.dart`; the settings currency, wallet and category pickers (`SettingsHooks`).
-   - **Finally:** add tests and build the APK.
-5. Phases 5–15 are as listed in `MIGRATION_PLAN.md` (transactions core → dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS → sync/backup → legacy importer + release).
+**The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
+
+1. **Phase 4: finish the data layer.**
+   - **`modules/balance-ledger`** first (285 lines), with `client/src/test/balance-ledger.test.js` ported to Dart tests.
+   - `stores/resource`, the **new** version:
+     - the bank-logo migration, using the localStorage key `bank-logo-migrated-resource-ids`;
+     - `smsReaderService.updateTrackedNumbersFromResources`: add a hook for Phase 13, like `CategoryNotifier.onCategoryEdited`;
+     - `reportBalanceError` and the draft-transactions interplay.
+   - **Supporting files:**
+     - `services/resource_service.dart` (SILENT calls), `schemas/resource_schema.dart`;
+     - `utilities/bank_logo_utilities.dart`;
+     - `constants/resource-sort.js`: generate it with js2dart.
+   - `sync_service/resources.dart`: `diffForSync` + `idbPutMany`. Register it as group 1 `resources` plus reload `resources` in `app.dart`.
+   - `stores/shared` getters as derived providers: defaultResource / defaultExpenseCategory / defaultIncomeCategory.
+   - **Balance hooks:**
+     - `SyncRegistry.needsBalanceMigration` can be implemented as soon as resources (and later contacts) are readable.
+     - `SyncRegistry.rebuildBalances` needs `idbRebuildWalletBalances` from `indexDB/transactions.js`. Port that function with the ledger if practical, otherwise in Phase 5.
+2. **Phase 4: screens** (all changed upstream):
+   - **Wallets:**
+     - views `views/add-resource/*`: sheets `add-resource-type`, `add-bank-resource`, `add-non-bank-resource`. The non-bank form was redesigned, and `composables/useResourceForm` changed.
+     - `views/tools/resources/resources.vue` (redesigned, with sorting), `currencies-breakdown`, the `titled-transactions` custom page.
+     - **new** `components/view-component/tools/resources/balance-adjustment-modal.vue`: correcting a balance records an "مغایرت‌گیری" transaction. The categories are already in the DB and constants.
+     - components `components/general/bank-selection.vue`, `components/view-component/tools/resources/*` (`transfer` can wait for Phase 5).
+   - **Categories:**
+     - `views/tools/category/category-list.vue` (register `RouteNames.categories`), `components/view-component/tools/categories/*`;
+     - the `icon-palette` sheet (restyled);
+     - **new** `components/shared/category-bottom-sheet.component.vue`.
+   - **Currency:** `components/shared/currencies-bottom-sheet.component.vue` (restyled), `composables/useMainCurrency`.
+   - **New base widget:** `base-tab-switcher.vue`.
+   - **Placeholders to fill:** intro steps `main_currency.dart` and `resource.dart`; the settings currency, wallet and category pickers (`SettingsHooks`).
+   - **Finally:** tests, then the Phase 4 APK build.
+3. **Phases 5–15** are as listed in `MIGRATION_PLAN.md` (transactions core → dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS → sync/backup → legacy importer + release). In Phase 5, set `CategoryNotifier.onCategoryEdited` (`updateTransactionsOnCategoryEdition`) and make `getPeriodTypeFilterRange` callers pass the transaction store's dates.
 
 Also open:
 - Split `index_db/simple_stores.dart` into one file per IDB file when each feature is ported, and add the "populated" helpers (`transactions.js` incl. `idbStoreTransactionWithResourceDelta`, `assets.js`, `budgets.js`, `checks.js`, `asset-transactions.js`).
-- Base widgets still to port: number input/decimal, select, tab, slider, carousel, tooltip, chart (fl_chart), text area, loading spinners, options popup.
+- Base widgets still to port: text-input-new, number input/decimal, text area, tab, slider, carousel, tooltip, chart (fl_chart), loading spinners, options popup.
+- **Status-bar colour per page** (`usePageTopColor`, e.g. primary on the profile page) is not ported anywhere yet. Use `AnnotatedRegion<SystemUiOverlayStyle>`.
+- **Logout and delete-data flows are untested.** A logged-in fixture now exists: `_boot(..., secure: {'token': _fakeJwt()})` in `app_smoke_test.dart`. Add tests with it, and check the flows on a device.
+- **Check on a device:**
+  - Biometric prompt on lock, verify sheet and toggle. Some devices pause the app during the prompt; `biometricPromptActive` should keep it from re-locking.
+  - The initial sync overlay after a real login.
+  - The bottom safe-area padding of sheets with 3-button navigation.
+- Device spikes from Phase 0 (legacy IndexedDB read, headless SMS) are still open.
 
 ## 6. Machine and build notes (important)
 
 - Always set the mirrors in the shell before Flutter commands:
   ```powershell
   $env:PUB_HOSTED_URL='https://pub.flutter-io.cn'; $env:FLUTTER_STORAGE_BASE_URL='https://storage.flutter-io.cn'
-  cd C:\poolato\client-flutter
+  cd C:\poolato\flutter
   C:\flutter\bin\flutter.bat analyze --no-pub
   C:\flutter\bin\flutter.bat test --no-pub
-  C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpal.env
+  C:\flutter\bin\flutter.bat build apk --debug --no-pub --dart-define-from-file=env/zarinpal.env
   ```
-  Run long builds in the background and redirect to a log. A rebuild takes ~2–3 min; the first build took ~20 min.
+  Run long builds in the background and redirect to a log. A rebuild takes 40 s to 3.5 min.
 - **Installed in session 1:** Android SDK **platform 37.0** (`C:\Android\Sdk\platforms\android-37.0`, sha1 verified, `package.xml` written). `flutter_local_notifications` and `permission_handler` need compileSdk 37; without it Gradle hangs on dl.google.com.
 - `android/app/build.gradle.kts`: `compileSdk = 37`, core library desugaring on.
 - `android/build.gradle.kts`: the gvt1 redirector is added to `allprojects.repositories`. Project-level repositories override the user's `~/.gradle/init.d` script, so it is needed here too.
 - **Removed packages:**
   - `flutter_inappwebview`: incompatible with AGP 9. The legacy IndexedDB reader will be native Kotlin: an `android.webkit.WebView` with `shouldInterceptRequest` on `https://localhost`, behind a MethodChannel.
   - `flutter_native_splash`: needs platform 31. The splash is set by hand in `res/drawable/launch_background.xml`, using the Capacitor icons and splash logo.
-- **Manifest:** `singleTask`, `poolato://` deep-link filter, INTERNET, https VIEW query. Add the SMS, notification and storage permissions in their phases.
-- Don't commit mirror URLs in `pubspec.lock`. The project is not a git repo yet; commit only if the user asks.
+- **Manifest:** `singleTask`, `poolato://` deep-link filter, INTERNET, USE_BIOMETRIC, https VIEW query. Add the SMS, notification and storage permissions in their phases.
+- `MainActivity` extends `FlutterFragmentActivity`; `LaunchTheme`/`NormalTheme` use `Theme.AppCompat.*` (+ `androidx.appcompat:appcompat:1.7.1` in `app/build.gradle.kts`).
+- Don't commit mirror URLs in `pubspec.lock`. `c:\poolato\flutter` is now a git repo (branch `main`, set up by the user); commit only if the user asks. `c:\poolato\client` is a git repo too; use it to diff upstream pulls.
 - The auto-mode classifier blocks commands that print `client/.env`. Never cat it.
+- **No Python** on this machine; use node or the Edit tool for scripted edits. Inside `sed`, Windows backslash paths are easy to get wrong.
 
 ## 7. Helper scripts (in the session scratchpad; recreate if missing)
 
 - `extract-icons.js <iconsDir> <outDir>`: copies the `<template>` SVG from each `.icon.vue` file (`face-10` has an odd `<template\n>` tag; handled manually).
-- `js2dart.mjs <src.js> <out.dart>`: imports a data-only JS module and writes Dart `const` literals. Write it with the Write tool, not a bash heredoc, which mangles backslashes.
-- Use node one-liners to pull exact strings out of `.vue` files (e.g. `premium_messages.dart`). **Never retype or guess Persian UI text**; copy it from source.
+- `js2dart.mjs <src.js> <out.dart>`: imports a data-only JS module and writes Dart `const` literals (with the `ignore_for_file: constant_identifier_names` header). Since session 3 it also inlines `@/…` imports of other data-only modules (e.g. default-categories → adjustment-categories). Write it with the Write tool, not a bash heredoc, which mangles backslashes. To run a Vue utility under node with a fixed "now", subclass `Date` globally (see session 3's `run2.mjs`: `class extends Date` whose no-arg constructor uses a fixed timestamp).
+- `check-fa.js <client/src> <dart files…>` (session 2): every Persian fragment of every Dart string literal must occur in some `.vue`/`.js` file (whitespace-normalised). Run it on each new file to catch ZWNJ/spacing typos.
+- **Reference vectors from the real JS:** copy the Vue utility files into the scratchpad as `.mjs` files, add `.mjs` to their relative imports, and load jalaali-js with `createRequire('C:/poolato/client/package.json')('jalaali-js')`. Then run them under node and paste the outputs into Dart tests.
+- Use node one-liners to pull exact strings out of `.vue` files (e.g. `premium_messages.dart`). **Never retype or guess Persian UI text**; copy it from source and verify with `check-fa.js`.
 
 ## 8. Porting conventions (keep consistent)
 
 - Copy behaviour and quirks 1:1; note real bugs in `PROGRESS.md` instead of silently fixing them. Known ones:
   - the `notes` route title is "منابع مالی";
   - signup sends `name: ''`;
-  - the confirmation modal's default cancel text is the typo "لفو".
-- Every Vue file gets a Dart file at the mirrored path, with a header comment `// Port of <vue path>`.
+  - the confirmation modal's default cancel text is the typo "لفو";
+  - date-picker/calendar open on today's month when the value is in Farvardin (`month - 1 || …`);
+  - a critical update modal cannot be dismissed;
+  - the profile page's Android back button closes without saving;
+  - editing a default category's type clears that type's default (`setDefaults({ key })` without a value).
+- JS truthiness: `x || 'fallback'` must treat `''` as missing (the default profile has `birthdate: ''`). Don't translate it as `??`.
+- Text nodes in templates collapse whitespace; when a JS template literal has newlines and indentation, collapse runs of whitespace (`profile.dart` `_collapse`).
+- Every Vue file gets a Dart file at the mirrored path, with a header comment `// Port of <vue path>`. When two Vue files are near-copies (date-picker / calendar), share one widget and keep a thin file per Vue file.
 - Use CSS values literally: colours via palette tokens, `space()`, radii, typography levels, and the same durations and curves.
+- **Tests:**
+  - `app_smoke_test.dart` loads the real IranYekan font; the default test font overflows fixed-height boxes.
+  - Tests ending on the main shell call `_drainToasts`.
+  - Store tests mount a `ToastificationWrapper` and wrap DB calls in `tester.runAsync`.
+  - The drift "database created multiple times" warning in the smoke tests is expected.
 - Each phase ends with `flutter analyze` (0 issues), `flutter test` (all pass), a debug APK build, and updates to `PROGRESS.md` and this file.
+
+## 9. Last build
+
+- 2026-11-16 (session 2): Phase 3 debug APK OK (214 s), then rebuilt with the category store: OK (41 s incremental). Output: `build/app/outputs/flutter-apk/app-debug.apk`.
+- 2026-11-16 (session 3): **no APK built after the client-pull changes** (the user asked not to build). A build was started and stopped while Gradle was still downloading the new dependencies (local_auth_android → androidx.biometric/fragment, androidx.appcompat 1.7.1 and its tree). It was slow, not broken: the gvt1 redirector takes ~5 s per request, and Gradle tries it first even for Maven Central artifacts. Dart side: analyze clean, 42 tests pass. Expect the first build after this to take long. If it crawls, restrict the gvt1 repo in `android/build.gradle.kts` to Google groups (`content { includeGroupByRegex("androidx.*"); includeGroupByRegex("com\\.android.*"); includeGroupByRegex("com\\.google.*") }`).

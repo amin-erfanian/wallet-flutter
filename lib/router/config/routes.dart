@@ -181,4 +181,6 @@ List<RouteBase> buildRoutes() => [
       _sheetRoute('/set-passcode', RouteNames.setPasscode, size: const SheetSize.full(), title: ' '),
       _sheetRoute('/premium-gift', RouteNames.premiumGift),
       _sheetRoute('/signup-premium', RouteNames.signupPremium),
+      _sheetRoute('/reset-data-otp', RouteNames.resetDataOtp),
+      _sheetRoute('/verify-passcode', RouteNames.verifyPasscode, size: const SheetSize.full(), title: ' '),
     ];

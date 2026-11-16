@@ -63,6 +63,17 @@ class LocalStorage {
     }
   }
 
+  /// localStorage.clear(): every key, including the tokens.
+  Future<void> clear() async {
+    _secureCache.clear();
+    for (final key in secureKeys) {
+      try {
+        await _secure.delete(key: key);
+      } catch (_) {}
+    }
+    await _prefs.clear();
+  }
+
   /// A token value that the JS code treated as "no token".
   static bool isValidToken(String? value) =>
       value != null && value.isNotEmpty && value != 'null' && value != 'undefined';

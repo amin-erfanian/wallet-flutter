@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../components/common/base/base_button.dart';
 import '../../../components/general/otp.dart';
+import '../../../components/general/otp_resend.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
@@ -44,6 +45,17 @@ class _OtpConfirmViewState extends ConsumerState<OtpConfirmView> {
     context.go('/signup');
   }
 
+  Future<bool?> handleResend() async {
+    final resent = await ref.read(userProvider.notifier).resendSignupCode();
+    // the signup form is gone (app restarted), so it has to be filled again
+    if (!resent) {
+      if (mounted) handleChangePhone();
+      return false;
+    }
+    if (mounted) setState(() => otpCode = '');
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -58,9 +70,10 @@ class _OtpConfirmViewState extends ConsumerState<OtpConfirmView> {
             style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20),
           ),
           SizedBox(height: space(6)),
-          OtpInput(value: otpCode, onChanged: (v) => otpCode = v, length: 5, onComplete: handleComplete),
+          OtpInput(value: otpCode, onChanged: (v) => setState(() => otpCode = v), length: 5, onComplete: handleComplete),
           SizedBox(height: space(6)),
           BaseButton(size: ButtonSize.small, isBlock: true, isLoading: isLoading, onPressed: handleComplete, child: const Text('تایید')),
+          OtpResend(resend: handleResend),
           SizedBox(height: space(6)),
           GestureDetector(
             onTap: handleChangePhone,

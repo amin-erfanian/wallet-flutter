@@ -178,5 +178,27 @@ const defaultCategories = [
     'parentId': null,
     'lastModified': 0,
   },
+  {
+    'name': 'مغایرت‌گیری',
+    'type': 'expense',
+    'icon': 'calculator',
+    'color': 'pale-blue',
+    'canDelete': false,
+    'index': 99,
+    'id': '680298af63628334c8873e01',
+    'parentId': null,
+    'lastModified': 0,
+  },
+  {
+    'name': 'مغایرت‌گیری',
+    'type': 'income',
+    'icon': 'calculator',
+    'color': 'pale-blue',
+    'canDelete': false,
+    'index': 99,
+    'id': '680298af63628334c8873e02',
+    'parentId': null,
+    'lastModified': 0,
+  },
 ];
 

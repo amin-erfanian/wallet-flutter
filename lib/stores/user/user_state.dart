@@ -52,6 +52,9 @@ class UserState {
       'income': null,
       'currency': storedCurrency ?? _defaultToman(),
       'isLoggedIn': LocalStorage.isValidToken(localStorage.getItem('token')),
+      // Set on login until the first sync completes; the app stays behind the
+      // initial sync overlay meanwhile
+      'pendingInitialSync': false,
       'hasSeenIntro': false,
       'showTransactionRemainingBalance': true,
       'syncActivation': true,
@@ -65,6 +68,7 @@ class UserState {
       'seenGiftModal': false,
       'hasCompletedAssetSelection': false,
       'passcode': null,
+      'biometricEnabled': false,
       'banners': {'premiumFinishingDismissed': false, 'iphoneSupportDismissed': false},
     });
   }
@@ -90,6 +94,8 @@ class UserState {
   bool get isLoggedIn => data['isLoggedIn'] == true;
   bool get hasSeenIntro => data['hasSeenIntro'] == true;
   String? get passcode => data['passcode'] as String?;
+  bool get biometricEnabled => data['biometricEnabled'] == true;
+  bool get pendingInitialSync => data['pendingInitialSync'] == true;
   Map<String, dynamic> get profile => Map<String, dynamic>.from(data['profile'] as Map? ?? {});
   Map<String, dynamic> get currency => Map<String, dynamic>.from(data['currency'] as Map? ?? _defaultToman());
 

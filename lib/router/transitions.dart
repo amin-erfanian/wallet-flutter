@@ -66,6 +66,7 @@ class BottomSheetPage<T> extends Page<T> {
     this.hasHandle = true,
     this.mutedHandle = false,
     this.dismissible = true,
+    this.backgroundColor,
     super.key,
     super.name,
     super.arguments,
@@ -79,6 +80,9 @@ class BottomSheetPage<T> extends Page<T> {
   final bool mutedHandle;
   final bool dismissible;
 
+  /// Replaces the sheet's surface color, safe-area strip included.
+  final Color? backgroundColor;
+
   @override
   Route<T> createRoute(BuildContext context) => PoolatoSheetRoute<T>(
         settings: this,
@@ -89,5 +93,6 @@ class BottomSheetPage<T> extends Page<T> {
         hasHandle: hasHandle,
         mutedHandle: mutedHandle,
         dismissible: dismissible,
+        backgroundColor: backgroundColor,
       );
 }

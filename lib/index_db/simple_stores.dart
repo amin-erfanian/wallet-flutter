@@ -6,6 +6,14 @@ import 'database_provider.dart';
 
 typedef Rec = Map<String, dynamic>;
 
+// ---------- index-db.js ----------
+/// Writes all the records in one transaction (much faster than one per record
+/// when a sync brings thousands of them).
+Future<void> idbPutMany(String storeName, List<Rec> records) async {
+  if (records.isEmpty) return;
+  await dbPromise.putRecords(storeName, records);
+}
+
 // ---------- resources.js ----------
 Future<Rec?> idbGetResourceById(String? resourceId) => dbPromise.getRecord('resources', resourceId);
 Future<List<Rec>> idbGetResources() => dbPromise.getAllRecords('resources');

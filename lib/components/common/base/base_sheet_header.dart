@@ -33,7 +33,7 @@ class BaseSheetHeader extends StatelessWidget {
             ),
           ),
           SizedBox(width: space(2)),
-          Text(title, style: PoolatoTypography.titleSmall.copyWith(color: p.textOnMain10, fontWeight: FontWeight.w700)),
+          Text(title, style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
           if (corner != null) ...[const Spacer(), corner!],
         ],
       ),

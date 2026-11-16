@@ -34,6 +34,7 @@ class PoolatoSheetRoute<T> extends PopupRoute<T> {
     this.hasHandle = true,
     this.mutedHandle = false,
     this.dismissible = true,
+    this.backgroundColor,
   });
 
   final WidgetBuilder builder;
@@ -43,6 +44,9 @@ class PoolatoSheetRoute<T> extends PopupRoute<T> {
   final bool hasHandle;
   final bool mutedHandle;
   final bool dismissible;
+
+  /// Replaces the sheet's surface color, safe-area strip included.
+  final Color? backgroundColor;
 
   @override
   Color? get barrierColor => const Color(0x80000000);
@@ -90,6 +94,7 @@ Future<T?> showPoolatoSheet<T>(
   bool hasHandle = true,
   bool mutedHandle = false,
   bool dismissible = true,
+  Color? backgroundColor,
 }) {
   return Navigator.of(context, rootNavigator: true).push(PoolatoSheetRoute<T>(
     builder: builder,
@@ -99,6 +104,7 @@ Future<T?> showPoolatoSheet<T>(
     hasHandle: hasHandle,
     mutedHandle: mutedHandle,
     dismissible: dismissible,
+    backgroundColor: backgroundColor,
   ));
 }
 
@@ -170,12 +176,16 @@ class _SheetFrameState extends State<_SheetFrame> with SingleTickerProviderState
 
     Widget sheet = Material(
       key: _sheetKey,
-      color: colors.surface,
+      color: route.backgroundColor ?? colors.surface,
       borderRadius: radius,
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          Column(
+          // padding-bottom: var(--safe-area-bottom): keeps the sheet's buttons
+          // above the navigation bar; the background still fills behind it
+          Padding(
+            padding: EdgeInsets.only(bottom: media.viewPadding.bottom),
+            child: Column(
             mainAxisSize: height == null ? MainAxisSize.min : MainAxisSize.max,
             children: [
               if (route.title != null) _Header(title: route.title!),
@@ -184,6 +194,7 @@ class _SheetFrameState extends State<_SheetFrame> with SingleTickerProviderState
               else
                 Expanded(child: _dragAware(widget.child, screenHeight)),
             ],
+          ),
           ),
           if (route.hasHandle)
             Positioned(

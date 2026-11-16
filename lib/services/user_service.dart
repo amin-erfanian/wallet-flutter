@@ -6,7 +6,8 @@ Future<dynamic> phoneVerification(Map<String, dynamic> userData) => http.post('/
 Future<dynamic> forgetPassword(String phone) => http.post('/auth/forget-password', {'phone': phone});
 Future<dynamic> resetPassword(Map<String, dynamic> userData) => http.post('/auth/reset-password', userData);
 Future<dynamic> login(Map<String, dynamic> userData) => http.post('/auth/login', userData);
-Future<dynamic> updateProfile(Map<String, dynamic> profileData) => http.put('/profile', profileData);
+Future<dynamic> updateProfile(Map<String, dynamic> profileData) =>
+    http.put('/profile', profileData, showErrorNotification: false); // SILENT
 Future<dynamic> changePassword(Map<String, dynamic> userData) => http.post('/profile/change-password', userData);
 Future<dynamic> deleteUserServerData() => http.delete('/profile/delete-user-data');
 Future<dynamic> confirmDeleteUserServerData(Map<String, dynamic> data) =>

@@ -47,3 +47,15 @@ final EventBus eventBus = EventBus();
 class AppEvents {
   static const premiumPurchase = 'PREMIUM_PURCHASE';
 }
+
+/// What the stores throw after publishing PREMIUM_PURCHASE:
+/// `throw { code: 'PREMIUM_PURCHASE', message: 'لطفا اشتراک تهیه فرمایید.' }`.
+class PremiumPurchaseError implements Exception {
+  const PremiumPurchaseError([this.message = 'لطفا اشتراک تهیه فرمایید.']);
+
+  final String code = AppEvents.premiumPurchase;
+  final String message;
+
+  @override
+  String toString() => message;
+}

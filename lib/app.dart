@@ -10,13 +10,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:toastification/toastification.dart';
 
+import 'components/general/initial_sync_overlay.dart';
 import 'modules/event_bus/event_bus.dart';
 import 'plugins/toast/toast.dart';
 import 'router/config/route_names.dart';
 import 'router/router.dart';
 import 'stores/application/application_notifier.dart';
 import 'stores/user/user_notifier.dart';
+import 'stores/category/category_notifier.dart';
+import 'sync_service/categories.dart';
+import 'sync_service/sync_service.dart';
 import 'theme/app_theme.dart';
+import 'utilities/biometric_utilities.dart';
 
 class PoolatoApp extends ConsumerStatefulWidget {
   const PoolatoApp({super.key, required this.container});
@@ -39,6 +44,10 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     // userStore.initTheme()
     WidgetsBinding.instance.addPostFrameCallback((_) => ref.read(userProvider.notifier).applyTheme());
     _initDeepLinks();
+    // sync-service/index.js group 1: userStore.updateProfile()
+    SyncRegistry.group1['profile'] = () => widget.container.read(userProvider.notifier).updateProfile();
+    SyncRegistry.group1['categories'] = () => categoriesInitialSync(widget.container);
+    SyncRegistry.reloads['categories'] = () => widget.container.read(categoryProvider.notifier).getCategories();
     // App.vue: eventBus.subscribeOn('PREMIUM_PURCHASE', messageTitle => open the paywall)
     _premiumSubscription = eventBus.subscribeOn(AppEvents.premiumPurchase, (messageTitle) {
       _router.pushNamed(
@@ -80,7 +89,8 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Passcode lock: lock again when the app goes to the background.
-    if (state == AppLifecycleState.paused) {
+    // (not for the system biometric prompt, which some devices report as paused)
+    if (state == AppLifecycleState.paused && !biometricPromptActive) {
       final passcode = ref.read(userProvider).passcode;
       if (passcode != null && passcode.isNotEmpty) {
         ref.read(applicationProvider.notifier).isAppUnlocked = false;
@@ -97,6 +107,13 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
         title: 'Poolato',
         debugShowCheckedModeBanner: false,
         routerConfig: _router,
+        // App.vue: <InitialSyncOverlay /> above everything
+        builder: (context, child) => Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            Positioned.fill(child: InitialSyncOverlay(backButtonDispatcher: _router.backButtonDispatcher)),
+          ],
+        ),
         theme: buildPoolatoTheme(isDark: user.isDarkTheme, palette: user.palette),
         locale: const Locale('fa', 'IR'),
         supportedLocales: const [Locale('fa', 'IR')],

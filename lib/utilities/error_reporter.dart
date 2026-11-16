@@ -107,27 +107,8 @@ void reportBalanceError(Object? error, {required String action, required String 
   reportError(error, stackTrace: stackTrace, context: {
     'flag': txBalanceFlag,
     'action': action,
-    'stage': (error is BalanceStageError ? error.balanceStage : null) ?? stage,
+    'stage': stage,
     ...details,
   });
   if (error is Object) _reported[error] = true;
-}
-
-/// Labels an error with the balance step that threw it.
-class BalanceStageError implements Exception {
-  BalanceStageError(this.inner, this.balanceStage);
-  final Object inner;
-  final String balanceStage;
-  @override
-  String toString() => inner.toString();
-}
-
-Future<T> withBalanceStage<T>(String stage, Future<T> Function() fn) async {
-  try {
-    return await fn();
-  } on BalanceStageError {
-    rethrow;
-  } catch (e) {
-    throw BalanceStageError(e, stage);
-  }
 }

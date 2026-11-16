@@ -11,6 +11,8 @@ const Map<String, Color> lightThemeTokens = {
   'surface-container-lowest': Color(0xFFF5F5F5),
   'surface-outline-variant': Color(0xFFE5E5E5),
   'on-surface-variant': Color(0xFF666666),
+  'on-surface-variant-low': Color(0xFF999999),
+  'on-surface': Color(0xFF191919),
   'background': Color(0xFFEDF2F5),
   'skeleton-container': Color(0xFFE2E8F0),
   'container-background': Color(0xFFFAFAFA),
@@ -18,6 +20,10 @@ const Map<String, Color> lightThemeTokens = {
   'overlay': Color(0x50333333),
   'disabled': Color(0xFFB1AFB8),
   'primary-container': Color(0xFFEBFFEB),
+  // tinted blocks, e.g. the add-transaction amount per transaction type
+  'success-container': Color(0xFFDAFFEE),
+  'error-container': Color(0xFFFFDBDD),
+  'info-container': Color(0xFFDDF2FF),
   'on-primary-container': Color(0xFF075107),
   'disabled-container': Color(0x1F191919),
   'on-disabled': Color(0x61191919),
@@ -60,6 +66,8 @@ const Map<String, Color> darkThemeTokens = {
   'surface-container-lowest': Color(0xFF1F2527),
   'surface-outline-variant': Color(0xFF5B5B5B),
   'on-surface-variant': Color(0xFFB0B0B0),
+  'on-surface-variant-low': Color(0xFF8C8C8C),
+  'on-surface': Color(0xFFEAEAEA),
   'background': Color(0xFF1A1F20),
   'skeleton-container': Color(0xFF555555),
   'container-background': Color(0xFF2B3132),
@@ -67,6 +75,10 @@ const Map<String, Color> darkThemeTokens = {
   'overlay': Color(0x80333333),
   'disabled': Color(0xFF5C5A62),
   'primary-container': Color(0xFF1F3A24),
+  // tinted blocks, e.g. the add-transaction amount per transaction type
+  'success-container': Color(0xFF1D3B2F),
+  'error-container': Color(0xFF4A2B2E),
+  'info-container': Color(0xFF1D3747),
   'on-primary-container': Color(0xFFB8EFB8),
   'disabled-container': Color(0x1FFFFFFF),
   'on-disabled': Color(0x61FFFFFF),
@@ -227,6 +239,21 @@ const Map<String, Color> iconColors = {
   'mocha': Color(0xFF795548),
   'espresso': Color(0xFF4E342E),
   'honeydew': Color(0xFF9E9E9E),
+};
+
+/// $note-priority-light / $note-priority-dark (`--note-priority-<name>`): notes' priority
+/// (constants/note.js), kept apart from the status colors.
+const Map<String, Color> notePriorityLight = {
+  'high': Color(0xFFE5484D),
+  'medium': Color(0xFFF0A020),
+  'low': Color(0xFF3B82F6),
+  'none': Color(0xFF9E9E9E),
+};
+const Map<String, Color> notePriorityDark = {
+  'high': Color(0xFFF2666A),
+  'medium': Color(0xFFF5B84A),
+  'low': Color(0xFF6AA5FF),
+  'none': Color(0xFF7A7A7A),
 };
 
 /// $toast-light / $toast-dark

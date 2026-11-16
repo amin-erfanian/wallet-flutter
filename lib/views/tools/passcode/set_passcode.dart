@@ -36,10 +36,15 @@ class _SetPasscodeState extends State<SetPasscode> {
   void addDigit(int digit) {
     if (step == 1) {
       if (passcode.length >= 4) return;
-      setState(() => passcode += '$digit');
+      setState(() {
+        passcode += '$digit';
+        errorMessage = false;
+      });
       if (passcode.length == 4) {
         Future.delayed(const Duration(milliseconds: 300), () {
-          if (mounted) setState(() => step = 2);
+          // Digit may have been deleted or sheet closed during the delay
+          if (!mounted || passcode.length != 4) return;
+          setState(() => step = 2);
         });
       }
     } else {
@@ -47,7 +52,7 @@ class _SetPasscodeState extends State<SetPasscode> {
       setState(() => confirmPasscode += '$digit');
       if (confirmPasscode.length == 4) {
         Future.delayed(const Duration(milliseconds: 300), () {
-          if (!mounted) return;
+          if (!mounted || confirmPasscode.length != 4) return;
           if (passcode == confirmPasscode) {
             Navigator.of(context).pop(passcode);
           } else {

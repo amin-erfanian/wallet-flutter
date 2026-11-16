@@ -1,7 +1,7 @@
 # Poolato: Vue + Capacitor → Flutter (Android) migration plan
 
-Source: `c:\poolato\client` (Vue 3 + Pinia + IndexedDB + Capacitor 8, v1.22.1, versionCode 58).
-Target: `c:\poolato\client-flutter` (Dart package `poolato`). The Vue project is never modified.
+Source: `c:\poolato\client` (Vue 3 + Pinia + IndexedDB + Capacitor 8). v1.22.1 (versionCode 58) when this plan was written; v1.24.3 (63) since session 3, see PROGRESS.md "Client sync log". Upstream added derived wallet balances (balance ledger) and biometric unlock after this plan; HANDOFF.md section 5 has the current order.
+Target: `c:\poolato\flutter` (Dart package `poolato`; created as `client-flutter`, renamed after session 1). The Vue project is never modified.
 Progress log: see `PROGRESS.md` in this folder (update it after every step).
 
 ## Approved decisions (2026-11-11)
@@ -11,7 +11,7 @@ Progress log: see `PROGRESS.md` in this folder (update it after every step).
 | Palettes | Keep the 6 palettes (spring, coral, ocean, lavender, sunset, berry) × light/dark/system. **Spring is the default** (`#7fc97f` light, `#5a9367` dark). `#42b883` is not used. |
 | Passcode lock | **Turn it ON**: the guard sends users to `/lock` when a passcode is set and the app isn't unlocked; it also locks again when the app resumes from the background. |
 | Modals / action sheets / option menus | Imperative routes (`showDialog` / custom `PopupRoute`), not go_router names. Custom pages and bottom sheets **are** named go_router routes. |
-| Folder | `c:\poolato\client-flutter` |
+| Folder | `c:\poolato\flutter` (was `client-flutter`) |
 | Signing key | The user has the release key. **Same key + same appId `ir.poolato_co.app.twa`** → installs as an update → automatic data migration is possible. If a new key is used instead, the app must get a new appId/listing and automatic migration is impossible (only backup restore / server sync). The project is built with the same appId; that choice is made at release. |
 | State | Riverpod 3 (no codegen). One Pinia store = one Notifier. Getters = derived Providers. |
 | Local data | drift (SQLite) = IndexedDB replacement (offline-first source of truth). shared_preferences = persisted Pinia stores + localStorage keys. flutter_secure_storage = auth token (no expiry). |
@@ -25,7 +25,7 @@ Progress log: see `PROGRESS.md` in this folder (update it after every step).
 - Android SDK `C:\Android\Sdk`, Flutter `C:\flutter` (3.47.7 / Dart 3.13.5).
 - Never commit mirror URLs in `pubspec.lock` (rewrite to pub.dev before committing).
 
-## Folder mapping (`client/src` → `client-flutter/lib`)
+## Folder mapping (`client/src` → `flutter/lib`)
 
 | Vue | Flutter |
 |---|---|

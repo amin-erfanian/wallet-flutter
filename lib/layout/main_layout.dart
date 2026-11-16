@@ -1,19 +1,22 @@
 // Port of layout/main.layout.vue (shell for routes with meta.layout = 'main').
-// Data bootstrapping (premium token, auto sync, gift/update modals, filter sync)
-// is added in the phases that port those features.
+// Setup: reloadAppData, prepareBalances → auto sync (also on resume), premium
+// token, gift / update modals. Filter sync and pull-to-refresh come later.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../components/general/update_modal.dart';
 import '../components/single_instance/the_footer.dart';
 import '../modules/storage_manager/local_storage.dart';
 import '../plugins/toast/toast.dart';
 import '../router/config/route_names.dart';
 import '../services/payment_service.dart' as payment_service;
 import '../stores/user/user_notifier.dart';
+import '../sync_service/sync_service.dart';
 import '../theme/poolato_colors.dart';
 import '../theme/typography.dart';
+import '../utilities/is_premium_user_utilities.dart';
 
 class MainLayout extends ConsumerStatefulWidget {
   const MainLayout({super.key, required this.child});
@@ -27,10 +30,49 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   static const _exitInterval = Duration(milliseconds: 2000);
   DateTime? _lastBackPress;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+    // main.layout.vue setup: reloadAppData() (every registered store loads
+    // its data from IndexedDB)
+    reloadAppData();
+    // Sync automatically when the app opens, once the balances are derived
+    // from the local transactions (this also migrates older data)
+    prepareBalances().whenComplete(_autoSync);
+    // Sync again whenever the app returns to the foreground.
+    _lifecycle = AppLifecycleListener(onResume: _autoSync);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _bootstrap();
+      // <UpdateModal /> onMounted (runs alongside the layout setup)
+      if (mounted) checkForUpdates(context, ref);
+    });
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Auto-sync the app's data silently. Only runs when sync is activated,
+  /// auto-sync is enabled, the user is logged in and is a premium user.
+  Future<void> _autoSync() async {
+    if (!mounted) return;
+    final user = ref.read(userProvider);
+    if (user.data['syncActivation'] != true ||
+        user.data['autoSyncEnabled'] != true ||
+        !user.isLoggedIn) {
+      return;
+    }
+    if (!await isPremiumUser()) return;
+    try {
+      await initialSync();
+      reloadAppData();
+    } catch (error) {
+      debugPrint('[MainLayout] Auto sync failed: $error');
+    }
   }
 
   /// main.layout.vue setup: premium token refresh + gift / signup gift sheets.

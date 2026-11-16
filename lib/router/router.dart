@@ -1,4 +1,5 @@
 // Port of router/index.js: createRouter + guards.
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,14 +18,30 @@ GoRouter createRouter(ProviderContainer container) {
 
   // Re-run the guards when login / intro / passcode / lock state changes.
   final refresh = ValueNotifier<int>(0);
+  void refreshAfterFrame() {
+    SchedulerBinding.instance.addPostFrameCallback((_) => Future.microtask(() => refresh.value++));
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
   container.listen(userProvider, (prev, next) {
     if (prev?.hasSeenIntro != next.hasSeenIntro ||
         prev?.passcode != next.passcode ||
         prev?.isLoggedIn != next.isLoggedIn) {
+      // Deferred until the router has reported its route information for
+      // the next frame: these changes often follow a sheet's pop (e.g. the
+      // verify-passcode sheet, then passcode = null), and refreshing in the
+      // same tick re-parses the stale stack and brings the sheet back.
+      refreshAfterFrame();
+    }
+  });
+  // Locking refreshes at once: it must apply even while backgrounded (no
+  // frames drawn). Unlocking can follow a sheet's pop, so it is deferred too.
+  container.listen(applicationProvider.select((s) => s.isAppUnlocked), (_, unlocked) {
+    if (unlocked) {
+      refreshAfterFrame();
+    } else {
       refresh.value++;
     }
   });
-  container.listen(applicationProvider.select((s) => s.isAppUnlocked), (_, _) => refresh.value++);
 
   final router = GoRouter(
     navigatorKey: rootNavigatorKey,

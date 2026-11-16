@@ -36,7 +36,7 @@ const TOOLS_TILES = [
     'key': 'budget',
   },
   {
-    'title': 'منابع مالی',
+    'title': 'کیف پول‌ها',
     'color': '#7986cb',
     'icon': 'wallet',
     'redirectUrl': 'resources',

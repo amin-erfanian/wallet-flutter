@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../components/common/base/base_button.dart';
 import '../../../components/common/base/base_text_input.dart';
 import '../../../components/general/otp.dart';
+import '../../../components/general/otp_resend.dart';
 import '../../../plugins/vee_validate/rules.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -64,6 +65,13 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
     context.go('/forget-password');
   }
 
+  Future<bool?> handleResend() async {
+    final phone = ref.read(userProvider).data['phone'] as String? ?? '';
+    await ref.read(userProvider.notifier).forgetPassword(phone);
+    if (mounted) setState(() => code = '');
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -94,6 +102,7 @@ class _ResetPasswordViewState extends ConsumerState<ResetPasswordView> {
         ),
         BaseButton(size: ButtonSize.small, isBlock: true, isLoading: isLoading, onPressed: handleSubmit, child: const Text('تایید')),
       ], space(4)),
+      OtpResend(resend: handleResend),
       SizedBox(height: space(6)),
       AuthLink('تغییر شماره', onTap: handleChangePhone),
     ]);

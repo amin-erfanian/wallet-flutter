@@ -11,6 +11,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
+import '../constants/adjustment_categories.dart';
 import '../constants/default_categories.dart';
 
 enum ColType { text, real, integer, boolean, json }
@@ -405,7 +406,7 @@ class PoolatoDatabase extends GeneratedDatabase {
   }
 }
 
-const List<Map<String, Object>> permanentCategories = [
+const List<Map<String, Object?>> permanentCategories = [
   {
     'name': 'اقساط',
     'type': 'expense',
@@ -446,4 +447,5 @@ const List<Map<String, Object>> permanentCategories = [
     'id': '680298af63628334c8873d44',
     'lastModified': 0,
   },
+  ...adjustmentCategories,
 ];

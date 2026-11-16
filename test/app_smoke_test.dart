@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart' show TextField;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,15 +13,44 @@ import 'package:poolato/components/common/base/base_toggle.dart';
 import 'package:poolato/modules/event_bus/event_bus.dart';
 import 'package:poolato/stores/user/user_notifier.dart';
 import 'package:poolato/modules/storage_manager/local_storage.dart';
+import 'package:poolato/utilities/jalaali_calculations.dart';
 import 'package:poolato/views/lock_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<ProviderContainer> _boot(WidgetTester tester, Map<String, Object> prefs) async {
+bool _fontsLoaded = false;
+
+/// The main layout's update check (/app-info) fails offline and shows a toast;
+/// let its auto-close timer finish before the test ends.
+Future<void> _drainToasts(WidgetTester tester) async {
+  await tester.pump(const Duration(seconds: 3));
+  await tester.pumpAndSettle();
+}
+
+/// A token the app accepts: only its payload (_id, phone) is read.
+String _fakeJwt() {
+  final payload = base64Url
+      .encode(utf8.encode(jsonEncode({'_id': 'u1', 'phone': '09120000000'})))
+      .replaceAll('=', '');
+  return 'x.$payload.y';
+}
+
+Future<ProviderContainer> _boot(WidgetTester tester, Map<String, Object> prefs,
+    {Map<String, String> secure = const {}}) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
-    (call) async => null,
+    (call) async => call.method == 'read' ? secure[(call.arguments as Map)['key']] : null,
   );
+  // Real IranYekan metrics (the default test font draws every glyph as a
+  // 1em square, which overflows fixed-height boxes like the 190px tool tiles).
+  if (!_fontsLoaded) {
+    final loader = FontLoader('IranYekan')
+      ..addFont(rootBundle.load('assets/fonts/iran-yekan-regular.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/iran-yekan-bold.ttf'))
+      ..addFont(rootBundle.load('assets/fonts/iran-yekan-black.ttf'));
+    await loader.load();
+    _fontsLoaded = true;
+  }
   SharedPreferences.setMockInitialValues(prefs);
   LocalStorage.resetForTesting();
   await LocalStorage.init();
@@ -64,6 +94,7 @@ void main() {
     expect(find.text('رمز وارد شده اشتباهه! لطفا دوباره امتحان کن.'), findsOneWidget);
     await enter('1234');
     expect(find.text('ابزار'), findsOneWidget); // main shell footer
+    await _drainToasts(tester);
   });
 
   testWidgets('after the intro, the dashboard shell with the footer shows', (tester) async {
@@ -72,6 +103,7 @@ void main() {
     });
     expect(find.text('داشبورد'), findsWidgets);
     expect(find.text('ابزار'), findsOneWidget);
+    await _drainToasts(tester);
   });
 
   testWidgets('set a passcode from /tools/passcode (choose + confirm)', (tester) async {
@@ -94,6 +126,97 @@ void main() {
     await enter('2580');
     expect(container.read(userProvider).passcode, hashPasscode('2580'));
     expect(find.text('تغییر رمز عبور'), findsOneWidget);
+    expect(find.text('تایید رمز عبور'), findsNothing); // the sheet closed
+  });
+
+  testWidgets('profile: edit name + gender, submit to the store; guest actions', (tester) async {
+    final container = await _boot(tester, {'user': jsonEncode({'hasSeenIntro': true})});
+    GoRouter.of(tester.element(find.text('ابزار'))).go('/tools/profile');
+    await tester.pumpAndSettle();
+    expect(find.text('پروفایل'), findsWidgets);
+    expect(find.text('لطفا وارد شوید'), findsOneWidget);
+    expect(find.text('ورود / ثبت نام'), findsOneWidget);
+    expect(find.text('خروج'), findsNothing);
+    expect(find.text('ثبت تغییرات'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'علی');
+    await tester.pump();
+    expect(find.text('ثبت تغییرات'), findsOneWidget);
+
+    // defaults: gender 'male', birthdate '' (shown as انتخاب نشده)
+    expect(find.text('انتخاب نشده'), findsOneWidget);
+    // gender select: open, pick زن
+    await tester.tap(find.text('مرد'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('زن'));
+    await tester.pumpAndSettle();
+    expect(find.text('زن'), findsOneWidget); // closed again
+
+    await tester.tap(find.text('ثبت تغییرات'));
+    await tester.pump();
+    final profile = container.read(userProvider).profile;
+    expect(profile['firstName'], 'علی');
+    expect(profile['gender'], 'female');
+    expect(find.text('ثبت تغییرات'), findsNothing);
+
+    // birthdate: expand, "go to today" sets it
+    await tester.tap(find.text('تاریخ تولد'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('برو به امروز'));
+    await tester.tap(find.text('برو به امروز'));
+    await tester.pumpAndSettle();
+    expect(find.text(getCurrentJalaaliDateTime()), findsOneWidget);
+    expect(find.text('ثبت تغییرات'), findsOneWidget);
+  });
+
+  testWidgets('turning the passcode off asks for the current one first', (tester) async {
+    final container = await _boot(tester, {
+      'user': jsonEncode({'hasSeenIntro': true, 'passcode': hashPasscode('1234')}),
+    });
+    Future<void> enter(String code) async {
+      for (final d in code.split('')) {
+        await tester.tap(find.text(d).last);
+        await tester.pump();
+      }
+      await tester.pump(const Duration(milliseconds: 350));
+      await tester.pumpAndSettle();
+    }
+
+    await enter('1234'); // unlock
+    GoRouter.of(tester.element(find.text('ابزار'))).go('/tools/passcode');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(BaseToggle).first);
+    await tester.pumpAndSettle();
+    expect(find.text('رمز فعلی رو وارد کن'), findsOneWidget);
+
+    await enter('1111'); // wrong: still set
+    expect(find.text('رمز وارد شده اشتباهه! لطفا دوباره امتحان کن.'), findsOneWidget);
+    expect(container.read(userProvider).passcode, hashPasscode('1234'));
+
+    await enter('1234');
+    expect(container.read(userProvider).passcode, isNull);
+    expect(container.read(userProvider).biometricEnabled, isFalse);
+    expect(find.text('رمز فعلی رو وارد کن'), findsNothing);
+    await _drainToasts(tester);
+  });
+
+  testWidgets('after login the initial sync overlay runs; offline it offers to continue', (tester) async {
+    final container = await _boot(
+      tester,
+      {
+        'user': jsonEncode({'hasSeenIntro': true, 'isLoggedIn': true, 'pendingInitialSync': true}),
+      },
+      secure: {'token': _fakeJwt()},
+    );
+    expect(find.text('در حال دریافت اطلاعات شما'), findsOneWidget);
+    // every request fails in tests, so the sync fails
+    expect(find.text('تلاش دوباره'), findsOneWidget);
+    await tester.tap(find.text('ادامه بدون دریافت اطلاعات'));
+    await tester.pumpAndSettle();
+    expect(find.text('در حال دریافت اطلاعات شما'), findsNothing);
+    expect(container.read(userProvider).pendingInitialSync, isFalse);
+    expect(container.read(userProvider).isLoggedIn, isTrue);
+    await _drainToasts(tester);
   });
 
   testWidgets('PREMIUM_PURCHASE opens the paywall sheet with its message', (tester) async {

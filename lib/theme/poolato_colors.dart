@@ -33,6 +33,14 @@ class PoolatoColors extends ThemeExtension<PoolatoColors> {
     return iconColors[name] ?? iconColors['honeydew']!;
   }
 
+  /// `--note-priority-<name>` (high / medium / low / none).
+  Color notePriority(String? name) =>
+      (isDark ? notePriorityDark : notePriorityLight)[name] ??
+      (isDark ? notePriorityDark : notePriorityLight)['none']!;
+
+  Color get onSurface => this['on-surface'];
+  Color get onSurfaceVariant => this['on-surface-variant'];
+  Color get onSurfaceVariantLow => this['on-surface-variant-low'];
   Color get primary => this['primary'];
   Color get primaryShade => this['primary-shade'];
   Color get secondary => this['secondary'];

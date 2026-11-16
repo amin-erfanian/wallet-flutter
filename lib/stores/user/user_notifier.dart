@@ -41,14 +41,27 @@ class UserNotifier extends Notifier<UserState> {
 
   String _errorMessage(Object error) => error is HttpError ? error.message : error.toString();
 
+  /// The signup form, kept to resend the code (the server needs the password
+  /// again). Only in memory: the store state is persisted, so a restart drops it.
+  static Map<String, dynamic>? _pendingSignup;
+
   Future<void> signup(Map<String, dynamic> userData) async {
     _set({'phone': userData['phone']});
     try {
       await user_service.signup(userData);
+      _pendingSignup = userData;
     } catch (error) {
       toast.error(_errorMessage(error));
       rethrow;
     }
+  }
+
+  /// false when the signup form is gone (app restarted) and has to be filled again
+  Future<bool> resendSignupCode() async {
+    final pending = _pendingSignup;
+    if (pending == null || pending['phone'] != state.data['phone']) return false;
+    await signup(pending);
+    return true;
   }
 
   Future<void> forgetPassword(String phone) async {
@@ -81,6 +94,7 @@ class UserNotifier extends Notifier<UserState> {
       }
       localStorage.setItem('token', res['token']);
       _set({'isLoggedIn': true, 'profile': res['profile']});
+      _pendingSignup = null;
       setTokenInfo();
     } catch (error) {
       toast.error(_errorMessage(error));
@@ -92,14 +106,19 @@ class UserNotifier extends Notifier<UserState> {
     final res = await user_service.login(userData);
     localStorage.setItem('token', res['token']);
     if (res['premiumToken'] != null) localStorage.setItem('premium-token', res['premiumToken']);
-    _set({'isLoggedIn': true, 'profile': res['profile']});
+    _set({'isLoggedIn': true, 'pendingInitialSync': true, 'profile': res['profile']});
     setTokenInfo();
   }
 
   void resetLoginData() {
+    _pendingSignup = null;
     localStorage.removeItem('token');
-    _set({'id': '', 'phone': '', 'isLoggedIn': false});
+    _set({'id': '', 'phone': '', 'isLoggedIn': false, 'pendingInitialSync': false});
   }
+
+  void setPendingInitialSync(bool value) => _set({'pendingInitialSync': value});
+
+  void setBiometricEnabled(bool value) => _set({'biometricEnabled': value});
 
   Future<void> deleteUserServerData() async {
     try {

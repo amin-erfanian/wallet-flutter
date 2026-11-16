@@ -7,7 +7,6 @@ import '../../components/common/base/base_button.dart';
 import '../../components/common/base/base_text_input.dart';
 import '../../plugins/vee_validate/rules.dart';
 import '../../stores/user/user_notifier.dart';
-import '../../sync_service/sync_service.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
 
@@ -40,7 +39,7 @@ class _LoginViewState extends ConsumerState<LoginView> {
     }
     try {
       await ref.read(userProvider.notifier).login({'phone': phone, 'password': password});
-      initialSync();
+      // the initial sync overlay (app.dart) takes it from here
       if (mounted) context.go('/');
     } catch (_) {
       if (mounted) setState(() => isLoading = false);

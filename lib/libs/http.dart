@@ -4,7 +4,9 @@
 // - responses unwrapped to `data.data ?? data`
 // - 401 removes the token and replaces the route with /login
 // - error toast with `message.fa` unless errorNotification.show == false
-// - no-network toast 'اتصال به اینترنت برقرار نیست.'
+// - no-network toast (NO_CONNECTION_ERROR), also only when errorNotification.show
+// - `SILENT` in JS ({ errorNotification: { show: false } }) = `showErrorNotification: false`;
+//   background requests (sync, startup fetches) use it, the app works offline
 // Errors are thrown as [HttpError] (the JS code rejected with error.response).
 import 'package:dio/dio.dart';
 
@@ -15,6 +17,11 @@ import '../plugins/toast/toast.dart';
 const Map<String, String> axiosDefaultError = {
   'fa': 'خطای ارتباط با سرور',
   'en': 'Server connection error',
+};
+
+const Map<String, String> noConnectionError = {
+  'fa': 'اتصال به اینترنت برقرار نیست.',
+  'en': 'No internet connection',
 };
 
 class HttpError implements Exception {
@@ -95,9 +102,9 @@ class HttpService {
 
   HttpError _handleError(DioException e, String method, String url, bool showErrorNotification) {
     final response = e.response;
+    // The request never reached the server (offline, timeout)
     if (response == null) {
-      // http.js skipped the toast for get-info requests
-      if (!url.contains('get-info')) toast.error('اتصال به اینترنت برقرار نیست.');
+      if (showErrorNotification) toast.error(noConnectionError['fa']!);
       return HttpError(status: 0, url: url, method: method);
     }
     final error = HttpError(status: response.statusCode ?? 0, data: response.data, url: url, method: method);
