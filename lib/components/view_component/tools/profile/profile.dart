@@ -7,7 +7,8 @@
 //   when changed; the Android back button (useBackLayer → changePageTo('main'))
 //   closes WITHOUT saving. The server gets the profile on the next sync
 //   (sync-service group 1: userStore.updateProfile()).
-// - logout: confirmation modal (+ "همگام سازی و خروج" = initialSync first),
+// - logout: confirmation modal (+ "همگام سازی و خروج" = initialSync first;
+//   an incomplete sync cancels the logout with a toast),
 //   then deleteDatabase + localStorage.clear() + reload, so the intro shows
 //   again (the persisted `user` blob is gone).
 // - delete data: confirmation modal; logged in → server request + the
@@ -22,6 +23,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../index_db/database_provider.dart';
 import '../../../../modules/storage_manager/local_storage.dart';
+import '../../../../plugins/toast/toast.dart';
 import '../../../../router/config/route_names.dart';
 import '../../../../stores/user/user_notifier.dart';
 import '../../../../stores/user/user_state.dart';
@@ -408,7 +410,16 @@ class _SyncAndLogoutButtonState extends State<_SyncAndLogoutButton> {
   Future<void> _syncAndLogout() async {
     final navigator = Navigator.of(context);
     setState(() => _isLoading = true);
-    await initialSync();
+    // Logging out deletes the local data, so it waits for a complete sync:
+    // initialSync never throws, it resolves false when a step failed
+    final isSyncComplete = await initialSync();
+    if (!isSyncComplete) {
+      if (mounted) setState(() => _isLoading = false);
+      toast.error(
+        'همگام‌سازی کامل نشد و خروج انجام نشد. اتصال اینترنت را بررسی و دوباره تلاش کنید.',
+      );
+      return;
+    }
     await widget.onLogout();
     // close the modal as "confirmed" so the profile reloads the app
     if (navigator.canPop()) navigator.pop(true);

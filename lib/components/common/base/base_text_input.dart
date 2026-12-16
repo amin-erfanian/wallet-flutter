@@ -35,6 +35,7 @@ class BaseTextInput extends StatelessWidget {
     this.maxLength,
     this.textInputAction,
     this.onSubmitted,
+    this.textStyle,
   });
 
   final String value;
@@ -59,6 +60,9 @@ class BaseTextInput extends StatelessWidget {
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
 
+  /// Merged over the input text style (scoped ::v-deep overrides).
+  final TextStyle? textStyle;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -72,7 +76,9 @@ class BaseTextInput extends StatelessWidget {
         if (isNumber) FilteringTextInputFormatter.digitsOnly,
         if (maxLength != null) LengthLimitingTextInputFormatter(maxLength),
       ],
-      style: PoolatoTypography.bodyMedium.copyWith(color: enabled ? p.textOnMain10 : p.textOnMain30),
+      style: PoolatoTypography.bodyMedium
+          .copyWith(color: enabled ? p.textOnMain10 : p.textOnMain30)
+          .merge(textStyle),
       placeholder: placeholder,
       placeholderColor: p['input-placeholder'],
       obscureText: obscureText,

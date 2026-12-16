@@ -1,29 +1,27 @@
-// Port of components/general/date-picker.vue.
-// v-model (a 'jy/jm/jd' string) → [value] + [onChanged]. Inline month grid
-// with a year/month list toggle and a "go to today" button.
+// Port of components/general/date-picker.vue (redesigned upstream in 1.24.6).
+// v-model (a 'jy/jm/jd' string) → [value] + [onChanged].
 //
-// The shared grid is [JalaaliMonthPicker]; components/general/calendar.vue is
-// a copy of this file with due-date bullets and no today button, so
-// calendar.dart reuses it with flags.
+// Layout: optional title; a navigation row with the month (‹ label ›) and
+// the year (‹ label ›), each label opening its sheet (month-bottom-sheet /
+// year-bottom-sheet); weekday names; a 7-column grid of 40px round days
+// (today outlined, the selected day filled with primary). The grid keeps
+// room for six weeks, so the picker keeps its height between months.
+// Digits are Persian (`toLocaleString('fa-IR')`).
 //
-// Ported quirk: the initial month is `month - 1 || jToday.jm - 1`, so a value
-// in Farvardin (month 1 → 0, falsy) opens on today's month. Later value
-// changes set the month correctly (the Vue `watch`).
-import 'dart:async';
-
+// The old "month - 1 || today" Farvardin quirk is gone upstream: the initial
+// month is `(month || jToday.jm) - 1`.
 import 'package:flutter/material.dart';
 
 import '../../libs/jalaali.dart' as jalaali;
-import '../../router/transitions.dart' show kCssEase;
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
 import '../../utilities/jalaali_calculations.dart';
+import '../../utilities/persian_digits.dart';
 import '../common/base/base_icon.dart';
+import '../shared/month_bottom_sheet_component.dart';
+import '../shared/year_bottom_sheet_component.dart';
 
-const Color _kAccent = Color(0xFF00AAFF);
-const Color _kTodayBg = Color(0xFFE0F7FA);
-
-const List<String> _dayNames = ['ش', 'ی', 'د', 'س', 'چ', 'پ', 'ج'];
+const List<String> _dayNames = ['شنبه', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'جمعه'];
 const List<String> _months = [
   'فروردین',
   'اردیبهشت',
@@ -40,133 +38,49 @@ const List<String> _months = [
 ];
 const List<int> _jalaaliDays = [6, 0, 1, 2, 3, 4, 5];
 
-class DatePicker extends StatelessWidget {
-  const DatePicker({super.key, this.value, this.onChanged});
+// CSS `ease`
+const Curve _ease = Cubic(0.25, 0.1, 0.25, 1.0);
+
+class DatePicker extends StatefulWidget {
+  const DatePicker({super.key, this.value, this.onChanged, this.title});
 
   /// 'jy/jm/jd'; null = today (the Vue prop default).
   final String? value;
   final ValueChanged<String>? onChanged;
+  final String? title;
 
   @override
-  Widget build(BuildContext context) => JalaaliMonthPicker(
-        value: value ?? getCurrentJalaaliDateTime(),
-        onChanged: onChanged,
-      );
+  State<DatePicker> createState() => _DatePickerState();
 }
 
-/// Shared body of date-picker.vue and calendar.vue.
-class JalaaliMonthPicker extends StatefulWidget {
-  const JalaaliMonthPicker({
-    super.key,
-    required this.value,
-    this.onChanged,
-    this.showTodayButton = true,
-    this.hideArrowsInYearMonthView = false,
-    this.headerPadding =
-        const EdgeInsets.symmetric(vertical: 16, horizontal: 28),
-    this.rowGap = 0,
-    this.dueDates,
-  });
-
-  final String value;
-  final ValueChanged<String>? onChanged;
-  final bool showTodayButton;
-  final bool hideArrowsInYearMonthView;
-  final EdgeInsets headerPadding;
-  final double rowGap;
-
-  /// calendar.vue `dueDates`: 'jy/jm/jd' strings that get a bullet.
-  final List<String>? dueDates;
-
-  @override
-  State<JalaaliMonthPicker> createState() => _JalaaliMonthPickerState();
-}
-
-class _JalaaliMonthPickerState extends State<JalaaliMonthPicker> {
+class _DatePickerState extends State<DatePicker> {
   late final jalaali.JalaaliDate _jToday = jalaali.toJalaali(DateTime.now());
 
   late int _year;
   late int _month; // 0-based, like the Vue state
-  late int _day;
 
-  bool _showYearMonthPicker = false;
-  late List<int> _years;
-
-  final _yearScroll = ScrollController();
-  final _monthScroll = ScrollController();
-
-  static const double _listItemHeight = 44; // padding 10 + text line
-  static const double _listItemExtent = _listItemHeight + 8; // margin 4px 0
-  static const double _listMaxHeight = 270;
+  String get _value => widget.value ?? getCurrentJalaaliDateTime();
 
   @override
   void initState() {
     super.initState();
-    final p = jalaali.splitJalaali(widget.value);
-    final year = p[0], month = p[1], day = p[2];
+    final p = jalaali.splitJalaali(_value);
+    final year = p[0], month = p[1];
+    // JS `year || jToday.jy`, `(month || jToday.jm) - 1` (0 and NaN are falsy)
     _year = (year == null || year == 0) ? _jToday.jy : year;
-    // JS: `month - 1 || jToday.jm - 1` (0 and NaN are falsy).
-    final m0 = month == null ? 0 : month - 1;
-    _month = m0 != 0 ? m0 : _jToday.jm - 1;
-    _day = (day == null || day == 0) ? _jToday.jd : day;
-
-    // initializeYears: 20 years before and after the state year.
-    _years = [for (var y = _year - 20; y <= _year + 20; y++) y];
+    _month = ((month == null || month == 0) ? _jToday.jm : month) - 1;
   }
 
   @override
-  void didUpdateWidget(JalaaliMonthPicker old) {
+  void didUpdateWidget(DatePicker old) {
     super.didUpdateWidget(old);
     if (old.value != widget.value) {
-      final p = jalaali.splitJalaali(widget.value);
-      if (p[0] != null && p[1] != null && p[2] != null) {
+      final p = jalaali.splitJalaali(_value);
+      if (p[0] != null && p[1] != null) {
         _year = p[0]!;
         _month = p[1]! - 1;
-        _day = p[2]!;
       }
     }
-  }
-
-  @override
-  void dispose() {
-    _yearScroll.dispose();
-    _monthScroll.dispose();
-    super.dispose();
-  }
-
-  void _attachPreviousYears() {
-    final firstYear = _years.first;
-    setState(() {
-      _years = [for (var i = 0; i < 10; i++) firstYear - 10 + i, ..._years];
-    });
-    // The browser keeps scrollTop when content is prepended.
-    if (_yearScroll.hasClients) {
-      _yearScroll.jumpTo(_yearScroll.offset + 10 * _listItemExtent);
-    }
-  }
-
-  void _toggleYearMonthPicker() {
-    setState(() => _showYearMonthPicker = !_showYearMonthPicker);
-    if (!_showYearMonthPicker) return;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Center the selected year and month inside their lists (smooth).
-      void center(ScrollController c, int index) {
-        if (!c.hasClients) return;
-        final viewport = c.position.viewportDimension;
-        final target = index * _listItemExtent -
-            (viewport / 2 - _listItemExtent / 2);
-        unawaited(c.animateTo(
-          target.clamp(0, c.position.maxScrollExtent),
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        ));
-      }
-
-      // +1 for the leading "..." row.
-      center(_yearScroll, _years.indexOf(_year) + 1);
-      center(_monthScroll, _month);
-    });
   }
 
   void _prevMonth() => setState(() {
@@ -187,21 +101,17 @@ class _JalaaliMonthPickerState extends State<JalaaliMonthPicker> {
         }
       });
 
-  void _moveToToday() {
-    setState(() {
-      _year = _jToday.jy;
-      _month = _jToday.jm - 1;
-      _day = _jToday.jd;
-    });
-    _selectDate(_jToday.jd);
+  Future<void> _openMonthSheet() async {
+    final month = await showMonthBottomSheet(context, months: _months, selectedMonth: _month);
+    if (month != null && mounted) setState(() => _month = month);
   }
 
-  void _selectDate(int day) {
-    setState(() => _day = day);
-    widget.onChanged?.call('$_year/${_month + 1}/$_day');
+  Future<void> _openYearSheet() async {
+    final year = await showYearBottomSheet(context, selectedYear: _year, currentYear: _jToday.jy);
+    if (year != null && mounted) setState(() => _year = year);
   }
 
-  /// '' (null) for the leading blanks, then 1..monthLength.
+  /// null for the leading blanks, then 1..monthLength.
   List<int?> _daysInMonth(int year, int month) {
     final length = jalaali.jalaaliMonthLength(year, month + 1);
     final first = jalaali.jsDay(jalaali.jalaaliToDateTime(year, month + 1, 1));
@@ -216,294 +126,226 @@ class _JalaaliMonthPickerState extends State<JalaaliMonthPicker> {
       day == _jToday.jd && _month == _jToday.jm - 1 && _year == _jToday.jy;
 
   bool _isSelected(int day) {
-    final p = jalaali.splitJalaali(widget.value);
+    final p = jalaali.splitJalaali(_value);
     return p[2] == day && p[1] == _month + 1 && p[0] == _year;
   }
 
-  bool _isDateInDues(int day) =>
-      widget.dueDates?.contains('$_year/${_month + 1}/$day') ?? false;
-
-  bool _datePassed(int day) {
-    final jy = _jToday.jy, jm = _jToday.jm, jd = _jToday.jd;
-    return _year < jy ||
-        (_year == jy && _month + 1 < jm) ||
-        (_year == jy && _month + 1 == jm && day < jd);
-  }
+  void _selectDate(int day) => widget.onChanged?.call('$_year/${_month + 1}/$day');
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final textStyle = TextStyle(
-      fontFamily: kFontFamily,
-      fontSize: 16,
-      color: palette.textOnMain10,
-    );
-
-    return DefaultTextStyle(
-      style: textStyle,
-      child: Container(
-        width: double.infinity,
-        constraints: const BoxConstraints(minHeight: 374),
-        padding: const EdgeInsets.all(10),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _header(),
-            if (!_showYearMonthPicker)
-              _monthDays(palette)
-            else
-              _yearMonthSelector(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _header() {
-    final showArrows =
-        !(widget.hideArrowsInYearMonthView && _showYearMonthPicker);
+    final p = context.palette;
     return Padding(
-      padding: widget.headerPadding,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: EdgeInsets.fromLTRB(space(5), space(6), space(5), space(8)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _toggleYearMonthPicker,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${_months[_month]} $_year'),
-                SizedBox(width: space(2)),
-                AnimatedRotation(
-                  turns: _showYearMonthPicker ? 0.25 : 0,
-                  duration: const Duration(milliseconds: 300),
-                  curve: kCssEase,
-                  child: const BaseIcon('arrow-left',
-                      width: 18, height: 18, color: _kAccent),
-                ),
-              ],
+          if (widget.title != null) ...[
+            Text(
+              widget.title!,
+              style: PoolatoTypography.vTitleMedium.copyWith(
+                letterSpacing: -0.004 * 16,
+                color: p.onSurface,
+              ),
             ),
-          ),
-          if (showArrows)
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _prevMonth,
-                  child: Transform.flip(
-                    flipX: true,
-                    child: const BaseIcon('arrow-left',
-                        size: 24, color: _kAccent),
-                  ),
-                ),
-                SizedBox(width: space(10)),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: _nextMonth,
-                  child:
-                      const BaseIcon('arrow-left', size: 24, color: _kAccent),
-                ),
-              ],
-            ),
+            SizedBox(height: space(6)),
+          ],
+          _navigation(p),
+          SizedBox(height: space(1)),
+          _weekdays(p),
+          SizedBox(height: space(2)),
+          _days(p),
         ],
       ),
     );
   }
 
-  Widget _monthDays(PoolatoColors palette) {
-    final days = _daysInMonth(_year, _month);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
+  // the negative margin offsets the chevrons' tap padding, keeping the outer
+  // chevrons aligned with the content edge
+  Widget _navigation(PoolatoColors p) {
+    return SizedBox(
+      height: 48,
+      child: LayoutBuilder(
+        builder: (context, constraints) => OverflowBox(
+          // margin: 0 calc(-1 * space(3))
+          minWidth: constraints.maxWidth + 2 * space(3),
+          maxWidth: constraints.maxWidth + 2 * space(3),
           child: Row(
-            children: [
-              for (final d in _dayNames)
-                Expanded(
-                  child: Center(
-                    child: Text(
-                      d,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: palette.textOnMain30,
-                      ),
-                    ),
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _period(
+                    p,
+                    label: _months[_month],
+                    labelWidth: 72,
+                    labelKey: const ValueKey('month-label'),
+                    prevLabel: 'ماه قبل',
+                    nextLabel: 'ماه بعد',
+                    onPrev: _prevMonth,
+                    onNext: _nextMonth,
+                    onLabel: _openMonthSheet,
                   ),
-                ),
-            ],
+                  _period(
+                    p,
+                    label: toPersianDigits(_year),
+                    labelWidth: 44,
+                    labelKey: const ValueKey('year-label'),
+                    prevLabel: 'سال قبل',
+                    nextLabel: 'سال بعد',
+                    onPrev: () => setState(() => _year -= 1),
+                    onNext: () => setState(() => _year += 1),
+                    onLabel: _openYearSheet,
+                  ),
+                ],
           ),
         ),
-        LayoutBuilder(builder: (context, constraints) {
-          final cellWidth = constraints.maxWidth / 7;
-          return Wrap(
-            runSpacing: widget.rowGap,
-            children: [
-              for (final day in days)
-                GestureDetector(
-                  key: day == null ? null : ValueKey('day-$day'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: day == null ? null : () => _selectDate(day),
-                  child: SizedBox(
-                    width: cellWidth,
-                    child: _dayCell(day, palette),
-                  ),
-                ),
-            ],
-          );
-        }),
-        if (widget.showTodayButton)
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 160),
-              child: Padding(
-                padding: EdgeInsets.only(top: space(2)),
-                child: GestureDetector(
-                  onTap: _moveToToday,
-                  child: Container(
-                    width: double.infinity,
-                    padding:
-                        const EdgeInsets.symmetric(vertical: 10, horizontal: 20),
-                    decoration: BoxDecoration(
-                      color: palette.surfaceContainer,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'برو به امروز',
-                      style:
-                          TextStyle(fontSize: 12, color: palette.textOnMain10),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
+      ),
     );
   }
 
-  Widget _dayCell(int? day, PoolatoColors palette) {
-    final selected = day != null && _isSelected(day);
-    final today = day != null && _isToday(day);
-    Color? bg;
-    Color? fg;
-    if (today) {
-      bg = _kTodayBg;
-      fg = _kAccent;
-    }
-    if (selected) {
-      bg = _kAccent;
-      fg = Colors.white;
-    }
-    final showBullet = day != null && _isDateInDues(day);
-
-    return Stack(
-      clipBehavior: Clip.none,
-      alignment: Alignment.center,
-      children: [
-        Padding(
-          padding: const EdgeInsets.all(10),
-          child: Center(
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: 32,
-              height: 32,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-              child: Text(
-                day?.toString() ?? '',
-                style: TextStyle(color: fg ?? palette.textOnMain10),
-              ),
-            ),
-          ),
-        ),
-        if (showBullet)
-          Positioned(
-            bottom: 0,
-            child: Container(
-              width: 4,
-              height: 4,
-              decoration: BoxDecoration(
-                color: _datePassed(day) ? palette.error : palette.success,
-                shape: BoxShape.circle,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _yearMonthSelector() {
-    Widget item(String label, bool selected, VoidCallback onTap, {Key? key}) {
-      return GestureDetector(
-        key: key,
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 300),
-          height: _listItemHeight,
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selected ? _kAccent : null,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            label,
-            style: selected ? const TextStyle(color: Colors.white) : null,
+  Widget _period(
+    PoolatoColors p, {
+    required String label,
+    required double labelWidth,
+    required Key labelKey,
+    required String prevLabel,
+    required String nextLabel,
+    required VoidCallback onPrev,
+    required VoidCallback onNext,
+    required VoidCallback onLabel,
+  }) {
+    Widget step(String semantics, VoidCallback onTap, {required bool isPrev}) {
+      // in rtl the previous period is on the right
+      Widget icon = BaseIcon('chevron-left', size: 20, color: p.onSurfaceVariant);
+      if (isPrev) icon = Transform.flip(flipX: true, child: icon);
+      return Semantics(
+        button: true,
+        label: semantics,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: space(3)),
+            child: Center(child: icon),
           ),
         ),
       );
     }
 
-    Widget list(ScrollController controller, List<Widget> children) =>
-        Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: _listMaxHeight),
-            child: ScrollConfiguration(
-              behavior: const _NoScrollbar(),
-              child: ListView(
-                controller: controller,
-                shrinkWrap: true,
-                padding: EdgeInsets.zero,
-                children: children,
+    return SizedBox(
+      height: 36,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          step(prevLabel, onPrev, isPrev: true),
+          GestureDetector(
+            key: labelKey,
+            behavior: HitTestBehavior.opaque,
+            onTap: onLabel,
+            child: SizedBox(
+              // fixed widths, wider than the longest month (اردیبهشت) and a
+              // four-digit year, keep the chevrons in place as the label changes
+              width: labelWidth,
+              child: Center(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.visible,
+                  style: PoolatoTypography.vBodyMedium.copyWith(color: p.onSurfaceVariant),
+                ),
               ),
             ),
           ),
-        );
+          step(nextLabel, onNext, isPrev: false),
+        ],
+      ),
+    );
+  }
 
+  Widget _weekdays(PoolatoColors p) {
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        list(_yearScroll, [
-          item('...', false, _attachPreviousYears),
-          for (final y in _years)
-            item('$y', y == _year, () => setState(() => _year = y),
-                key: ValueKey('year-$y')),
-        ]),
-        const SizedBox(width: 20),
-        list(_monthScroll, [
-          for (var i = 0; i < _months.length; i++)
-            item(_months[i], i == _month, () => setState(() => _month = i),
-                key: ValueKey('month-$i')),
-        ]),
+        for (var i = 0; i < _dayNames.length; i++) ...[
+          if (i > 0) SizedBox(width: space(1)),
+          Expanded(
+            child: SizedBox(
+              height: 32,
+              child: Center(
+                child: Text(
+                  _dayNames[i],
+                  maxLines: 1,
+                  softWrap: false,
+                  style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
-}
 
-/// `@include hide-scrollbar()`.
-class _NoScrollbar extends ScrollBehavior {
-  const _NoScrollbar();
+  Widget _days(PoolatoColors p) {
+    final days = _daysInMonth(_year, _month);
+    final rows = <List<int?>>[
+      for (var i = 0; i < days.length; i += 7)
+        [for (var j = i; j < i + 7; j++) j < days.length ? days[j] : null],
+    ];
+    return ConstrainedBox(
+      // room for six weeks, so the sheet keeps its height between months
+      constraints: const BoxConstraints(minHeight: 260),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var r = 0; r < rows.length; r++) ...[
+            if (r > 0) SizedBox(height: space(1)),
+            SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  for (var c = 0; c < 7; c++) ...[
+                    if (c > 0) SizedBox(width: space(1)),
+                    Expanded(
+                      child: rows[r][c] == null ? const SizedBox() : Center(child: _day(p, rows[r][c]!)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
-  @override
-  Widget buildScrollbar(
-          BuildContext context, Widget child, ScrollableDetails details) =>
-      child;
+  Widget _day(PoolatoColors p, int day) {
+    final isSelected = _isSelected(day);
+    final isToday = _isToday(day);
+    return GestureDetector(
+      key: ValueKey('day-$day'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _selectDate(day),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: _ease,
+        width: 40,
+        height: 40,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? p.primary : const Color(0x00000000),
+          border: Border.all(
+            color: (isSelected || isToday) ? p.primary : const Color(0x00000000),
+          ),
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          toPersianDigits(day),
+          style: PoolatoTypography.vBodyMedium.copyWith(
+            color: isSelected ? const Color(0xFFFFFFFF) : p.onSurface,
+          ),
+        ),
+      ),
+    );
+  }
 }

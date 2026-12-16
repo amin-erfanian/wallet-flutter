@@ -16,6 +16,7 @@ class BaseButton extends StatefulWidget {
     this.child,
     this.onPressed,
     this.isLoading = false,
+    this.loading,
     this.disabled = false,
     this.isBlock = false,
     this.icon,
@@ -32,6 +33,9 @@ class BaseButton extends StatefulWidget {
   final Widget? child;
   final VoidCallback? onPressed;
   final bool isLoading;
+
+  /// The `#loading` slot: shown instead of the spinner while [isLoading].
+  final Widget? loading;
   final bool disabled;
   final bool isBlock;
 
@@ -85,7 +89,9 @@ class _BaseButtonState extends State<BaseButton> {
     }
 
     Widget content;
-    if (w.isLoading) {
+    if (w.isLoading && w.loading != null) {
+      content = w.loading!;
+    } else if (w.isLoading) {
       content = SizedBox(
         width: iconSize,
         height: iconSize,

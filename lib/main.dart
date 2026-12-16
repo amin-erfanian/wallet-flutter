@@ -2,6 +2,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
@@ -12,6 +13,10 @@ Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
     await LocalStorage.init();
+    // main.js initSafeArea / SafeAreaPlugin.java: the app is edge-to-edge,
+    // drawn under the status bar and the navigation bar (Android 15+ forces
+    // it anyway); screens pad themselves by MediaQuery's insets
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
     FlutterError.onError = (details) {
       FlutterError.presentError(details);

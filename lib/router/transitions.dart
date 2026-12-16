@@ -66,6 +66,7 @@ class BottomSheetPage<T> extends Page<T> {
     this.hasHandle = true,
     this.mutedHandle = false,
     this.dismissible = true,
+    this.swipeToDismiss = true,
     this.backgroundColor,
     super.key,
     super.name,
@@ -79,6 +80,7 @@ class BottomSheetPage<T> extends Page<T> {
   final bool hasHandle;
   final bool mutedHandle;
   final bool dismissible;
+  final bool swipeToDismiss;
 
   /// Replaces the sheet's surface color, safe-area strip included.
   final Color? backgroundColor;
@@ -93,6 +95,7 @@ class BottomSheetPage<T> extends Page<T> {
         hasHandle: hasHandle,
         mutedHandle: mutedHandle,
         dismissible: dismissible,
+        swipeToDismiss: swipeToDismiss,
         backgroundColor: backgroundColor,
       );
 }

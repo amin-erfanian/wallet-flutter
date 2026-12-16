@@ -27,6 +27,8 @@ class RouteNames {
   static const palette = 'palette';
   static const resources = 'resources';
   static const notes = 'notes';
+  static const goals = 'goals';
+  static const goalDetails = 'goal-details';
   static const loan = 'loan';
   static const importTx = 'import-tx';
   static const support = 'support';

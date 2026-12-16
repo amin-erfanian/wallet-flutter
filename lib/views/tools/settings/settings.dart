@@ -1,8 +1,9 @@
 // Port of views/tools/settings/settings.vue.
 // Wired now: remaining-balance toggle, palette, sync/local links, about links,
 // telegram confirmation, version, clearing defaults.
-// Connected in later phases (marked TODO(phase N)): main-currency sheet (4),
-// default wallet/category pickers (4), reminder scheduling + time pickers (9).
+// Main-currency sheet wired in Phase 4. Connected in later phases (marked
+// TODO(phase N)): default wallet/category pickers (5, they are add-transaction
+// components), reminder scheduling + time pickers (9).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +13,7 @@ import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/common/base/base_toggle.dart';
 import '../../../components/general/confirmation_modal.dart';
+import '../../../components/shared/currencies_bottom_sheet_component.dart';
 import '../../../config/app_info.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -19,7 +21,6 @@ import '../../../theme/typography.dart';
 
 /// Hooks filled in by later phases (kept here so settings.dart stays the single screen).
 class SettingsHooks {
-  static Future<void> Function(BuildContext context)? openMainCurrencySelection;
   static Future<void> Function(BuildContext context)? openResourceSelection;
   static Future<void> Function(BuildContext context, String categoryType)? openCategorySelection;
   static Future<bool> Function(String type, bool enabled)? toggleReminder;
@@ -28,6 +29,11 @@ class SettingsHooks {
 
 class SettingsView extends ConsumerWidget {
   const SettingsView({super.key});
+
+  Future<void> _openMainCurrencySelection(BuildContext context, WidgetRef ref) async {
+    final currency = await showCurrenciesBottomSheet(context, mainOnly: true, title: 'انتخاب واحد پولی اصلی');
+    if (currency != null) ref.read(userProvider.notifier).setCurrency(currency);
+  }
 
   Future<void> _openLink(String link) => launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
 
@@ -117,7 +123,7 @@ class SettingsView extends ConsumerWidget {
                   container('تنظیمات', [
                     item(
                       'واحد پولی اصلی',
-                      onTap: () => SettingsHooks.openMainCurrencySelection?.call(context), // TODO(phase 4)
+                      onTap: () => _openMainCurrencySelection(context, ref),
                       trailing: Text(user.currency['name']?.toString() ?? 'انتخاب کنید', style: textStyle.copyWith(color: p.textOnMain30)),
                     ),
                     item(
@@ -135,7 +141,7 @@ class SettingsView extends ConsumerWidget {
                   ]),
                   container('پیش فرض‌های تراکنش', [
                     item('کیف پول',
-                        onTap: () => SettingsHooks.openResourceSelection?.call(context), // TODO(phase 4)
+                        onTap: () => SettingsHooks.openResourceSelection?.call(context), // TODO(phase 5)
                         trailing: selected(defaultName('resource'), 'resource')),
                     item('دسته‌بندی مخارج',
                         onTap: () => SettingsHooks.openCategorySelection?.call(context, 'expense'),

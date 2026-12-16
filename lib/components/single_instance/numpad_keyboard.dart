@@ -32,7 +32,7 @@ class NumpadKeyboard extends StatelessWidget {
 
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(space(4), space(4), space(4), space(10) + MediaQuery.of(context).padding.bottom),
+      padding: EdgeInsets.fromLTRB(space(4), space(4), space(4), space(10)),
       decoration: BoxDecoration(
         color: p.surfaceContainer,
         borderRadius: BorderRadius.vertical(top: Radius.circular(space(4))),

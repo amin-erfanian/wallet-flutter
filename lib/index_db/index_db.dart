@@ -1,4 +1,4 @@
-// Port of indexDB/index-db.js: the local-first database (was IndexedDB 'walletDB' v13).
+// Port of indexDB/index-db.js: the local-first database (was IndexedDB 'walletDB' v15).
 //
 // Each IndexedDB object store is a SQLite table with:
 //  - one real column per known field (same name as the JS field),
@@ -34,7 +34,7 @@ const _common = {
   'lastModified': ColType.integer,
 };
 
-/// Same 16 object stores as walletDB v13.
+/// Same 18 object stores as walletDB v15.
 final List<TableSpec> tableSpecs = [
   TableSpec('transactions', 'transactions', 'id', {
     'id': ColType.text,
@@ -213,6 +213,26 @@ final List<TableSpec> tableSpecs = [
     'index': ColType.integer,
     ..._common,
   }),
+  // walletDB v14 / v15 (financial goals)
+  TableSpec('goals', 'goals', 'id', {
+    'id': ColType.text,
+    'title': ColType.text,
+    'targetAmount': ColType.real,
+    'savedAmount': ColType.real,
+    'currency': ColType.text,
+    'date': ColType.text,
+    ..._common,
+  }),
+  TableSpec('goalEntries', 'goal_entries', 'id', {
+    'id': ColType.text,
+    'goal': ColType.text,
+    'type': ColType.text,
+    'sourceType': ColType.text,
+    'source': ColType.text,
+    'amount': ColType.real,
+    'date': ColType.text,
+    ..._common,
+  }, indexes: ['goal']),
 ];
 
 final Map<String, TableSpec> specByStore = {for (final s in tableSpecs) s.storeName: s};
@@ -288,7 +308,8 @@ class PoolatoDatabase extends GeneratedDatabase {
       : super(executor ?? driftDatabase(name: 'walletDB'));
 
   @override
-  int get schemaVersion => 1;
+  // 2: goals + goalEntries (walletDB v14/v15)
+  int get schemaVersion => 2;
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];
@@ -298,26 +319,30 @@ class PoolatoDatabase extends GeneratedDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async {
-          for (final spec in tableSpecs) {
-            final cols = [
-              for (final e in spec.columns.entries)
-                '${_q(e.key)} ${_sqlType(e.value)}${e.key == spec.key ? ' PRIMARY KEY NOT NULL' : ''}',
-              '"extras" TEXT',
-            ];
-            await customStatement('CREATE TABLE ${_q(spec.table)} (${cols.join(', ')})');
-            for (final index in spec.indexes) {
-              await customStatement(
-                'CREATE INDEX ${_q('idx_${spec.table}_$index')} ON ${_q(spec.table)} (${_q(index)})',
-              );
-            }
-          }
-        },
+        onCreate: (m) => _createMissingTables(),
+        // like the idb upgrade: only stores that don't exist yet are created
+        onUpgrade: (m, from, to) => _createMissingTables(),
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = OFF');
           await insertDefaultCategories();
         },
       );
+
+  Future<void> _createMissingTables() async {
+    for (final spec in tableSpecs) {
+      final cols = [
+        for (final e in spec.columns.entries)
+          '${_q(e.key)} ${_sqlType(e.value)}${e.key == spec.key ? ' PRIMARY KEY NOT NULL' : ''}',
+        '"extras" TEXT',
+      ];
+      await customStatement('CREATE TABLE IF NOT EXISTS ${_q(spec.table)} (${cols.join(', ')})');
+      for (final index in spec.indexes) {
+        await customStatement(
+          'CREATE INDEX IF NOT EXISTS ${_q('idx_${spec.table}_$index')} ON ${_q(spec.table)} (${_q(index)})',
+        );
+      }
+    }
+  }
 
   // ---- generic object-store API (what idb's store.get/getAll/put/delete did) ----
 

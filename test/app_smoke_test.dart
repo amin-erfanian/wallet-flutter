@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart' show TextField;
+import 'package:flutter/material.dart' show TextField, ValueKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -159,13 +159,14 @@ void main() {
     expect(profile['gender'], 'female');
     expect(find.text('ثبت تغییرات'), findsNothing);
 
-    // birthdate: expand, "go to today" sets it
+    // birthdate: expand (opens on today's month), picking a day sets it
     await tester.tap(find.text('تاریخ تولد'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('برو به امروز'));
-    await tester.tap(find.text('برو به امروز'));
+    await tester.ensureVisible(find.byKey(const ValueKey('day-1')));
+    await tester.tap(find.byKey(const ValueKey('day-1')));
     await tester.pumpAndSettle();
-    expect(find.text(getCurrentJalaaliDateTime()), findsOneWidget);
+    final today = getCurrentJalaaliDateTime().split('/');
+    expect(find.text('${today[0]}/${today[1]}/1'), findsOneWidget);
     expect(find.text('ثبت تغییرات'), findsOneWidget);
   });
 

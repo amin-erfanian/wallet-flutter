@@ -2,14 +2,13 @@
 // Setup: reloadAppData, prepareBalances → auto sync (also on resume), premium
 // token, gift / update modals. Filter sync and pull-to-refresh come later.
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../components/general/exit_app_bottom_sheet.dart';
 import '../components/general/update_modal.dart';
 import '../components/single_instance/the_footer.dart';
 import '../modules/storage_manager/local_storage.dart';
-import '../plugins/toast/toast.dart';
 import '../router/config/route_names.dart';
 import '../services/payment_service.dart' as payment_service;
 import '../stores/user/user_notifier.dart';
@@ -27,9 +26,6 @@ class MainLayout extends ConsumerStatefulWidget {
 }
 
 class _MainLayoutState extends ConsumerState<MainLayout> {
-  static const _exitInterval = Duration(milliseconds: 2000);
-  DateTime? _lastBackPress;
-
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -109,8 +105,9 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   }
 
   /// useBackButton.composable.js: overlays are routes (popped by the Navigator
-  /// first); on the dashboard, back twice within 2s exits; elsewhere go back,
-  /// or to the dashboard when there is nothing to go back to.
+  /// first); on the dashboard, back opens the exit sheet (a second back there
+  /// exits, see exit_app_bottom_sheet.dart); elsewhere go back, or to the
+  /// dashboard when there is nothing to go back to.
   void _onBack() {
     final router = GoRouter.of(context);
     if (router.canPop()) {
@@ -121,13 +118,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       router.go('/');
       return;
     }
-    final now = DateTime.now();
-    if (_lastBackPress != null && now.difference(_lastBackPress!) < _exitInterval) {
-      SystemNavigator.pop();
-      return;
-    }
-    _lastBackPress = now;
-    toast.info('برای خروج دوباره دکمه بازگشت را فشار دهید', position: ToastPosition.bottomCenter);
+    showExitAppBottomSheet(context);
   }
 
   @override

@@ -15,7 +15,10 @@ class NotFoundView extends StatelessWidget {
       backgroundColor: palette.surface,
       body: Center(
         child: Padding(
-          padding: EdgeInsets.all(space(5)),
+          // + var(--safe-area-bottom) at the bottom
+          padding: EdgeInsets.all(space(5)).copyWith(
+            bottom: space(5) + MediaQuery.paddingOf(context).bottom,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

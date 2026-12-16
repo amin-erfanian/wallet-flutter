@@ -33,3 +33,5 @@ const adjustmentCategories = [
   },
 ];
 
+// skipped function export: isAdjustmentCategory
+

@@ -188,10 +188,16 @@ class UserNotifier extends Notifier<UserState> {
   void applyTheme() {
     final isDark = _resolveDark(state.theme);
     _set({'isDarkTheme': isDark});
+    // Icon colors of the status bar and the navigation bar. The bars
+    // themselves are transparent: the page draws behind them (edge-to-edge,
+    // set in main.dart) and pads itself by the insets.
     SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+      statusBarColor: const Color(0x00000000),
       statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
       statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
-      systemNavigationBarColor: isDark ? const Color(0xFF1A1F20) : const Color(0xFFEDF2F5),
+      systemNavigationBarColor: const Color(0x00000000),
+      systemNavigationBarDividerColor: const Color(0x00000000),
+      systemNavigationBarContrastEnforced: false,
       systemNavigationBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
     ));
   }

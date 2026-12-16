@@ -1,0 +1,460 @@
+// Port of views/tools/resources/resources.vue: the wallets page.
+// Header with the total in the main currency (+ breakdown when there are
+// foreign currencies) and the sort menu; the wallet cards, draggable by their
+// handle in custom sort mode; transfer and add buttons.
+//
+// Changing the sort mode slides the cards from their old places to the new
+// order (the Vue FLIP animation). Waiting on later phases (see
+// [ResourcesHooks]): the wallet's transactions page and transfer. Until then
+// tapping a wallet opens its edit form, and transfer shows "coming soon".
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../components/common/base/base_bottom_sheet.dart';
+import '../../../components/common/base/base_icon.dart';
+import '../../../components/common/base/base_return_header.dart';
+import '../../../components/general/options.dart';
+import '../../../composables/use_main_currency.dart';
+import '../../../constants/resource_sort.dart';
+import '../../../stores/resource/resource_notifier.dart';
+import '../../../theme/poolato_colors.dart';
+import '../../../theme/typography.dart';
+import '../../../utilities/data_convertor_utilities.dart';
+import '../../../utilities/js_values.dart';
+import '../../add_resource/add_bank_resource.dart';
+import '../../add_resource/add_non_bank_resource.dart';
+import '../../add_resource/add_resource_view.dart';
+import '../../add_resource/resource_form_parts.dart';
+import '../../coming_soon_view.dart';
+import 'currencies_breakdown.dart';
+
+/// Filled in by later phases.
+class ResourcesHooks {
+  /// The wallet's transactions page (titled-transaction-list, Phase 5/7),
+  /// for the selected resource. Its edit button calls [openEditResource].
+  static Future<void> Function(BuildContext context, WidgetRef ref, Map<String, dynamic> resource)?
+      openResourcePage;
+
+  /// The transfer sheet (Phase 5).
+  static Future<void> Function(BuildContext context)? openTransfer;
+}
+
+const List<String> _rialToman = ['ریال', 'تومان'];
+
+/// edit-resource.component.vue: the resource's own type picks the form;
+/// resources without a type are bank wallets.
+Future<ResourceFormResult?> openEditResource(BuildContext context, Map<String, dynamic> resource) {
+  final isBank = (resource['type'] ?? 'bank') == 'bank';
+  return isBank
+      ? showAddBankResource(context, existingResource: resource)
+      : showAddNonBankResource(context, existingResource: resource);
+}
+
+class ResourcesView extends ConsumerStatefulWidget {
+  const ResourcesView({super.key});
+
+  @override
+  ConsumerState<ResourcesView> createState() => _ResourcesViewState();
+}
+
+class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTickerProviderStateMixin {
+  static const int _reorderAnimationMs = 500;
+
+  // read once: dispose() must not use ref
+  late final ResourceNotifier _resourceStore;
+
+  @override
+  void initState() {
+    super.initState();
+    _resourceStore = ref.read(resourceProvider.notifier);
+  }
+
+  /// The dragged order, shown until the store has the new indexes.
+  List<Map<String, dynamic>>? _draggedList;
+
+  bool get _isReorderActive => ref.read(resourceProvider).sortMode == RESOURCE_SORT_MODES['CUSTOM'];
+
+  // Shown/hidden only once the wallets finished moving to the new order, so
+  // the handle doesn't shift the cards sideways mid-animation
+  late bool _showDragHandle = _isReorderActive;
+  Timer? _dragHandleTimer;
+
+  // FLIP: each card's offset from its old place, animated to zero
+  final Map<Object?, GlobalKey> _cardKeys = {};
+  Map<Object?, double> _flipOffsets = {};
+  late final AnimationController _flip = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: _reorderAnimationMs),
+  );
+
+  @override
+  void dispose() {
+    _dragHandleTimer?.cancel();
+    _flip.dispose();
+    // leaving the page must not leave the wallet preselected for add
+    // transaction (onUnmounted)
+    final store = _resourceStore;
+    Future.microtask(() => store.selectResourceById(''));
+    super.dispose();
+  }
+
+  GlobalKey _cardKey(Object? id) => _cardKeys.putIfAbsent(id, GlobalKey.new);
+
+  double? _topOf(Object? id) {
+    final box = _cardKeys[id]?.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.attached) return null;
+    return box.localToGlobal(Offset.zero).dy;
+  }
+
+  void _animateReorder(VoidCallback reorder) {
+    final oldTops = {for (final id in _cardKeys.keys) id: _topOf(id)};
+    reorder();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final offsets = <Object?, double>{};
+      for (final id in _cardKeys.keys) {
+        final oldTop = oldTops[id];
+        final newTop = _topOf(id);
+        if (oldTop == null || newTop == null || oldTop == newTop) continue;
+        offsets[id] = oldTop - newTop;
+      }
+      if (offsets.isEmpty) return;
+      setState(() => _flipOffsets = offsets);
+      _flip.forward(from: 0);
+    });
+  }
+
+  void _handleMenuAction(String key) {
+    if (!RESOURCE_SORT_MODES.values.contains(key)) return;
+    if (key == ref.read(resourceProvider).sortMode) return;
+    _animateReorder(() => _resourceStore.setSortMode(key));
+    final active = key == RESOURCE_SORT_MODES['CUSTOM'];
+    _dragHandleTimer?.cancel();
+    _dragHandleTimer = Timer(const Duration(milliseconds: _reorderAnimationMs), () {
+      if (mounted) setState(() => _showDragHandle = active);
+    });
+  }
+
+  // Saves the dragged order as the wallets' indexes (synced to the server)
+  void _updateOrder(List<Map<String, dynamic>> list, int oldIndex, int newIndex) {
+    final reordered = [...list];
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    setState(() => _draggedList = reordered);
+
+    final updates = <Future<void>>[];
+    for (var index = 0; index < reordered.length; index++) {
+      final resource = reordered[index];
+      if (resource['index'] == index) continue;
+      updates.add(_resourceStore.editResource({...resource, 'index': index}));
+    }
+    // Promise.allSettled
+    Future.wait(updates.map((f) => f.catchError((_) {}))).then((_) {
+      if (mounted) setState(() => _draggedList = null);
+    });
+  }
+
+  Future<void> _showResourceTransactions(Map<String, dynamic> resource) async {
+    final openPage = ResourcesHooks.openResourcePage;
+    if (openPage == null) {
+      await openEditResource(context, resource);
+      return;
+    }
+    _resourceStore.selectResourceById('${resource['id']}');
+    await openPage(context, ref, resource);
+    if (mounted) _resourceStore.selectResourceById('');
+  }
+
+  Future<void> _handleTransferClick() async {
+    final openTransfer = ResourcesHooks.openTransfer;
+    if (openTransfer != null) return openTransfer(context);
+    await showPoolatoSheet<void>(
+      context,
+      size: const SheetSize.percent(95),
+      title: 'جیب به جیب',
+      builder: (_) => const ComingSoonView(title: 'جیب به جیب'),
+    );
+  }
+
+  List<CurrencyBreakdownItem> _currencyBreakdownList(Map<Object?, num> totalBalance, MainCurrency main) {
+    final result = <CurrencyBreakdownItem>[];
+    num rialTomanTotal = 0;
+    for (final entry in totalBalance.entries) {
+      if (_rialToman.contains(entry.key)) {
+        rialTomanTotal += main.convertToMainCurrency(entry.value, entry.key);
+      } else {
+        result.add((
+          currency: entry.key,
+          amount: entry.value,
+          amountInMain: main.convertToMainCurrency(entry.value, entry.key),
+          isMain: false,
+        ));
+      }
+    }
+    if (rialTomanTotal > 0) {
+      result.insert(0, (
+        currency: main.mainCurrency?['name'],
+        amount: rialTomanTotal,
+        amountInMain: rialTomanTotal,
+        isMain: true,
+      ));
+    }
+    return result;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final sortedResources = ref.watch(sortedResourcesProvider);
+    final totalBalance = ref.watch(totalBalanceProvider);
+    final mainCurrency = ref.watch(mainCurrencyProvider);
+    final sortMode = ref.watch(resourceProvider.select((s) => s.sortMode));
+    final isReorderActive = sortMode == RESOURCE_SORT_MODES['CUSTOM'];
+    final resourceList = _draggedList ?? sortedResources;
+
+    final mainCurrencyName = mainCurrency.mainCurrency?['name'];
+    final hasOtherThanMain = totalBalance.keys.any((c) => !_rialToman.contains(c));
+    String totalBalanceExpression = '';
+    if (jsTruthy(mainCurrencyName)) {
+      num totalInMain = 0;
+      for (final entry in totalBalance.entries) {
+        totalInMain += mainCurrency.convertToMainCurrency(entry.value, entry.key);
+      }
+      totalBalanceExpression = '${formatNumberWithCommas(jsRound(totalInMain))} $mainCurrencyName';
+    }
+
+    String? sortIcon(String mode) => sortMode == mode ? 'tick' : null;
+    final menuOptions = [
+      OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
+        OptionItem(
+          key: RESOURCE_SORT_MODES['BALANCE']!,
+          text: 'بر اساس موجودی',
+          icon: sortIcon(RESOURCE_SORT_MODES['BALANCE']!),
+        ),
+        OptionItem(
+          key: RESOURCE_SORT_MODES['CUSTOM']!,
+          text: 'دستی',
+          icon: sortIcon(RESOURCE_SORT_MODES['CUSTOM']!),
+        ),
+      ]),
+    ];
+
+    return Column(
+      children: [
+        BaseReturnHeader(
+          title: 'کیف پول‌ها',
+          returnPath: '/tools',
+          appendCorner: Options(
+            size: 36,
+            iconSize: 24,
+            triggerColor: const Color(0x00000000),
+            iconColor: const Color(0xFFFAFAFA),
+            hasShadow: false,
+            options: menuOptions,
+            onOptionClick: _handleMenuAction,
+          ),
+          contentBelow: Padding(
+            padding: EdgeInsets.only(top: space(4)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    totalBalanceExpression,
+                    key: const ValueKey('resources-total'),
+                    maxLines: 1,
+                    softWrap: false,
+                    style: PoolatoTypography.titleLarge.copyWith(color: const Color(0xFFFFFFFF)),
+                  ),
+                ),
+                if (hasOtherThanMain) ...[
+                  SizedBox(width: space(2)),
+                  GestureDetector(
+                    key: const ValueKey('resources-breakdown'),
+                    onTap: () => showCurrenciesBreakdown(
+                      context,
+                      currencyBreakdownList: _currencyBreakdownList(totalBalance, mainCurrency),
+                      mainCurrencyName: mainCurrencyName == null ? null : '$mainCurrencyName',
+                    ),
+                    child: const BaseIcon('info', color: Color(0xFFFFFFFF)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: AnimatedBuilder(
+              animation: _flip,
+              builder: (context, _) => ReorderableListView.builder(
+                padding: EdgeInsets.all(space(4)),
+                buildDefaultDragHandles: false,
+                itemCount: resourceList.length,
+                onReorderItem: (oldIndex, newIndex) => _updateOrder(resourceList, oldIndex, newIndex),
+                proxyDecorator: (child, index, animation) =>
+                    Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+                footer: Padding(
+                  padding: EdgeInsets.only(top: space(4)),
+                  child: _buttons(p),
+                ),
+                itemBuilder: (context, index) {
+                  final resource = resourceList[index];
+                  final id = resource['id'];
+                  final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
+                  return Padding(
+                    key: ValueKey(id),
+                    padding: EdgeInsets.only(bottom: index == resourceList.length - 1 ? 0 : space(4)),
+                    child: Transform.translate(
+                      offset: Offset(0, _flip.isAnimating ? offset : 0),
+                      child: KeyedSubtree(
+                        key: _cardKey(id),
+                        child: _resourceCard(p, resource, index, mainCurrency, isReorderActive),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _resourceCard(
+    PoolatoColors p,
+    Map<String, dynamic> resource,
+    int index,
+    MainCurrency mainCurrency,
+    bool isReorderActive,
+  ) {
+    const duration = Duration(milliseconds: 250);
+    return GestureDetector(
+      key: ValueKey('resource-${resource['id']}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _showResourceTransactions(resource),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 100),
+        padding: EdgeInsets.all(space(4)),
+        decoration: BoxDecoration(
+          color: p.surfaceContainer,
+          borderRadius: BorderRadius.circular(space(2)),
+          boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
+        ),
+        child: Row(
+          children: [
+            // collapsed, with the card's gap cancelled, so showing/hiding it
+            // slides the content instead of jumping
+            AnimatedContainer(
+              duration: duration,
+              width: _showDragHandle ? 22 + space(3) : 0,
+              child: AnimatedOpacity(
+                duration: duration,
+                opacity: _showDragHandle ? 1 : 0,
+                child: UnconstrainedBox(
+                  constrainedAxis: Axis.vertical,
+                  alignment: AlignmentDirectional.centerStart,
+                  clipBehavior: Clip.hardEdge,
+                  child: ReorderableDragStartListener(
+                    index: index,
+                    enabled: isReorderActive && _showDragHandle,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(end: space(3)),
+                      child: BaseIcon('drag', size: 22, color: p.textOnMain30),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              width: 54,
+              height: 54,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: p.icon('${resource['color']}'),
+                borderRadius: BorderRadius.circular(space(4)),
+              ),
+              child: BaseIcon('${resource['icon']}', size: 28, color: p.textOnMinor10),
+            ),
+            SizedBox(width: space(2)),
+            Expanded(child: _balance(p, resource, mainCurrency)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _balance(PoolatoColors p, Map<String, dynamic> resource, MainCurrency mainCurrency) {
+    final isForeign = !_rialToman.contains(resource['currency']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          '${resource['name'] ?? ''}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontFamily: kFontFamily, fontSize: 16, fontWeight: FontWeight.w600, color: p.textOnMain10),
+        ),
+        SizedBox(height: space(1)),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: space(1),
+          children: [
+            Text(
+              formatNumberWithCommas(resource['currentBalance']),
+              style: TextStyle(fontFamily: kFontFamily, fontSize: 16, color: p.textOnMain10),
+            ),
+            Text(
+              '${resource['currency'] ?? ''}',
+              style: TextStyle(fontFamily: kFontFamily, fontSize: 14, color: p.textOnMain30),
+            ),
+            if (isForeign)
+              Text(
+                '( معادل ${formatNumberWithCommas(jsRound(mainCurrency.convertToMainCurrency(jsNumber(resource['currentBalance']), resource['currency'])))} ${mainCurrency.mainCurrency?['name'] ?? ''} )',
+                softWrap: false,
+                style: TextStyle(fontFamily: kFontFamily, fontSize: 13, color: p.textOnMain30),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buttons(PoolatoColors p) {
+    Widget button(String key, String icon, Color color, String label, VoidCallback onTap) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GestureDetector(
+              key: ValueKey(key),
+              onTap: onTap,
+              child: Container(
+                width: 86,
+                height: 86,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
+                child: BaseIcon(icon, size: 38, color: p.textOnMinor10),
+              ),
+            ),
+            SizedBox(height: space(2)),
+            Text(label, style: PoolatoTypography.caption.copyWith(color: p.textOnMain40)),
+          ],
+        );
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(space(6), space(4), space(6), space(8)),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          button('resources-transfer', 'transfer', p.secondary, 'جیب به جیب', _handleTransferClick),
+          SizedBox(width: space(14)),
+          button('resources-add', 'add', p.primary, 'افزودن کیف پول', () => showAddResourceFlow(context, ref)),
+        ],
+      ),
+    );
+  }
+}

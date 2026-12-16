@@ -55,19 +55,21 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] `main.dart`, `app.dart` (fa-IR RTL, theme from user store, system brightness, re-lock on background)
 - [x] `views/coming_soon_view.dart` (placeholder for not-yet-ported routes), `views/not_found_view.dart`
 - [x] base kit so far: base_icon, base_bottom_sheet, base_modal (`showBaseModal`), base_button, base_return_header, base_toggle, base_skeleton, base_choice (checkbox, radio), base_expansion, base_sheet_header
-- [x] tests: 42 passing after session 3 (33 after session 2; session 1: 15 = cipher, converters, DB, intro flow, lock, main shell, paywall, set passcode; session 2 added jalaali/period utilities, pickers, update modal, profile flow, category store; session 3: sync diff, relative dates, OTP resend, passcode verify, initial sync overlay)
+- [x] tests: 83 passing after session 4 (57 after the client sync; 42 after session 3; 33 after session 2; session 1: 15 = cipher, converters, DB, intro flow, lock, main shell, paywall, set passcode; session 2 added jalaali/period utilities, pickers, update modal, profile flow, category store; session 3: sync diff, relative dates, OTP resend, passcode verify, initial sync overlay)
 - Gradle: `android/build.gradle.kts` allprojects repositories now include the gvt1 redirector first (project-level repos override the init.d settings repos; without it `androidx.core:1.18.0` was not found)
 - [x] (session 2) `libs/jalaali.dart`: 1:1 port of the jalaali-js algorithms (toJalaali/toGregorian/isLeap/monthLength, **no validation**, rolls over like JS), `jsDay()` (= JS getDay), `splitJalaali()` (= `split('/').map(Number)`). Not shamsi_date: that one throws on e.g. 1403/12/30 in a non-leap year.
 - [x] (session 2) utilities: `jalaali_calculations.dart`, `get_formatted_date.dart`, `period_context_manager.dart` (contexts/ranges stay JSON Maps; lastSalary `from` can be `false`), `get_period_type_filter_range.dart` (takes lastSalaryDate/firstTransactionDate as params until the transaction store exists), `compare_jalaali_date_utilities.dart`, `remove_date_padding_utilities.dart`. Functions that read "now" take an optional `now:` for tests. Test vectors in `test/utilities/jalaali_test.dart` were produced by the real jalaali-js + the Vue utility files under node.
 - [x] (session 2) `components/general/date_picker.dart` (`DatePicker` + shared `JalaaliMonthPicker`), `calendar.dart` (same grid, flags: no today button, arrows hidden in year/month view, row gap, due bullets), `components/common/custom_picker.dart` (snapping wheel, emits when scrolling settles), `time_picker.dart` (`TimeOfDayValue` record), `components/common/base/base_select.dart` (OverlayPortal dropdown + click-outside)
-- [ ] base kit remaining: base-text-input-new, base-number-input, base-number-decimal, base-text-area, base-tab, base-slider, base-carousel, base-tooltip, base-chart (fl_chart), options (popup), loading spinners
+- [x] (session 4) base-text-input-new, base-tab-switcher, options (popup route), loading-circle-tick, BaseButton `loading` slot, BaseTextInput `textStyle`
+- [ ] base kit remaining: base-number-input, base-number-decimal, base-text-area, base-tab, base-slider, base-carousel, base-tooltip, base-chart (fl_chart), other loading spinners
 - [x] Phase 1 APK build
 
 ## Phase 2: intro + user store + settings/palette/theme
 - [x] `views/intro/intro_view.dart` (header, skip, stepper, fade out-in steps; steps are in-view state, not routes: they were a `<component :is>` stepper, not custom pages), `greetings.dart`, `theme.dart`
-- [~] `reminder.dart`, `main_currency.dart`, `resource.dart`: placeholders (heading + next/back). Fill in: currency (Phase 4, currencies-bottom-sheet), resource (Phase 4, add-resource), reminder (Phase 9)
+- [x] (session 4) `main_currency.dart` (currencies sheet, main only) and `resource.dart` (add-wallet flow, then the first wallet as a `ResourceCard`; شروع disabled until a wallet exists). `IntroStepScaffold.headingAlign` added (the resource heading is justified).
+- [~] `reminder.dart`: placeholder (heading + next/back) until Phase 9
 - [x] `views/tools/palette/palette.dart` (display mode radios + 6 palettes grid)
-- [x] `views/tools/settings/settings.dart` (all sections). Hooks to connect later via `SettingsHooks`: main-currency sheet + default wallet/category pickers (Phase 4), reminders + time pickers (Phase 9)
+- [x] `views/tools/settings/settings.dart` (all sections). Main-currency sheet wired in session 4. Hooks to connect later via `SettingsHooks`: default wallet/category pickers (**Phase 5**: they are the add-transaction `resource-selection` / `category-selection` components), reminders + time pickers (Phase 9)
 - [x] Phase 2 APK build (same build)
 
 ## Phase 3: auth + profile + premium + passcode
@@ -101,7 +103,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - Launcher icons + splash (white + 200dp splash_logo) + `ic_stat_notification` copied from the Capacitor project
 - `flutter_native_splash` REMOVED (its Android module needs platform 31; the splash is set by hand in launch_background.xml instead)
 
-## Phase 4: wallets + categories + currency selection (STARTED, session 2)
+## Phase 4: wallets + categories + currency selection (DONE, session 4; started in session 2)
 - [x] `libs/object_id.dart`: `ObjectId().toHexString()` (bson-objectid replacement: 4-byte seconds + 5 random + 3-byte counter)
 - [x] `utilities/js_array.dart`: `jsSorted` (stable, like JS sort; Dart's sort is not) + `compareByIndex` (missing index = "equal", like NaN in V8)
 - [x] `modules/event_bus/event_bus.dart`: `PremiumPurchaseError` (what stores throw after publishing PREMIUM_PURCHASE)
@@ -110,25 +112,71 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] `sync_service/categories.dart` (`categoriesInitialSync`), registered in `app.dart` as group 1 `categories` + reload `categories`
 - [x] `main_layout.dart` calls `reloadAppData()` on mount (main.layout.vue setup did), so registered stores load from the DB at startup
 - [x] tests: `test/stores/category_store_test.dart` (ObjectId, seed load, add/duplicate/delete + default cleared, sub-category paywall for free users, tree/sort)
-- [ ] **`modules/balance-ledger`** (new upstream, 285 lines): wallet balance = openingBalance + Σ transaction effects (`getBalanceEffects`, `isWalletResource`, `hasOpeningBalance`, `hasContactOpeningBalance`, …). Port it with `client/src/test/balance-ledger.test.js` as Dart tests. Wallet balances depend on it.
-- [ ] `stores/resource` (the **new** version: actions.js shrank by ~150 lines and now goes through the balance ledger; state/getters gained fields): bank-logo migration (`bank-logo-migrated-resource-ids`), SMS tracked numbers (Phase 13 hook), reportBalanceError, draft-transactions. Plus `services/resource_service.dart` (SILENT calls), `schemas/resource_schema.dart`, `sync_service/resources.dart` (uses `diffForSync` + `idbPutMany`; register as group 1 `resources` + reload), `utilities/bank_logo_utilities.dart`, `constants/resource-sort.js` (new)
-- [ ] Balance rebuild hooks: set `SyncRegistry.rebuildBalances` (idbRepointContactReferences + idbRebuildWalletBalances + idbRebuildContactBalances, then reload resources/contacts) and `SyncRegistry.needsBalanceMigration` once `indexDB/transactions.js` (Phase 5) and `indexDB/contacts.js` (Phase 10, with `modules/contact-redirects`) are ported. Until then they are null and do nothing.
-- [ ] `stores/shared` getters (defaultResource / defaultExpenseCategory / defaultIncomeCategory) as derived providers
-- [ ] wallet screens (new upstream versions): add-resource-type / add-bank-resource / add-non-bank-resource sheets (non-bank form redesigned, `composables/useResourceForm` changed), resources page (redesigned, sorting), `balance-adjustment-modal.vue` (new: correcting a balance records an "مغایرت‌گیری" adjustment transaction, see `constants/adjustment-categories`), currencies-breakdown, titled-transactions custom page, bank-selection, `components/view-component/tools/resources/*`
-- [ ] category screens: category-list page, `components/view-component/tools/categories/*`, icon-palette sheet (restyled upstream), `components/shared/category-bottom-sheet.component.vue` (new)
-- [ ] currencies-bottom-sheet (restyled upstream), `composables/useMainCurrency`; `components/common/base/base-tab-switcher.vue` (new base widget)
-- [ ] fill placeholders: intro `main_currency.dart` + `resource.dart`; settings pickers via `SettingsHooks`
-- [ ] Phase 4 tests + APK build
+- [x] (session 4) `modules/balance_ledger/balance_ledger.dart`: 1:1 port of the 1.24.7 ledger (`getBalanceEffects` returns `BalanceEffect`s; JS `Number()` / `Math.round` / stable sort kept via the new `utilities/js_values.dart`: `jsNumber`, `jsTruthy`, `jsRound`, `jsNum`). `test/modules/balance_ledger_test.dart` = the upstream test (+ rounding and predicate cases).
+- [x] (session 4) `stores/resource/` (state + notifier, 1.24.7 version): sort mode (`resource-sort-mode`), bank-logo migration (`bank-logo-migrated-resource-ids`), create (opening = typed balance, 2-wallet limit for free users), edit (keeps the stored balance), delete (soft for wallets, hard for contact-like records). Derived providers: `sortedResourcesProvider` (custom index / balance in main currency), `selectedResourceProvider`, `totalBalanceProvider`, `currencyGroupsProvider`. Hooks: `ResourceNotifier.onResourcesChanged` (SMS tracked numbers, Phase 13), `onWalletDeleted` (draft reconcile, Phase 13). `selectedResourceTransactions` waits for the transaction store (Phase 5). (`reportBalanceError` no longer exists upstream.)
+- [x] (session 4) supporting files: `services/resource_service.dart` (SILENT), `schemas/resource_schema.dart` (`validateResource` / `isValidResource`), `utilities/bank_logo_utilities.dart`, `utilities/sms_extracter/detect_bank.dart` (`detectBankByCardNumber` only), `constants/resource_sort.dart` (generated), `composables/use_main_currency.dart` (`mainCurrencyProvider`), `idbStoreResource` now only adds when the id is new (like resources.js)
+- [x] (session 4) `sync_service/resources.dart` registered as group 1 `resources` + reload `resources` (app.dart). Offline (no server list) it throws, so the sync counts as incomplete, like the JS.
+- [x] (session 4) balance hooks, **wallet half**: `index_db/transactions.dart` `idbRebuildWalletBalances` (migrate / correct drift); `SyncRegistry.rebuildBalances` = wallet rebuild + resource reload; `needsBalanceMigration` = a wallet without openingBalance. **Contact half still open (Phase 10):** `idbRepointContactReferences`, `idbRebuildContactBalances`, the contact check of prepareBalances (`modules/contact_redirects/contact_redirects.dart` has `isReplacedContact` already), and pushing contacts after a migration.
+- [x] (session 4) `stores/shared/shared_notifier.dart`: `defaultResourceProvider` / `defaultExpenseCategoryProvider` / `defaultIncomeCategoryProvider` + `commissionType` state (`setCommissionType`)
+- [x] tests: `test/stores/resource_store_test.dart` (create + limit, schema message, edit/delete, idbStoreResource, bank logo once, sorting/defaults, wallet rebuild); **83 tests pass**, analyze clean
+- [x] (session 4) shared sheets: `components/shared/currencies_bottom_sheet_component.dart` (95%, search with 500ms debounce, `mainOnly`, `isBankResource` greys out non-rial), `icon_palette_bottom_sheet_component.dart` (tabs آیکون / رنگ پس‌زمینه, sliding panels, 5-column grids, live `onIcon` / `onColor`), `title_display_component.dart`
+- [x] (session 4) wallet forms: `composables/use_resource_form.dart` (`ResourceForm` ChangeNotifier = useResourceForm; balance typed with commas, Persian digits, no leading zero, max 15), `views/add_resource/` `add_resource_view.dart` (type sheet → form, back returns to the type sheet and keeps what was typed: one form per type per flow), `add_non_bank_resource.dart`, `add_bank_resource.dart` (card number → bank → logo/colour/name watchers, run from the setters only when the source changed), `resource_form_parts.dart` (full/square/no-handle/no-swipe sheet, `InputSideBox` = boxes as tall as the input, submit row, the balance-adjustment confirmation step). Components `resource_type_bottom_sheet.dart`, `balance_adjustment_modal.dart`, `resource_delete_button.dart`, `components/general/bank_selection.dart`
+- [x] (session 4) `views/tools/resources/resources.dart` (registered): total in main currency + breakdown sheet (`currencies_breakdown.dart`), sort menu (`components/general/options.dart`), FLIP slide on sort-mode change, drag handles in custom mode (`ReorderableListView`, saved with `editResource` per moved index), transfer / add buttons. `components/view_component/dashboard/resource_component.dart` (`ResourceCard`, also for the dashboard in Phase 6)
+- [x] (session 4) categories: `views/tools/category/category_list.dart` (registered): type switch, swipe right = edit / left = delete (`components/general/swipe_action.dart`), expansion with sub categories (draggable, edit/delete) + add-sub form, eye button = reorder mode with the CSS shake; `components/view_component/tools/categories/` `add_category.dart`, `edit_category.dart` (title typo دسسته‌بندی kept; deletes without asking, like Vue), `category_type_selector.dart`. `category-item.vue` has no users upstream: not ported.
+- [x] tests: `test/views/resources_and_categories_test.dart` (add non-bank wallet through the type sheet incl. back/keep, validation, balance input rules, edit with read-only balance; bank card → melli logo/name; sort menu; category add / type switch / edit / delete). **87 tests pass**, analyze clean, check-fa clean
+- Waiting on later phases (hooks, all null today):
+  - `ResourceFormHooks.addBalanceAdjustment` (**Phase 5**, transactionStore.addBalanceAdjustment). Until set, an edited wallet's balance field is read-only, so no مغایرت‌گیری is needed.
+  - `ResourcesHooks.openResourcePage` (**Phase 5/7**, `titled-transaction-list.vue` + resource-info: it lists the wallet's transactions). Until set, tapping a wallet opens its edit form directly. `openEditResource(context, resource)` is the edit-resource component for that page's edit button.
+  - `ResourcesHooks.openTransfer` (**Phase 5**, transfer.vue). Until set, جیب به جیب opens a ComingSoon sheet.
+  - `BankSmsHooks` (**Phase 13**: ensurePermissions, pickConversation = sms-conversations sheet, normalizePhoneNumber, setLatestProcessedTimestamp). Until set, the bank form hides the SMS section and saves a wallet's SMS fields unchanged.
+- Moved to **Phase 5** (only add/edit transaction use them): `components/shared/resource-bottom-sheet.component.vue`, `category-bottom-sheet.component.vue`, `add-transaction/resource-selection` + `category-selection` (also the settings default pickers), `resource-info.vue`, `titled-transaction-list.vue`
+- Vue quirk: tapping a category row in Vue also threw inside `toggleCategoryExpansion` (called without an event), so only the arrow toggles; the port does the same without the error.
+- [x] Phase 4 APK build
 
 ## Phases 5–15
-Not started. See MIGRATION_PLAN.md. Upstream changes from the 1.24.3 pull that land in them (port the new versions directly):
+Not started. See MIGRATION_PLAN.md.
+- **New feature from the 1.24.7 pull: financial goals (اهداف مالی)**. Port it after Phase 5 (it needs resources, assets and transactions): `views/tools/goals/*` (goals, goal-details, add-goal, goal-entry-form, goal-item, goal-progress-ring, goal-source-sheet, goal-delete-button), `stores/goal`, `services/goal.service.js`, `schemas/goal(-entry)-schema.js`, `indexDB/goals.js` + `goal-entries.js`, `sync-service/goals.js` + `goal-entries.js` (register as group 1 `goals` / `goalEntries` + reloads), `composables/useGoalSavings`, `utilities/goal.utilities.js`. The routes, the tile, the icons and the DB tables already exist.
+
+Upstream changes from the 1.24.3 pull that land in them (port the new versions directly):
 - Phase 5: `stores/transaction/actions/local-actions.js` rewritten (−1000 lines, balances via the ledger), `indexDB/transactions.js` (+`idbRebuildWalletBalances`, `idbRebuildContactBalances`), add-transaction **new UI** (`main.component.vue`, uses the `success/error/info-container` tokens), `resource-selection.component.vue`
 - Phase 10: contacts derive balances from transfers, contact-to-contact transfers, `modules/contact-redirects` (+test), `indexDB/contacts.js` (`idbRepointContactReferences`); old debt components deleted
 - Phase 11: notes got status, priority (`--note-priority-*` → `palette.notePriority()`), sorting, search; due page search + highlighted date
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **7dc68ea5** (v1.24.3, versionCode 63; Flutter is 1.24.3+64). After the next pull, diff from there: `git -C c:\poolato\client diff --stat 7dc68ea5 HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **14670b38** (v1.24.7, versionCode 67; Flutter is 1.24.7+68). After the next pull, diff from there: `git -C c:\poolato\client diff --stat 14670b38 HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-16 (session 4): pulled 7dc68ea5..14670b38 (31 commits, 97 files, 1.24.3 → 1.24.7). Applied to ported code:
+  - version 1.24.7+68
+  - **date picker redesigned** (`date_picker.dart` rewritten): month ‹ › and year ‹ › steppers; the labels open the new `components/shared/month_bottom_sheet_component.dart` / `year_bottom_sheet_component.dart` (1300 … current+10, newest first, centred on the selected year); Persian digits (`utilities/persian_digits.dart`); 40px round days (today outlined, selected filled); six-week min height; optional `title`. The "go to today" button and the Farvardin quirk are gone upstream. `calendar.vue` did not change, so the old grid (`JalaaliMonthPicker`) moved into `calendar.dart` unchanged.
+  - **exit sheet** (`components/general/exit_app_bottom_sheet.dart`): back on the dashboard opens it instead of the double-back toast; a second back while it is open exits (`BackButtonListener`); sync row (logged in + syncActivation + premium) with the last-sync phrase; not dismissible while busy. **The local-backup row is hidden until Phase 14 sets `ExitAppHooks.createBackup`.** New `utilities/get_time_difference_utilities.dart` (+ `parseStoredDate`, which also reads the Vue `Date.toString()` that `lastSyncDate` held) and `modules/local_backup/last_backup.dart` (`lastLocalBackupDate`).
+  - **category store**:
+    - new categories get `getNextSiblingIndex` (max sibling index + 1). The seeded adjustment category has index 99, so new head categories start at 100, same as Vue.
+    - `reorderCategories(ordered)` writes only the moved records (`idbUpdateCategories`).
+    - `categoryTree` leaves out the adjustment categories (`constants/adjustment_category_check.dart` = `isAdjustmentCategory`, hand-written because js2dart skips functions).
+    - **frequent categories**: `utilities/frequent_categories_utilities.dart` (+ the upstream test ported), state `frequentCategoryIds` (localStorage `frequent-categories`), `frequentCategories(type)`, `refreshFrequentCategories()` (reads `idbGetTransactions`, added to simple_stores). The UI (`frequent-categories.component.vue`) comes with add-transaction in Phase 5.
+  - **HTTP**: only a 401 with `error_code` INVALID_TOKEN / INVALID_ACCESS drops the token and goes to /login (`sessionErrorCodes`).
+  - **profile**: sync-and-logout no longer logs out when the sync is incomplete (error toast instead).
+  - **DB**: walletDB v15 stores `goals` + `goalEntries` (drift `schemaVersion` 2; `onUpgrade` creates the missing tables; every CREATE is IF NOT EXISTS).
+  - **sync**: group 1 progress = 20 / number of tasks (goals + goalEntries join group 1 when the goals feature is ported).
+  - **goals**: routes `goals` (/tools/goals) and `goal-details` (/tools/goals/:id) registered (ComingSoon); tools tile (constants regenerated); 6 new icons (goal, chevron-left, document-cloud, alt-arrow-down.outline, pen-2.outline, search.outline).
+  - **edge-to-edge**:
+    - `SystemUiMode.edgeToEdge` in main.dart; `applyTheme` only sets icon brightness and keeps the bars transparent (upstream dropped the navigation-bar colour).
+    - Full-height screens pad their bottom: the bare routes (lock, intro, payment) and the auth shell via `_safeBottom` in routes.dart, plus the not-found view.
+    - The numpad no longer adds the inset itself (it was doubled).
+    - Footer bottom padding = max(24, 8 + inset).
+  - Base sheet: `swipeToDismiss` (also on `BottomSheetPage` / `showPoolatoSheet`). `BaseSheetHeader.backgroundColor` (`--sheet-header-background`). Palette: `on-info-container` + new dark success/error/info containers.
+  - Not applicable to Flutter:
+    - the web scroll-snap fixes in base-bottom-sheet.vue (re-pinning on resize, smooth shrink);
+    - the history-guard rework in useBackButton (web only);
+    - SafeAreaPlugin.java / safe-area.utilities.js (Flutter has MediaQuery insets);
+    - SEO / login meta, robots.txt, the manifest.
+  - Land in later phases (port the new versions directly):
+    - goals feature (new, see "Phases 5–15");
+    - Phase 4: category-list redesign + `category-bottom-sheet`, `resource-bottom-sheet` (search + tabs), add-resource sheets with `swipeToDismiss: false`, balance-ledger changes;
+    - Phase 5: the add/edit transaction redesign, frequent-categories component, commission type sheet, `transfer-fee`, `useForcedFocus` / `no-history-field-name`, stores/shared `commissionType`;
+    - Phase 10: contacts actions.
+  - Verified: analyze clean, **57 tests pass**. Changed tests: the date picker test was rewritten, and the profile smoke test now picks a day. New tests: frequent categories, time difference, sibling index / reorder, tree without the adjustment categories.
+  - APK: see HANDOFF section 9.
 - 2026-11-16 (session 3): pulled d9c67da5..7dc68ea5 (30 commits, 145 files). Applied to ported code:
   - version 1.24.3+64; `USE_BIOMETRIC`; `MainActivity` → `FlutterFragmentActivity`; launch/normal themes → `Theme.AppCompat.*` (+ `androidx.appcompat:appcompat:1.7.1`); new deps `local_auth` 3.0.2 + `local_auth_android` 2.3.0
   - **biometric unlock**: `utilities/biometric_utilities.dart`, `components/common/passcode_entry.dart` (shared pad + biometric button; lock view now uses it), `views/tools/passcode/verify_passcode.dart` (sheet route `verify-passcode`), passcode page asks for the current passcode before turning it off or changing it, biometric toggle; user store `biometricEnabled`. `biometricPromptActive` stops the re-lock-on-pause while the system prompt is open.
@@ -148,6 +196,6 @@ The Flutter port follows `client` commit **7dc68ea5** (v1.24.3, versionCode 63; 
 ## Notes / decisions taken during work
 - Number display: the Vue app prints Latin digits with commas (formatNumberWithCommas) and the IranYekan font draws them; same here.
 - DB rows are Maps (like the JS objects) so store logic ports 1:1; columns exist per field for querying.
-- Quirks ported as-is (session 2): date-picker/calendar open on **today's month** when the value is in Farvardin (`month - 1 || jToday.jm - 1`); a critical update modal cannot be dismissed at all; on the profile page the Android back button closes **without** saving (only the header arrow / "ثبت تغییرات" save).
+- Quirks ported as-is (session 2): the calendar (and, until its 1.24.6 redesign, the date picker) opens on **today's month** when the value is in Farvardin (`month - 1 || jToday.jm - 1`); a critical update modal cannot be dismissed at all; on the profile page the Android back button closes **without** saving (only the header arrow / "ثبت تغییرات" save).
 - Tests: `app_smoke_test.dart` loads the real IranYekan font (`FontLoader`) because the default test font overflows fixed-height boxes; tests that land on the main shell call `_drainToasts` (the offline `/app-info` toast timer). The drift "database created multiple times" warning in the smoke tests is expected (one in-memory DB per test).
 - Dart constant names kept from JS (e.g. `BANKS`, `TOOLS_TILES`); `icons.dart` exports `categories/faces/profile/tools` and `palette.dart` exports `colors`, so import them with a prefix when names clash.

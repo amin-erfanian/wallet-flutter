@@ -51,7 +51,9 @@ class TheFooter extends StatelessWidget {
           left: space(2),
           right: space(2),
           top: space(2),
-          bottom: bottom > space(6) ? bottom : space(6),
+          // clear of the navigation bar, with a small gap above it:
+          // max(space(6), space(2) + safe-area-bottom)
+          bottom: space(2) + bottom > space(6) ? space(2) + bottom : space(6),
         ),
         decoration: BoxDecoration(
           color: palette.surfaceContainer,

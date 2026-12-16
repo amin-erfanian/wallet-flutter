@@ -19,6 +19,12 @@ import 'stores/application/application_notifier.dart';
 import 'stores/user/user_notifier.dart';
 import 'stores/category/category_notifier.dart';
 import 'sync_service/categories.dart';
+import 'sync_service/resources.dart';
+import 'utilities/error_reporter.dart';
+import 'stores/resource/resource_notifier.dart';
+import 'index_db/simple_stores.dart' show idbGetResources;
+import 'index_db/transactions.dart';
+import 'modules/balance_ledger/balance_ledger.dart' show isWalletResource, hasOpeningBalance;
 import 'sync_service/sync_service.dart';
 import 'theme/app_theme.dart';
 import 'utilities/biometric_utilities.dart';
@@ -46,8 +52,11 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     _initDeepLinks();
     // sync-service/index.js group 1: userStore.updateProfile()
     SyncRegistry.group1['profile'] = () => widget.container.read(userProvider.notifier).updateProfile();
+    SyncRegistry.group1['resources'] = () => resourcesInitialSync(widget.container);
     SyncRegistry.group1['categories'] = () => categoriesInitialSync(widget.container);
+    SyncRegistry.reloads['resources'] = () => widget.container.read(resourceProvider.notifier).getResourceList();
     SyncRegistry.reloads['categories'] = () => widget.container.read(categoryProvider.notifier).getCategories();
+    _registerBalanceHooks();
     // App.vue: eventBus.subscribeOn('PREMIUM_PURCHASE', messageTitle => open the paywall)
     _premiumSubscription = eventBus.subscribeOn(AppEvents.premiumPurchase, (messageTitle) {
       _router.pushNamed(
@@ -58,6 +67,26 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   }
 
   EventSubscription? _premiumSubscription;
+
+  /// sync-service/index.js rebuildBalances / prepareBalances, wallet half.
+  /// Contacts (idbRepointContactReferences, idbRebuildContactBalances and the
+  /// contact check of prepareBalances) join with contacts in Phase 10.
+  void _registerBalanceHooks() {
+    SyncRegistry.rebuildBalances = ({required bool allowMigration}) async {
+      var wallets = 0;
+      try {
+        wallets = (await idbRebuildWalletBalances(allowMigration: allowMigration)).migrated;
+        await widget.container.read(resourceProvider.notifier).getResourceList();
+      } catch (error, stack) {
+        reportError(error, stackTrace: stack, context: {'where': 'Failed to rebuild balances'});
+      }
+      return (wallets: wallets, contacts: 0);
+    };
+    SyncRegistry.needsBalanceMigration = () async {
+      final resources = await idbGetResources();
+      return resources.any((r) => isWalletResource(r) && !hasOpeningBalance(r));
+    };
+  }
 
   // App.vue: `poolato://slug` -> router.push('/slug') (launch URL and while running).
   void _initDeepLinks() {

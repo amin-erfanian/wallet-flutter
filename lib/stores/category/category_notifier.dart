@@ -10,6 +10,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants/adjustment_category_check.dart';
 import '../../index_db/simple_stores.dart';
 import '../../libs/object_id.dart';
 import '../../modules/event_bus/event_bus.dart';
@@ -17,6 +18,7 @@ import '../../plugins/toast/toast.dart';
 import '../../schemas/category_schema.dart';
 import '../../services/category_service.dart' as category_service;
 import '../../utilities/error_reporter.dart';
+import '../../utilities/frequent_categories_utilities.dart';
 import '../../utilities/is_premium_user_utilities.dart';
 import '../user/user_notifier.dart';
 import 'category_state.dart';
@@ -35,7 +37,8 @@ class CategoryNotifier extends Notifier<CategoryState> {
   static CategoryEditedHook? onCategoryEdited;
 
   @override
-  CategoryState build() => const CategoryState();
+  CategoryState build() =>
+      CategoryState(frequentCategoryIds: readFrequentCategoryIds());
 
   Future<List<Rec>> getServerCategories() async {
     try {
@@ -98,16 +101,14 @@ class CategoryNotifier extends Notifier<CategoryState> {
       throw Exception('دسته‌بندی تکراری است.');
     }
 
-    final lastIndex = category['type'] == 'income'
-        ? state.incomeCategories.length
-        : state.expenseCategories.length;
-
     final newCategory = <String, dynamic>{
       'id': categoryId.toHexString(),
       'user': userId,
       'lastModified': DateTime.now().millisecondsSinceEpoch,
-      'index': lastIndex,
       ...category,
+      // at the end of its siblings: the head categories of its type, or the
+      // sub categories of its parent
+      'index': getNextSiblingIndex(category),
       'canDelete': true,
     };
 
@@ -123,18 +124,47 @@ class CategoryNotifier extends Notifier<CategoryState> {
     return newCategory;
   }
 
-  Future<void> reorderCategories(List<Rec> sortedCategories) async {
+  int getNextSiblingIndex(Rec category) {
+    final type = category['type'];
+    final parentId = category['parentId'];
+    var next = 0; // Math.max(-1, ...indexes) + 1
+    for (final c in state.categories) {
+      if (c['type'] != type || c['parentId'] != parentId) continue;
+      final index = c['index'];
+      // JS: Math.max over `c.index ?? -1`
+      final value = index is num ? index : -1;
+      if (value + 1 > next) next = (value + 1).toInt();
+    }
+    return next;
+  }
+
+  /// Saves the order of sibling categories (as shown) as their indexes. Only
+  /// the moved ones are written, so only they are synced.
+  Future<void> reorderCategories(List<Rec> orderedCategories) async {
+    final lastModified = DateTime.now().millisecondsSinceEpoch;
+    final reorderedCategories = <Object?, Rec>{};
+    for (var index = 0; index < orderedCategories.length; index++) {
+      final id = orderedCategories[index]['id'];
+      // the stored record, not the tree node with its subCategories
+      Rec? category;
+      for (final c in state.categories) {
+        if (c['id'] == id) {
+          category = c;
+          break;
+        }
+      }
+      if (category == null || category['index'] == index) continue;
+      reorderedCategories[id] = {...category, 'index': index, 'lastModified': lastModified};
+    }
+    if (reorderedCategories.isEmpty) return;
+
     try {
-      await Future.wait(sortedCategories.map((category) async {
-        final newCategory = {
-          ...category,
-          'subCategories': <Rec>[],
-          'lastModified': DateTime.now().millisecondsSinceEpoch,
-        };
-        await idbUpdateCategory(newCategory);
-      }));
+      await idbUpdateCategories(reorderedCategories.values.toList());
+      state = state.copyWith(categories: [
+        for (final c in state.categories) reorderedCategories[c['id']] ?? c,
+      ]);
     } catch (error, stack) {
-      reportError(error, stackTrace: stack, context: {'where': 'actions.js:126'});
+      reportError(error, stackTrace: stack, context: {'where': 'reorderCategories'});
       rethrow;
     }
   }
@@ -190,6 +220,27 @@ class CategoryNotifier extends Notifier<CategoryState> {
     }
 
     await getCategories();
+  }
+
+  /// Recalculated from the stored transactions, so edits, deletions and
+  /// synced transactions are counted too.
+  Future<void> refreshFrequentCategories() async {
+    // categories not loaded yet: keep the cached ones instead of clearing them
+    final sorted = state.sortedCategories;
+    if (sorted.isEmpty) return;
+
+    try {
+      final transactions = await idbGetTransactions();
+      final categoryIds = {
+        for (final c in sorted)
+          if (c['id'] is String && !isAdjustmentCategory(c['id'])) c['id'] as String,
+      };
+      final frequentCategoryIds = calculateFrequentCategoryIds(transactions, categoryIds);
+      state = state.copyWith(frequentCategoryIds: frequentCategoryIds);
+      writeFrequentCategoryIds(frequentCategoryIds);
+    } catch (error, stack) {
+      reportError(error, stackTrace: stack, context: {'where': 'refreshFrequentCategories'});
+    }
   }
 
   Rec? getUserDefaultCategory(String? categoryType) {

@@ -17,7 +17,9 @@ import '../../views/auth/signup/signup_view.dart';
 import '../../views/intro/intro_view.dart';
 import '../../views/lock_view.dart';
 import '../../views/payment/payment_result_view.dart';
+import '../../views/tools/category/category_list.dart';
 import '../../views/tools/palette/palette.dart';
+import '../../views/tools/resources/resources.dart';
 import '../../views/tools/settings/settings.dart';
 import '../../views/tools/tools_view.dart';
 import 'route_names.dart';
@@ -37,6 +39,8 @@ void registerViews() {
     RouteNames.intro: (state) => const IntroView(),
     RouteNames.palette: (state) => const PaletteView(),
     RouteNames.settings: (state) => const SettingsView(),
+    RouteNames.resources: (state) => const ResourcesView(),
+    RouteNames.categories: (state) => const CategoryListView(),
     RouteNames.login: (state) => const LoginView(),
     RouteNames.signupView: (state) => const SignupView(),
     RouteNames.signupConfirm: (state) => const OtpConfirmView(),

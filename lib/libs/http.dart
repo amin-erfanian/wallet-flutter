@@ -2,7 +2,9 @@
 // - Authorization: Bearer <token>, Access: <premium-token> (when valid)
 // - 2 minute timeout
 // - responses unwrapped to `data.data ?? data`
-// - 401 removes the token and replaces the route with /login
+// - a 401 with a session error code (INVALID_TOKEN / INVALID_ACCESS) removes the
+//   token and replaces the route with /login; other 401s (a wrong password, a
+//   proxy) must not drop the session
 // - error toast with `message.fa` unless errorNotification.show == false
 // - no-network toast (NO_CONNECTION_ERROR), also only when errorNotification.show
 // - `SILENT` in JS ({ errorNotification: { show: false } }) = `showErrorNotification: false`;
@@ -41,6 +43,9 @@ class HttpError implements Exception {
   @override
   String toString() => 'HttpError($status, $method $url): $message';
 }
+
+/// The server's 401 codes for a missing or invalid token.
+const List<String> sessionErrorCodes = ['INVALID_TOKEN', 'INVALID_ACCESS'];
 
 class HttpService {
   HttpService({String? baseURL}) : baseURL = baseURL ?? Env.baseUrl {
@@ -108,12 +113,16 @@ class HttpService {
       return HttpError(status: 0, url: url, method: method);
     }
     final error = HttpError(status: response.statusCode ?? 0, data: response.data, url: url, method: method);
-    if (error.status == 401) {
-      localStorage.removeItem('token');
-      onUnauthorized?.call();
-    }
+    _endSessionIfTokenRejected(error.status, response.data);
     if (showErrorNotification) toast.error(error.message);
     return error;
+  }
+
+  void _endSessionIfTokenRejected(int status, dynamic data) {
+    final code = data is Map ? data['error_code'] : null;
+    if (status != 401 || !sessionErrorCodes.contains(code)) return;
+    localStorage.removeItem('token');
+    onUnauthorized?.call();
   }
 
   Future<dynamic> get(String url, {Map<String, dynamic>? params, bool showErrorNotification = true}) =>

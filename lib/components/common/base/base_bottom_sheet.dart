@@ -5,6 +5,8 @@
 //   percentage sheet (and content sheets >= 50%): dragged >= 40%,
 //   content sheet < 50%: dragged >= 4%.
 // Otherwise it snaps back. A fast fling down also dismisses (like scroll momentum).
+// swipeToDismiss: false pins the sheet in place (it can't be dragged), for
+// sheets closed by their own button; the scrim and back still close it.
 import 'package:flutter/material.dart';
 
 import '../../../theme/poolato_colors.dart';
@@ -34,6 +36,7 @@ class PoolatoSheetRoute<T> extends PopupRoute<T> {
     this.hasHandle = true,
     this.mutedHandle = false,
     this.dismissible = true,
+    this.swipeToDismiss = true,
     this.backgroundColor,
   });
 
@@ -44,6 +47,9 @@ class PoolatoSheetRoute<T> extends PopupRoute<T> {
   final bool hasHandle;
   final bool mutedHandle;
   final bool dismissible;
+
+  /// false pins the sheet in place, for sheets closed by their own button.
+  final bool swipeToDismiss;
 
   /// Replaces the sheet's surface color, safe-area strip included.
   final Color? backgroundColor;
@@ -94,6 +100,7 @@ Future<T?> showPoolatoSheet<T>(
   bool hasHandle = true,
   bool mutedHandle = false,
   bool dismissible = true,
+  bool swipeToDismiss = true,
   Color? backgroundColor,
 }) {
   return Navigator.of(context, rootNavigator: true).push(PoolatoSheetRoute<T>(
@@ -104,6 +111,7 @@ Future<T?> showPoolatoSheet<T>(
     hasHandle: hasHandle,
     mutedHandle: mutedHandle,
     dismissible: dismissible,
+    swipeToDismiss: swipeToDismiss,
     backgroundColor: backgroundColor,
   ));
 }
@@ -140,14 +148,16 @@ class _SheetFrameState extends State<_SheetFrame> with SingleTickerProviderState
     return sheetHeight / screenHeight < 0.5 ? 0.04 : 0.40;
   }
 
+  bool get _canDrag => widget.route.dismissible && widget.route.swipeToDismiss;
+
   void _onDragUpdate(double dy) {
-    if (!widget.route.dismissible) return;
+    if (!_canDrag) return;
     _snap.stop();
     setState(() => _drag = (_drag + dy).clamp(0, double.infinity));
   }
 
   void _onDragEnd(double velocity, double screenHeight) {
-    if (!widget.route.dismissible) return;
+    if (!_canDrag) return;
     final dismiss = velocity > 700 || _drag / screenHeight >= _dismissFraction(screenHeight);
     if (dismiss) {
       Navigator.of(context).maybePop();

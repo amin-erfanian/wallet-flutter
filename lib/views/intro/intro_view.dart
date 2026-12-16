@@ -163,8 +163,15 @@ class _IntroViewState extends ConsumerState<IntroView> {
 
 /// Shared layout of every step (padding 24, heading, actions at the bottom).
 class IntroStepScaffold extends StatelessWidget {
-  const IntroStepScaffold({super.key, required this.heading, required this.body, required this.actions});
+  const IntroStepScaffold({
+    super.key,
+    required this.heading,
+    required this.body,
+    required this.actions,
+    this.headingAlign = TextAlign.center,
+  });
   final String heading;
+  final TextAlign headingAlign;
   final Widget body;
   final List<Widget> actions;
 
@@ -181,7 +188,7 @@ class IntroStepScaffold extends StatelessWidget {
               padding: EdgeInsets.symmetric(horizontal: space(10)),
               child: Text(
                 heading,
-                textAlign: TextAlign.center,
+                textAlign: headingAlign,
                 style: PoolatoTypography.bodyLarge.copyWith(fontWeight: FontWeight.w700, color: p.textOnMain10),
               ),
             ),

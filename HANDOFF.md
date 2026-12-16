@@ -2,14 +2,14 @@
 
 > **To the next Claude session:** read this file first, then `MIGRATION_PLAN.md` (full plan + inventories) and `PROGRESS.md` (detailed checklist). Continue from "Next steps" below. Update this file and `PROGRESS.md` at the end of every work session.
 
-Last updated: 2026-11-16 (session 3)
+Last updated: 2026-12-16 (session 4)
 
 ---
 
 ## 1. What the project is
 
-- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v1.24.3 (versionCode 63)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
-  - **The port follows client commit `7dc68ea5`.** After a pull, diff from there (`git -C c:\poolato\client diff --stat 7dc68ea5 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
+- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v1.24.7 (versionCode 67)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
+  - **The port follows client commit `14670b38`.** After a pull, diff from there (`git -C c:\poolato\client diff --stat 14670b38 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
 - **Server (read-only reference):** `c:\poolato\server` (Express + Mongoose). Models in `server/models`, routes in `server/routes`.
 - **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`.
 - The user sends commands from `c:\poolato`. The user's global CLAUDE.md describes blocked networks and mirrors (see section 6).
@@ -62,6 +62,7 @@ Last updated: 2026-11-16 (session 3)
 - **Constants:** `lib/constants/*` were GENERATED from the JS files with `js2dart.mjs` (section 7). Do not hand-edit; regenerate instead.
 - **Icons:** `assets/icons/**.svg` (298, extracted from the `.icon.vue` files) + `BaseIcon('name', path: '/banks', size:, color:)`. `currentColor` follows `color`.
 - **Event bus:** `lib/modules/event_bus/event_bus.dart`, same API. `PREMIUM_PURCHASE` makes the app push the `premium-purchase` sheet route.
+- **JS values:** `utilities/js_values.dart` (`jsNumber` = `Number()`, `jsTruthy`, `jsRound` = `Math.round`, `jsNum` turns whole doubles into ints). Use them when porting numeric store logic.
 - **Sync:** `lib/sync_service/sync_service.dart` is the orchestrator.
   - `SyncRegistry.group1/2/3` and `reloads` are **keyed Maps**: register with `SyncRegistry.group1['resources'] = () => …` (in `app.dart`, next to `profile` and `categories`). Group 2 keys must be `debts`, `checks`, `transactions`, `assetTransactions`, so the progress weights apply.
   - `initialSync()` is single-flight and returns whether every step succeeded. `syncProgress` (ChangeNotifier) drives the initial sync overlay.
@@ -101,44 +102,36 @@ Last updated: 2026-11-16 (session 3)
 - **Fix:** a router refresh race that re-opened popped sheets.
 - **Tests:** 42 passing; analyze clean. The APK was not built this session (see section 9).
 
+**Session 4 (2026-12-16): applied the client pull 1.24.3 → 1.24.7** (`7dc68ea5..14670b38`, 31 commits, 97 files). Full list in PROGRESS.md "Client sync log". Highlights:
+- **Date picker redesign**, with new month and year bottom sheets. The old grid now lives only in `calendar.dart`.
+- **Exit sheet** on back from the dashboard; the backup row waits for Phase 14.
+- **Category store:** sibling index, reorder, hidden adjustment category, frequent categories.
+- **HTTP:** a 401 ends the session only for INVALID_TOKEN / INVALID_ACCESS.
+- **Profile:** sync-and-logout aborts when the sync is incomplete.
+- **DB v15:** goals + goalEntries tables; drift `schemaVersion` 2 with `onUpgrade`.
+- **Goals:** routes, tile and icons in place; the feature itself is queued after Phase 5.
+- **Edge-to-edge** with transparent bars; safe-area bottom padding on full-height screens.
+- Smaller changes: `swipeToDismiss`, `BaseSheetHeader.backgroundColor`, palette `on-info-container`.
+- **Version** 1.24.7+68.
+- **Tests:** 57 passing after the sync; analyze clean.
+- **Then the Phase 4 data layer:** `modules/balance_ledger` (+ the upstream test), `stores/resource` (1.24.7), resource service/schema/sync, bank logos, `useMainCurrency`, `stores/shared`, `idbRebuildWalletBalances` wired into `SyncRegistry.rebuildBalances` / `needsBalanceMigration` (wallets only). **83 tests pass**, analyze clean.
+- **Then the Phase 4 screens (Phase 4 DONE):** shared currency / icon-palette / title-display sheets, the wallet add/edit flow (`ResourceForm`, type sheet, bank and non-bank forms, bank selection, balance-adjustment modal, delete button), the wallets page (sorting, drag reorder, breakdown, options menu), the categories page (swipe actions, sub categories, add/edit sheets), the intro currency + wallet steps and the settings main-currency picker. **87 tests pass**, analyze clean, Phase 4 debug APK built.
+
 ## 5. Next steps, in order
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
 
-1. **Phase 4: finish the data layer.**
-   - **`modules/balance-ledger`** first (285 lines), with `client/src/test/balance-ledger.test.js` ported to Dart tests.
-   - `stores/resource`, the **new** version:
-     - the bank-logo migration, using the localStorage key `bank-logo-migrated-resource-ids`;
-     - `smsReaderService.updateTrackedNumbersFromResources`: add a hook for Phase 13, like `CategoryNotifier.onCategoryEdited`;
-     - `reportBalanceError` and the draft-transactions interplay.
-   - **Supporting files:**
-     - `services/resource_service.dart` (SILENT calls), `schemas/resource_schema.dart`;
-     - `utilities/bank_logo_utilities.dart`;
-     - `constants/resource-sort.js`: generate it with js2dart.
-   - `sync_service/resources.dart`: `diffForSync` + `idbPutMany`. Register it as group 1 `resources` plus reload `resources` in `app.dart`.
-   - `stores/shared` getters as derived providers: defaultResource / defaultExpenseCategory / defaultIncomeCategory.
-   - **Balance hooks:**
-     - `SyncRegistry.needsBalanceMigration` can be implemented as soon as resources (and later contacts) are readable.
-     - `SyncRegistry.rebuildBalances` needs `idbRebuildWalletBalances` from `indexDB/transactions.js`. Port that function with the ledger if practical, otherwise in Phase 5.
-2. **Phase 4: screens** (all changed upstream):
-   - **Wallets:**
-     - views `views/add-resource/*`: sheets `add-resource-type`, `add-bank-resource`, `add-non-bank-resource`. The non-bank form was redesigned, and `composables/useResourceForm` changed.
-     - `views/tools/resources/resources.vue` (redesigned, with sorting), `currencies-breakdown`, the `titled-transactions` custom page.
-     - **new** `components/view-component/tools/resources/balance-adjustment-modal.vue`: correcting a balance records an "مغایرت‌گیری" transaction. The categories are already in the DB and constants.
-     - components `components/general/bank-selection.vue`, `components/view-component/tools/resources/*` (`transfer` can wait for Phase 5).
-   - **Categories:**
-     - `views/tools/category/category-list.vue` (register `RouteNames.categories`), `components/view-component/tools/categories/*`;
-     - the `icon-palette` sheet (restyled);
-     - **new** `components/shared/category-bottom-sheet.component.vue`.
-   - **Currency:** `components/shared/currencies-bottom-sheet.component.vue` (restyled), `composables/useMainCurrency`.
-   - **New base widget:** `base-tab-switcher.vue`.
-   - **Placeholders to fill:** intro steps `main_currency.dart` and `resource.dart`; the settings currency, wallet and category pickers (`SettingsHooks`).
-   - **Finally:** tests, then the Phase 4 APK build.
-3. **Phases 5–15** are as listed in `MIGRATION_PLAN.md` (transactions core → dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS → sync/backup → legacy importer + release). In Phase 5, set `CategoryNotifier.onCategoryEdited` (`updateTransactionsOnCategoryEdition`) and make `getPeriodTypeFilterRange` callers pass the transaction store's dates.
+1. **Phase 4 data layer: DONE in session 4.** The balance ledger, resource store, sync, wallet balance hooks and shared getters are in place (details in PROGRESS.md). The contact half of the balance hooks waits for Phase 10.
+2. **Phase 4 screens: DONE in session 4.** Details and the open hooks are in PROGRESS.md (Phase 4).
+3. **Phase 5 (transactions core) is next.** Besides the plan, Phase 5 must:
+   - set `CategoryNotifier.onCategoryEdited` (`updateTransactionsOnCategoryEdition`) and make `getPeriodTypeFilterRange` callers pass the transaction store's dates;
+   - set `ResourceFormHooks.addBalanceAdjustment` (transactionStore.addBalanceAdjustment, see `constants/adjustment_categories.dart`); the edit form's balance becomes editable then;
+   - port `resource-bottom-sheet`, `category-bottom-sheet`, `resource-selection`, `category-selection` (and wire `SettingsHooks.openResourceSelection` / `openCategorySelection` / `defaultName` with them), `transfer` / `edit-transfer` (`ResourcesHooks.openTransfer`), and `titled-transaction-list` + `resource-info` (`ResourcesHooks.openResourcePage`, Phase 5 or 7).
+4. **Phases 6–15** as listed in `MIGRATION_PLAN.md` (dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS (`BankSmsHooks`) → sync/backup → legacy importer + release).
 
 Also open:
 - Split `index_db/simple_stores.dart` into one file per IDB file when each feature is ported, and add the "populated" helpers (`transactions.js` incl. `idbStoreTransactionWithResourceDelta`, `assets.js`, `budgets.js`, `checks.js`, `asset-transactions.js`).
-- Base widgets still to port: text-input-new, number input/decimal, text area, tab, slider, carousel, tooltip, chart (fl_chart), loading spinners, options popup.
+- Base widgets still to port: number input/decimal, text area, tab, slider, carousel, tooltip, chart (fl_chart), other loading spinners.
 - **Status-bar colour per page** (`usePageTopColor`, e.g. primary on the profile page) is not ported anywhere yet. Use `AnnotatedRegion<SystemUiOverlayStyle>`.
 - **Logout and delete-data flows are untested.** A logged-in fixture now exists: `_boot(..., secure: {'token': _fakeJwt()})` in `app_smoke_test.dart`. Add tests with it, and check the flows on a device.
 - **Check on a device:**
@@ -184,22 +177,31 @@ Also open:
   - the `notes` route title is "منابع مالی";
   - signup sends `name: ''`;
   - the confirmation modal's default cancel text is the typo "لفو";
-  - date-picker/calendar open on today's month when the value is in Farvardin (`month - 1 || …`);
+  - the calendar opens on today's month when the value is in Farvardin (`month - 1 || …`); the date picker lost this quirk in its 1.24.6 redesign;
   - a critical update modal cannot be dismissed;
   - the profile page's Android back button closes without saving;
   - editing a default category's type clears that type's default (`setDefaults({ key })` without a value).
 - JS truthiness: `x || 'fallback'` must treat `''` as missing (the default profile has `birthdate: ''`). Don't translate it as `??`.
 - Text nodes in templates collapse whitespace; when a JS template literal has newlines and indentation, collapse runs of whitespace (`profile.dart` `_collapse`).
-- Every Vue file gets a Dart file at the mirrored path, with a header comment `// Port of <vue path>`. When two Vue files are near-copies (date-picker / calendar), share one widget and keep a thin file per Vue file.
+- Every Vue file gets a Dart file at the mirrored path, with a header comment `// Port of <vue path>`. When two Vue files are near-copies, share one widget and keep a thin file per Vue file; split them again when upstream changes only one (as happened to date-picker / calendar in 1.24.6).
 - Use CSS values literally: colours via palette tokens, `space()`, radii, typography levels, and the same durations and curves.
+- **Don't run `dart format` on existing files.** The code base isn't formatted with it, so it reflows whole files and buries the real change. Format only new files, if at all.
+- **Safe area (since 1.24.7 the app is edge-to-edge):**
+  - The main shell has `SafeArea(bottom: false)`, and the footer pads by the inset.
+  - Sheets pad by `viewPadding.bottom` themselves.
+  - Bare routes and the auth shell go through `_safeBottom`.
+  - A new full-height screen outside those must pad its own bottom with `MediaQuery.paddingOf(context).bottom`, inside its background, where the Vue code has `var(--safe-area-bottom)`. Don't add the inset again inside a sheet or a padded route.
 - **Tests:**
   - `app_smoke_test.dart` loads the real IranYekan font; the default test font overflows fixed-height boxes.
   - Tests ending on the main shell call `_drainToasts`.
   - Store tests mount a `ToastificationWrapper` and wrap DB calls in `tester.runAsync`.
   - The drift "database created multiple times" warning in the smoke tests is expected.
+  - Screen tests (`test/views/`) mount the view alone in a `MaterialApp` with an in-memory DB; long lists are lazy, so use `scrollUntilVisible`.
+- **Hooks for later phases** are static nullable functions on a `...Hooks` class next to the screen that needs them (`SettingsHooks`, `ExitAppHooks`, `ResourceFormHooks`, `ResourcesHooks`, `BankSmsHooks`). The screen works without them; the later phase sets them in `app.dart`.
 - Each phase ends with `flutter analyze` (0 issues), `flutter test` (all pass), a debug APK build, and updates to `PROGRESS.md` and this file.
 
 ## 9. Last build
 
+- 2026-12-16 (session 4): Phase 4 debug APK OK (117 s). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 87 tests pass.
 - 2026-11-16 (session 2): Phase 3 debug APK OK (214 s), then rebuilt with the category store: OK (41 s incremental). Output: `build/app/outputs/flutter-apk/app-debug.apk`.
 - 2026-11-16 (session 3): **no APK built after the client-pull changes** (the user asked not to build). A build was started and stopped while Gradle was still downloading the new dependencies (local_auth_android → androidx.biometric/fragment, androidx.appcompat 1.7.1 and its tree). It was slow, not broken: the gvt1 redirector takes ~5 s per request, and Gradle tries it first even for Maven Central artifacts. Dart side: analyze clean, 42 tests pass. Expect the first build after this to take long. If it crawls, restrict the gvt1 repo in `android/build.gradle.kts` to Google groups (`content { includeGroupByRegex("androidx.*"); includeGroupByRegex("com\\.android.*"); includeGroupByRegex("com\\.google.*") }`).

@@ -6,17 +6,27 @@ import '../../../theme/typography.dart';
 import 'base_icon.dart';
 
 class BaseSheetHeader extends StatelessWidget {
-  const BaseSheetHeader({super.key, required this.title, this.onBack, this.corner});
+  const BaseSheetHeader({
+    super.key,
+    required this.title,
+    this.onBack,
+    this.corner,
+    this.backgroundColor,
+  });
   final String title;
   final VoidCallback? onBack;
   final Widget? corner;
+
+  /// `--sheet-header-background`: a page on another surface sets it to match;
+  /// defaults to surface.
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return Container(
       constraints: const BoxConstraints(minHeight: 60),
-      color: p.surface,
+      color: backgroundColor ?? p.surface,
       padding: EdgeInsets.symmetric(vertical: space(3), horizontal: space(4)),
       child: Row(
         children: [
@@ -24,6 +34,7 @@ class BaseSheetHeader extends StatelessWidget {
             button: true,
             label: 'بازگشت',
             child: GestureDetector(
+              key: const ValueKey('sheet-back'),
               onTap: onBack ?? () => Navigator.of(context).maybePop(),
               child: SizedBox(
                 width: 40,

@@ -18,7 +18,8 @@ typedef MigratedBalances = ({int wallets, int contacts});
 /// (a new ProviderContainer, tests) replaces instead of duplicating.
 /// Insertion order is kept, like the JS arrays.
 class SyncRegistry {
-  /// profile, resources, categories, loans, assets, contacts, custom values, notes
+  /// profile, resources, categories, loans, assets, contacts, custom values,
+  /// notes, goals, goalEntries
   static final Map<String, SyncTask> group1 = {};
 
   /// debts, checks, transactions, assetTransactions
@@ -42,7 +43,7 @@ class SyncRegistry {
 }
 
 /// Progress weights of the JS sync (they roughly follow how long each step
-/// takes). Group 1 tasks weigh 2.5 each.
+/// takes). Group 1 shares its 20 between its tasks.
 const Map<String, double> _group2Weights = {
   'debts': 3,
   'checks': 3,
@@ -110,7 +111,8 @@ Future<bool> _syncAll() async {
   var isSyncComplete = false;
   try {
     _startPhase('در حال دریافت حساب‌ها و دسته‌بندی‌ها', 20);
-    await Future.wait(SyncRegistry.group1.values.map((t) => _track(2.5, t())));
+    final group1 = SyncRegistry.group1.values.toList();
+    await Future.wait(group1.map((t) => _track(20 / group1.length, t())));
 
     _startPhase('در حال دریافت تراکنش‌ها', 55);
     await Future.wait(SyncRegistry.group2.entries

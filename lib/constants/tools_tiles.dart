@@ -76,6 +76,14 @@ const TOOLS_TILES = [
     'key': 'notes',
   },
   {
+    'title': 'اهداف مالی',
+    'color': '#4fc3f7',
+    'icon': 'goal',
+    'redirectUrl': 'goals',
+    'description': 'تعیین هدف پس‌انداز و پیگیری پیشرفت آن تا تاریخ هدف',
+    'key': 'goals',
+  },
+  {
     'title': 'دارایی‌ها',
     'color': '#aed581',
     'icon': 'assets',

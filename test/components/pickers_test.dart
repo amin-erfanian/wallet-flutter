@@ -4,7 +4,6 @@ import 'package:poolato/components/common/time_picker.dart';
 import 'package:poolato/components/general/calendar.dart';
 import 'package:poolato/components/general/date_picker.dart';
 import 'package:poolato/theme/app_theme.dart';
-import 'package:poolato/utilities/jalaali_calculations.dart';
 
 Widget _host(Widget child) => MaterialApp(
       theme: buildPoolatoTheme(isDark: false, palette: 'spring'),
@@ -15,7 +14,7 @@ Widget _host(Widget child) => MaterialApp(
     );
 
 void main() {
-  testWidgets('date picker: tap a day, month arrows, go to today',
+  testWidgets('date picker: tap a day, month/year arrows and sheets',
       (tester) async {
     String value = '1405/8/10';
     await tester.pumpWidget(_host(StatefulBuilder(
@@ -24,24 +23,50 @@ void main() {
         onChanged: (v) => setState(() => value = v),
       ),
     )));
-    expect(find.text('آبان 1405'), findsOneWidget);
+    expect(find.text('آبان'), findsOneWidget);
+    expect(find.text('۱۴۰۵'), findsOneWidget);
+    expect(find.text('شنبه'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('day-20')));
     await tester.pump();
     expect(value, '1405/8/20');
+    expect(find.text('۲۰'), findsOneWidget);
 
-    await tester.tap(find.text('آبان 1405'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('year-1405')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('month-9')));
-    await tester.pumpAndSettle();
-    expect(find.text('دی 1405'), findsOneWidget);
-    await tester.tap(find.text('دی 1405'));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('برو به امروز'));
+    // month arrows wrap the year
+    await tester.tap(find.bySemanticsLabel('ماه بعد'));
     await tester.pump();
-    expect(value, getCurrentJalaaliDateTime());
+    expect(find.text('آذر'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('سال قبل'));
+    await tester.pump();
+    expect(find.text('۱۴۰۴'), findsOneWidget);
+
+    // month sheet
+    await tester.tap(find.byKey(const ValueKey('month-label')));
+    await tester.pumpAndSettle();
+    expect(find.text('انتخاب ماه'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('month-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('انتخاب ماه'), findsNothing);
+    expect(find.text('فروردین'), findsOneWidget);
+
+    // year sheet, newest first, starting 10 years after the current one
+    await tester.tap(find.byKey(const ValueKey('year-label')));
+    await tester.pumpAndSettle();
+    expect(find.text('انتخاب سال'), findsOneWidget);
+    expect(find.byKey(const ValueKey('year-1404')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('year-1404')).hitTestable());
+    await tester.pumpAndSettle();
+    expect(find.text('انتخاب سال'), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('day-1')));
+    await tester.pump();
+    expect(value, '1404/1/1');
+  });
+
+  testWidgets('date picker: a Farvardin value opens on Farvardin',
+      (tester) async {
+    await tester.pumpWidget(_host(const DatePicker(value: '1405/1/5')));
+    expect(find.text('فروردین'), findsOneWidget);
   });
 
   testWidgets('calendar: no today button, due bullets render', (tester) async {

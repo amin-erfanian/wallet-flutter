@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../components/common/base/base_bottom_sheet.dart';
 import '../../layout/auth_layout.dart';
 import '../../layout/main_layout.dart';
+import '../../theme/poolato_colors.dart';
 import '../../views/coming_soon_view.dart';
 import '../transitions.dart';
 import 'route_names.dart';
@@ -54,7 +55,13 @@ const Map<String, String> routeTitles = {
   RouteNames.paymentSuccess: 'پرداخت موفق',
   RouteNames.paymentFailed: 'پرداخت ناموفق',
   RouteNames.profile: 'پروفایل',
+  RouteNames.goals: 'اهداف مالی',
+  RouteNames.goalDetails: 'هدف مالی',
 };
+
+/// `padding-bottom: var(--safe-area-bottom)` of the full-height screens.
+Widget _safeBottom(Widget child) =>
+    SafeArea(top: false, left: false, right: false, child: child);
 
 /// Real views registered by each phase; anything missing shows ComingSoonView.
 final Map<String, Widget Function(GoRouterState state)> viewBuilders = {};
@@ -92,7 +99,9 @@ GoRoute _bareRoute(String path, String name) => GoRoute(
       pageBuilder: (context, state) => FadeTransitionPage(
         key: state.pageKey,
         name: name,
-        child: Scaffold(body: _view(name, state)),
+        // lock, intro and payment views: padding-bottom: var(--safe-area-bottom)
+        // keeps the content above the navigation bar; the surface fills behind it
+        child: Scaffold(body: _safeBottom(_view(name, state))),
       ),
     );
 
@@ -117,7 +126,12 @@ GoRoute _sheetRoute(String path, String name, {SheetSize size = const SheetSize.
 List<RouteBase> buildRoutes() => [
       ShellRoute(
         navigatorKey: _authShellKey,
-        builder: (context, state, child) => Scaffold(body: AuthLayout(child: child)),
+        // auth.layout.vue pads its bottom by the navigation bar; its
+        // surface-container background fills behind it
+        builder: (context, state, child) => Scaffold(
+          backgroundColor: context.palette.surfaceContainer,
+          body: _safeBottom(AuthLayout(child: child)),
+        ),
         routes: [
           _route('/login', RouteNames.login),
           _route('/signup', RouteNames.signupView, routes: [
@@ -163,6 +177,9 @@ List<RouteBase> buildRoutes() => [
               RouteNames.check,
             ])
               _route(name, name),
+            _route('goals', RouteNames.goals, routes: [
+              _route(':id', RouteNames.goalDetails),
+            ]),
             // tools-view.vue: <transition name="slide-up"> <Profile v-if="currentPage === 'profile'">
             _customPage('profile', RouteNames.profile, slideUp: true),
           ]),

@@ -56,6 +56,13 @@ void main() {
     final seeded = container.read(categoryProvider);
     expect(seeded.categories, isNotEmpty);
     final expenseCount = seeded.expenseCategories.length;
+    // at the end of the expense head categories (the permanent adjustment
+    // category sits at index 99)
+    final nextIndex = [
+          for (final c in seeded.categories)
+            if (c['type'] == 'expense' && c['parentId'] == null) c['index'] as int,
+        ].reduce((a, b) => a > b ? a : b) +
+        1;
 
     late Rec added;
     await tester.runAsync(() async {
@@ -67,7 +74,7 @@ void main() {
       });
     });
     expect(ObjectId.isValid(added['id'] as String), isTrue);
-    expect(added['index'], expenseCount);
+    expect(added['index'], nextIndex);
     expect(added['canDelete'], true);
     expect(container.read(categoryProvider).expenseCategories.length,
         expenseCount + 1);
@@ -140,5 +147,81 @@ void main() {
     final tree = state.categoryTree;
     expect(tree.map((c) => c['id']), ['q', 'p']);
     expect((tree[1]['subCategories'] as List).single['id'], 'c');
+  });
+
+  test('category tree leaves out the adjustment categories', () {
+    const state = CategoryState(categories: [
+      {'id': 'p', 'type': 'expense', 'index': 0},
+      {'id': '680298af63628334c8873e01', 'type': 'expense', 'index': 99},
+      {'id': '680298af63628334c8873e02', 'type': 'income', 'index': 99},
+    ]);
+    expect(state.categoryTree.map((c) => c['id']), ['p']);
+    expect(state.sortedCategories, hasLength(3));
+  });
+
+  testWidgets('next sibling index, reorder writes only the moved ones',
+      (tester) async {
+    final container = await _setup(tester);
+    final store = container.read(categoryProvider.notifier);
+    store.state = const CategoryState(categories: [
+      {'id': 'a', 'type': 'expense', 'index': 0, 'parentId': null},
+      {'id': 'b', 'type': 'expense', 'index': 1, 'parentId': null},
+      {'id': 'c', 'type': 'expense', 'index': 2, 'parentId': null},
+      {'id': 's1', 'type': 'expense', 'index': 4, 'parentId': 'a'},
+      {'id': 'i', 'type': 'income', 'parentId': null},
+    ]);
+    expect(store.getNextSiblingIndex({'type': 'expense', 'parentId': null}), 3);
+    expect(store.getNextSiblingIndex({'type': 'expense', 'parentId': 'a'}), 5);
+    expect(store.getNextSiblingIndex({'type': 'expense', 'parentId': 'b'}), 0);
+    // a missing index counts as -1
+    expect(store.getNextSiblingIndex({'type': 'income', 'parentId': null}), 0);
+
+    // tree nodes as shown: c moved to the top
+    await tester.runAsync(() => store.reorderCategories([
+          {'id': 'c', 'subCategories': []},
+          {'id': 'a', 'subCategories': []},
+          {'id': 'b', 'subCategories': []},
+        ]));
+    final byId = {for (final c in container.read(categoryProvider).categories) c['id']: c};
+    expect([byId['c']!['index'], byId['a']!['index'], byId['b']!['index']], [0, 1, 2]);
+    expect(byId['c']!.containsKey('subCategories'), isFalse);
+    expect(byId['s1']!['lastModified'], isNull);
+
+    final stored = await tester.runAsync(idbGetCategories);
+    // only the moved ones were written (the rest of the DB is the seed)
+    expect(
+      stored!.map((c) => c['id']).where({'a', 'b', 'c', 's1', 'i'}.contains).toSet(),
+      {'c', 'a', 'b'},
+    );
+  });
+
+  testWidgets('frequent categories: recalculated from the transactions, cached',
+      (tester) async {
+    final container = await _setup(tester);
+    final store = container.read(categoryProvider.notifier);
+    await tester.runAsync(store.getCategories);
+    final expense = container
+        .read(categoryProvider)
+        .sortedCategories
+        .where((c) => c['type'] == 'expense' && c['canDelete'] != false)
+        .take(2)
+        .toList();
+    expect(expense, hasLength(2));
+
+    await tester.runAsync(() => idbPutMany('transactions', [
+          for (var i = 0; i < 3; i++)
+            {'id': 't$i', 'type': 'expense', 'category': expense[1]['id'], 'date': '1405/9/1'},
+          {'id': 't9', 'type': 'expense', 'category': expense[0]['id'], 'date': '1405/9/1'},
+          // the adjustment category is never offered
+          {'id': 'adj', 'type': 'expense', 'category': '680298af63628334c8873e01', 'date': '1405/9/1'},
+        ]));
+    await tester.runAsync(store.refreshFrequentCategories);
+
+    final state = container.read(categoryProvider);
+    expect(state.frequentCategoryIds['expense'], [expense[1]['id'], expense[0]['id']]);
+    expect(state.frequentCategories('expense').map((c) => c['id']),
+        [expense[1]['id'], expense[0]['id']]);
+    expect(state.frequentCategories('income'), isEmpty);
+    expect(localStorage.getItem('frequent-categories'), contains(expense[1]['id'] as String));
   });
 }

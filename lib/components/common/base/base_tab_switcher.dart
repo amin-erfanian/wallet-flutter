@@ -1,0 +1,119 @@
+// Port of components/common/base/base-tab-switcher.vue: a segmented control.
+// The selected tab's background (surface-container) slides under the active
+// tab (0.25s ease), not on the first placement.
+import 'package:flutter/material.dart';
+
+import '../../../theme/poolato_colors.dart';
+import '../../../theme/typography.dart';
+
+typedef TabItem = ({String key, String label});
+
+const Curve _ease = Cubic(0.25, 0.1, 0.25, 1.0);
+
+class BaseTabSwitcher extends StatelessWidget {
+  const BaseTabSwitcher({super.key, required this.tabs, required this.value, required this.onChanged});
+
+  final List<TabItem> tabs;
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final gap = space(2);
+    final index = tabs.indexWhere((t) => t.key == value);
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: p.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(Radii.r3x),
+      ),
+      child: LayoutBuilder(builder: (context, constraints) {
+        // equal tabs (flex: 1) with gaps between them
+        final tabWidth = (constraints.maxWidth - gap * (tabs.length - 1)) / tabs.length;
+        final directional = Directionality.of(context);
+        final start = index < 0 ? 0.0 : index * (tabWidth + gap);
+        return Stack(
+          children: [
+            if (index >= 0)
+              _Indicator(
+                left: directional == TextDirection.rtl ? constraints.maxWidth - start - tabWidth : start,
+                width: tabWidth,
+                color: p.surfaceContainer,
+              ),
+            Row(
+              children: [
+                for (var i = 0; i < tabs.length; i++) ...[
+                  if (i > 0) SizedBox(width: gap),
+                  Expanded(
+                    child: Semantics(
+                      selected: tabs[i].key == value,
+                      button: true,
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => onChanged(tabs[i].key),
+                        child: Padding(
+                          padding: EdgeInsets.all(space(2)),
+                          child: AnimatedDefaultTextStyle(
+                            duration: const Duration(milliseconds: 250),
+                            curve: _ease,
+                            style: PoolatoTypography.vLabelMedium.copyWith(
+                              color: tabs[i].key == value ? p.onSurface : p.onSurfaceVariantLow,
+                            ),
+                            child: Text(tabs[i].label, textAlign: TextAlign.center),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+/// No slide for the first placement, only for switching afterwards.
+class _Indicator extends StatefulWidget {
+  const _Indicator({required this.left, required this.width, required this.color});
+  final double left;
+  final double width;
+  final Color color;
+
+  @override
+  State<_Indicator> createState() => _IndicatorState();
+}
+
+class _IndicatorState extends State<_Indicator> {
+  bool _placed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _placed = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedPositioned(
+      duration: _placed ? const Duration(milliseconds: 250) : Duration.zero,
+      curve: _ease,
+      top: 0,
+      bottom: 0,
+      left: widget.left,
+      width: widget.width,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: widget.color,
+          borderRadius: BorderRadius.circular(Radii.r2x),
+        ),
+      ),
+    );
+  }
+}

@@ -17,8 +17,12 @@ Future<void> idbPutMany(String storeName, List<Rec> records) async {
 // ---------- resources.js ----------
 Future<Rec?> idbGetResourceById(String? resourceId) => dbPromise.getRecord('resources', resourceId);
 Future<List<Rec>> idbGetResources() => dbPromise.getAllRecords('resources');
+/// Adds the wallet only when its id isn't stored yet (like resources.js).
 Future<Rec> idbStoreResource(Rec resource) async {
-  await dbPromise.putRecord('resources', resource);
+  await dbPromise.transaction(() async {
+    final existing = await dbPromise.getRecord('resources', resource['id']);
+    if (existing == null) await dbPromise.putRecord('resources', resource);
+  });
   return resource;
 }
 Future<Rec> idbUpdateResource(Rec resource) async {
@@ -38,6 +42,13 @@ Future<Rec> idbUpdateCategory(Rec category) async {
   await dbPromise.putRecord('categories', category);
   return category;
 }
+Future<void> idbUpdateCategories(List<Rec> categories) async {
+  if (categories.isEmpty) return;
+  await dbPromise.putRecords('categories', categories);
+}
+
+// ---------- transactions.js (only what is ported so far; Phase 5 moves it to its own file) ----------
+Future<List<Rec>> idbGetTransactions() => dbPromise.getAllRecords('transactions');
 Future<void> idbDeleteCategory(String categoryId) => dbPromise.deleteRecord('categories', categoryId);
 
 // ---------- contacts.js ----------
