@@ -117,17 +117,16 @@ Last updated: 2026-12-16 (session 4)
 - **Then the Phase 4 data layer:** `modules/balance_ledger` (+ the upstream test), `stores/resource` (1.24.7), resource service/schema/sync, bank logos, `useMainCurrency`, `stores/shared`, `idbRebuildWalletBalances` wired into `SyncRegistry.rebuildBalances` / `needsBalanceMigration` (wallets only). **83 tests pass**, analyze clean.
 - **Then the Phase 4 screens (Phase 4 DONE):** shared currency / icon-palette / title-display sheets, the wallet add/edit flow (`ResourceForm`, type sheet, bank and non-bank forms, bank selection, balance-adjustment modal, delete button), the wallets page (sorting, drag reorder, breakdown, options menu), the categories page (swipe actions, sub categories, add/edit sheets), the intro currency + wallet steps and the settings main-currency picker. **87 tests pass**, analyze clean, Phase 4 debug APK built.
 
+**Session 5 (2026-12-16): Phase 5 (transactions core) DONE.** Transaction schema/service/IDB/store/sync, the hooks into categories and wallet balance adjustment, the shared pickers (category, resource, commission type, frequent categories), add transaction, edit transaction (shared `TransactionForm`), the selection pages (settings defaults use them), transfer + edit transfer, and the wallet page (titled transaction list + transaction detail). `SettingsHooks` (except `toggleReminder`) and `ResourcesHooks` are gone. multi-resource-selection moved to Phase 8; resource-info.vue is dead code upstream and was not ported. **104 tests pass**, analyze clean, Phase 5 debug APK built. Details in PROGRESS.md (Phase 5).
+
 ## 5. Next steps, in order
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
 
 1. **Phase 4 data layer: DONE in session 4.** The balance ledger, resource store, sync, wallet balance hooks and shared getters are in place (details in PROGRESS.md). The contact half of the balance hooks waits for Phase 10.
 2. **Phase 4 screens: DONE in session 4.** Details and the open hooks are in PROGRESS.md (Phase 4).
-3. **Phase 5 (transactions core) is next.** Besides the plan, Phase 5 must:
-   - set `CategoryNotifier.onCategoryEdited` (`updateTransactionsOnCategoryEdition`) and make `getPeriodTypeFilterRange` callers pass the transaction store's dates;
-   - set `ResourceFormHooks.addBalanceAdjustment` (transactionStore.addBalanceAdjustment, see `constants/adjustment_categories.dart`); the edit form's balance becomes editable then;
-   - port `resource-bottom-sheet`, `category-bottom-sheet`, `resource-selection`, `category-selection` (and wire `SettingsHooks.openResourceSelection` / `openCategorySelection` / `defaultName` with them), `transfer` / `edit-transfer` (`ResourcesHooks.openTransfer`), and `titled-transaction-list` + `resource-info` (`ResourcesHooks.openResourcePage`, Phase 5 or 7).
-4. **Phases 6–15** as listed in `MIGRATION_PLAN.md` (dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS (`BankSmsHooks`) → sync/backup → legacy importer + release).
+3. **Phase 5 (transactions core): DONE in session 5.** Hooks still open: `TransactionNotifier.checkForBudgetLimit` (Phase 8), `refreshContacts` and `ResourceSheetHooks.sortedContacts` / `openAddContact` (Phase 10; the contact tab of the resource sheet is hidden until then). The filter-store getters (filteredTransactions, groupedTransactionsByDate, report, lastSalaryTransaction, …) come with Phase 7.
+4. **Next: the financial goals feature** (queued after Phase 5, see PROGRESS.md "Phases 6–15"), then **Phases 6–15** as listed in `MIGRATION_PLAN.md` (dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS (`BankSmsHooks`) → sync/backup → legacy importer + release).
 
 Also open:
 - Split `index_db/simple_stores.dart` into one file per IDB file when each feature is ported, and add the "populated" helpers (`transactions.js` incl. `idbStoreTransactionWithResourceDelta`, `assets.js`, `budgets.js`, `checks.js`, `asset-transactions.js`).
@@ -202,6 +201,7 @@ Also open:
 
 ## 9. Last build
 
+- 2026-12-16 (session 5): Phase 5 debug APK OK (43 s). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 104 tests pass.
 - 2026-12-16 (session 4): Phase 4 debug APK OK (117 s). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 87 tests pass.
 - 2026-11-16 (session 2): Phase 3 debug APK OK (214 s), then rebuilt with the category store: OK (41 s incremental). Output: `build/app/outputs/flutter-apk/app-debug.apk`.
 - 2026-11-16 (session 3): **no APK built after the client-pull changes** (the user asked not to build). A build was started and stopped while Gradle was still downloading the new dependencies (local_auth_android → androidx.biometric/fragment, androidx.appcompat 1.7.1 and its tree). It was slow, not broken: the gvt1 redirector takes ~5 s per request, and Gradle tries it first even for Maven Central artifacts. Dart side: analyze clean, 42 tests pass. Expect the first build after this to take long. If it crawls, restrict the gvt1 repo in `android/build.gradle.kts` to Google groups (`content { includeGroupByRegex("androidx.*"); includeGroupByRegex("com\\.android.*"); includeGroupByRegex("com\\.google.*") }`).

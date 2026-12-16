@@ -60,8 +60,8 @@ final totalBalanceProvider =
 final currencyGroupsProvider = Provider<List<({Object? currency, int count})>>(
     (ref) => ResourceState.currencyGroupsOf(ref.watch(sortedResourcesProvider)));
 
-// getters.js `selectedResourceTransactions` needs the transaction store
-// (Phase 5).
+// getters.js `selectedResourceTransactions` is
+// `selectedResourceTransactionsProvider` in the transaction store.
 
 // Ids of bank wallets already switched to their bank logo on this device
 const String _bankLogoMigratedKey = 'bank-logo-migrated-resource-ids';

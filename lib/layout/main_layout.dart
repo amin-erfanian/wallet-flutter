@@ -32,8 +32,10 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   void initState() {
     super.initState();
     // main.layout.vue setup: reloadAppData() (every registered store loads
-    // its data from IndexedDB)
-    reloadAppData();
+    // its data from IndexedDB). A microtask, as stores that update their
+    // state synchronously (transactionStore's isLoading) can't do it while
+    // the tree is building.
+    Future.microtask(reloadAppData);
     // Sync automatically when the app opens, once the balances are derived
     // from the local transactions (this also migrates older data)
     prepareBalances().whenComplete(_autoSync);

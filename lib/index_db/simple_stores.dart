@@ -47,8 +47,6 @@ Future<void> idbUpdateCategories(List<Rec> categories) async {
   await dbPromise.putRecords('categories', categories);
 }
 
-// ---------- transactions.js (only what is ported so far; Phase 5 moves it to its own file) ----------
-Future<List<Rec>> idbGetTransactions() => dbPromise.getAllRecords('transactions');
 Future<void> idbDeleteCategory(String categoryId) => dbPromise.deleteRecord('categories', categoryId);
 
 // ---------- contacts.js ----------

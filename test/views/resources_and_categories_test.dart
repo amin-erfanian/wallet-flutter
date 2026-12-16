@@ -112,8 +112,14 @@ void main() {
     expect(find.text('نقد'), findsOneWidget);
     expect(find.text('1,200 تومان'), findsOneWidget);
 
-    // until Phase 5 a wallet opens its edit form, with a read-only balance
+    // a wallet opens its page (its transactions), with its edit button
     await tester.tap(find.byKey(ValueKey('resource-${list.single['id']}')));
+    await tester.pumpAndSettle();
+    expect(find.text('آخرین تراکنش‌ها'), findsOneWidget);
+    expect(find.text('هیچ تراکنشی ندارید..'), findsOneWidget);
+    expect(container.read(resourceProvider).selectedResourceId, list.single['id']);
+    // without the transaction store's hook (set in app.dart) the balance stays read-only
+    await tester.tap(find.byKey(const ValueKey('resource-page-edit')));
     await tester.pumpAndSettle();
     expect(find.text('ویرایش کیف پول غیربانکی'), findsOneWidget);
     expect(find.text('موجودی فعلی'), findsOneWidget);
@@ -125,7 +131,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(container.read(resourceProvider).resourceList.single['name'], 'کیف');
     expect(container.read(resourceProvider).resourceList.single['currentBalance'], 1200);
-    expect(find.text('کیف'), findsOneWidget);
+    expect(find.text('کیف'), findsWidgets);
+
+    // back closes the page and clears the selection
+    await tester.tap(find.byKey(const ValueKey('titled-list-back')));
+    await tester.pumpAndSettle();
+    expect(find.text('آخرین تراکنش‌ها'), findsNothing);
+    expect(container.read(resourceProvider).selectedResourceId, '');
     await _drainToasts(tester);
   });
 

@@ -4,6 +4,7 @@ import '../../components/general/premium_gift_modal.dart';
 import '../../components/view_component/tools/profile/profile.dart';
 import '../../components/view_component/tools/profile/reset_data_otp.dart';
 import '../../components/general/premium_purchase_bottom_sheet.dart';
+import '../../views/add_transaction/add_transaction_view.dart';
 import '../../views/auth/change_password_view.dart';
 import '../../views/tools/passcode/passcode.dart';
 import '../../views/tools/passcode/set_passcode.dart';
@@ -33,6 +34,7 @@ void registerViews() {
     RouteNames.signupPremium: signupPremiumSheetPage,
     RouteNames.resetDataOtp: resetDataOtpSheetPage,
     RouteNames.verifyPasscode: verifyPasscodeSheetPage,
+    RouteNames.addTransaction: addTransactionSheetPage,
   });
 
   viewBuilders.addAll({

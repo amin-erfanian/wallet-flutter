@@ -4,21 +4,22 @@
 // handle in custom sort mode; transfer and add buttons.
 //
 // Changing the sort mode slides the cards from their old places to the new
-// order (the Vue FLIP animation). Waiting on later phases (see
-// [ResourcesHooks]): the wallet's transactions page and transfer. Until then
-// tapping a wallet opens its edit form, and transfer shows "coming soon".
+// order (the Vue FLIP animation). Transfer = جیب به جیب. Tapping a wallet
+// slides in its transactions page ([ResourcePage]).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../components/common/base/base_bottom_sheet.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/options.dart';
+import '../../../components/shared/titled_transaction_list.dart';
+import '../../../components/view_component/tools/resources/transfer.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/resource_sort.dart';
 import '../../../stores/resource/resource_notifier.dart';
+import '../../../stores/transaction/transaction_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
@@ -27,19 +28,7 @@ import '../../add_resource/add_bank_resource.dart';
 import '../../add_resource/add_non_bank_resource.dart';
 import '../../add_resource/add_resource_view.dart';
 import '../../add_resource/resource_form_parts.dart';
-import '../../coming_soon_view.dart';
 import 'currencies_breakdown.dart';
-
-/// Filled in by later phases.
-class ResourcesHooks {
-  /// The wallet's transactions page (titled-transaction-list, Phase 5/7),
-  /// for the selected resource. Its edit button calls [openEditResource].
-  static Future<void> Function(BuildContext context, WidgetRef ref, Map<String, dynamic> resource)?
-      openResourcePage;
-
-  /// The transfer sheet (Phase 5).
-  static Future<void> Function(BuildContext context)? openTransfer;
-}
 
 const List<String> _rialToman = ['ریال', 'تومان'];
 
@@ -50,6 +39,56 @@ Future<ResourceFormResult?> openEditResource(BuildContext context, Map<String, d
   return isBank
       ? showAddBankResource(context, existingResource: resource)
       : showAddNonBankResource(context, existingResource: resource);
+}
+
+/// The selected wallet's transactions (titled-transaction-list in
+/// resources.vue): its colour, name and balance, with its edit button.
+class ResourcePage extends ConsumerWidget {
+  const ResourcePage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final resource = ref.watch(selectedResourceProvider);
+    // deleted from its edit form: the page closes
+    if (resource == null) return const SizedBox.shrink();
+    return Material(
+      child: TitledTransactionList(
+        transactions: ref.watch(selectedResourceTransactionsProvider),
+        title: '${resource['name']}',
+        filter: 'آخرین تراکنش‌ها',
+        headerBackground: '${resource['color']}',
+        onClose: () => Navigator.of(context).pop(),
+        corner: GestureDetector(
+          key: const ValueKey('resource-page-edit'),
+          behavior: HitTestBehavior.opaque,
+          onTap: () async {
+            final navigator = Navigator.of(context);
+            final result = await openEditResource(context, resource);
+            if (result == ResourceFormResult.deleted) navigator.pop();
+          },
+          child: Row(
+            children: [
+              const BaseIcon('edit', size: 22, color: Colors.white),
+              SizedBox(width: space(2)),
+              Text('ویرایش کیف پول', style: PoolatoTypography.bodyMedium.copyWith(color: Colors.white)),
+            ],
+          ),
+        ),
+        amount: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              formatNumberWithCommas(resource['currentBalance']),
+              style: const TextStyle(fontFamily: kFontFamily, fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
+            ),
+            Text('${resource['currency'] ?? ''}',
+                style: PoolatoTypography.bodyMedium.copyWith(color: const Color(0xFFEAEAEA))),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class ResourcesView extends ConsumerStatefulWidget {
@@ -157,25 +196,22 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
   }
 
   Future<void> _showResourceTransactions(Map<String, dynamic> resource) async {
-    final openPage = ResourcesHooks.openResourcePage;
-    if (openPage == null) {
-      await openEditResource(context, resource);
-      return;
-    }
     _resourceStore.selectResourceById('${resource['id']}');
-    await openPage(context, ref, resource);
+    await Navigator.of(context).push(PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 400),
+      reverseTransitionDuration: const Duration(milliseconds: 400),
+      pageBuilder: (_, _, _) => const ResourcePage(),
+      transitionsBuilder: (_, animation, _, child) => SlideTransition(
+        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
+            .animate(CurvedAnimation(parent: animation, curve: const Cubic(0.54, 0.35, 0.29, 0.99))),
+        child: child,
+      ),
+    ));
     if (mounted) _resourceStore.selectResourceById('');
   }
 
   Future<void> _handleTransferClick() async {
-    final openTransfer = ResourcesHooks.openTransfer;
-    if (openTransfer != null) return openTransfer(context);
-    await showPoolatoSheet<void>(
-      context,
-      size: const SheetSize.percent(95),
-      title: 'جیب به جیب',
-      builder: (_) => const ComingSoonView(title: 'جیب به جیب'),
-    );
+    await showTransfer(context);
   }
 
   List<CurrencyBreakdownItem> _currencyBreakdownList(Map<Object?, num> totalBalance, MainCurrency main) {

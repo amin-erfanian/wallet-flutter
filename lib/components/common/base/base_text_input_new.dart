@@ -42,6 +42,8 @@ class BaseTextInputNew extends StatefulWidget {
     this.autofocus = false,
     this.textInputAction,
     this.onSubmitted,
+    this.readOnly = false,
+    this.onTap,
   });
 
   final String value;
@@ -83,6 +85,11 @@ class BaseTextInputNew extends StatefulWidget {
   final bool autofocus;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onSubmitted;
+
+  /// `readonly`: shows the value without taking input; the whole field is
+  /// then a button calling [onTap] (the pickers that open a selection sheet).
+  final bool readOnly;
+  final VoidCallback? onTap;
 
   @override
   State<BaseTextInputNew> createState() => _BaseTextInputNewState();
@@ -180,12 +187,15 @@ class _BaseTextInputNewState extends State<BaseTextInputNew> {
     final hasSupportRow = widget.hint.isNotEmpty || widget.maxLength > 0;
     final valueStyle = PoolatoTypography.bodyMedium.copyWith(color: valueColor);
 
-    final field = TextField(
+    final Widget field = TextField(
       key: widget.name == null ? null : ValueKey('input-${widget.name}'),
       controller: _controller,
       focusNode: _focus,
       autofocus: widget.autofocus,
       enabled: !disabled,
+      readOnly: widget.readOnly,
+      canRequestFocus: !widget.readOnly,
+      enableInteractiveSelection: !widget.readOnly,
       onChanged: _handleInput,
       onSubmitted: widget.onSubmitted,
       textInputAction: widget.textInputAction,
@@ -211,7 +221,7 @@ class _BaseTextInputNewState extends State<BaseTextInputNew> {
       ),
     );
 
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -299,6 +309,18 @@ class _BaseTextInputNewState extends State<BaseTextInputNew> {
           ),
         ],
       ],
+    );
+
+    if (!widget.readOnly) return column;
+    return Semantics(
+      button: true,
+      label: widget.label.isEmpty ? null : widget.label,
+      child: GestureDetector(
+        key: widget.name == null ? null : ValueKey('field-${widget.name}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: disabled ? null : widget.onTap,
+        child: IgnorePointer(child: column),
+      ),
     );
   }
 }

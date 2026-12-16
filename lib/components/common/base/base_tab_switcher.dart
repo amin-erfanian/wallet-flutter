@@ -11,11 +11,15 @@ typedef TabItem = ({String key, String label});
 const Curve _ease = Cubic(0.25, 0.1, 0.25, 1.0);
 
 class BaseTabSwitcher extends StatelessWidget {
-  const BaseTabSwitcher({super.key, required this.tabs, required this.value, required this.onChanged});
+  const BaseTabSwitcher({super.key, required this.tabs, required this.value, required this.onChanged, this.tabHeight});
 
   final List<TabItem> tabs;
   final String value;
   final ValueChanged<String> onChanged;
+
+  /// A fixed tab height with no vertical padding (resource-bottom-sheet's
+  /// compact 32px tabs in a 40px switcher).
+  final double? tabHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -53,8 +57,12 @@ class BaseTabSwitcher extends StatelessWidget {
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
                         onTap: () => onChanged(tabs[i].key),
-                        child: Padding(
-                          padding: EdgeInsets.all(space(2)),
+                        child: Container(
+                          height: tabHeight,
+                          alignment: tabHeight == null ? null : Alignment.center,
+                          padding: tabHeight == null
+                              ? EdgeInsets.all(space(2))
+                              : EdgeInsets.symmetric(horizontal: space(2)),
                           child: AnimatedDefaultTextStyle(
                             duration: const Duration(milliseconds: 250),
                             curve: _ease,

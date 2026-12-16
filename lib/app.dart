@@ -20,6 +20,9 @@ import 'stores/user/user_notifier.dart';
 import 'stores/category/category_notifier.dart';
 import 'sync_service/categories.dart';
 import 'sync_service/resources.dart';
+import 'sync_service/transactions.dart';
+import 'stores/transaction/transaction_notifier.dart';
+import 'composables/use_resource_form.dart' show ResourceFormHooks;
 import 'utilities/error_reporter.dart';
 import 'stores/resource/resource_notifier.dart';
 import 'index_db/simple_stores.dart' show idbGetResources;
@@ -56,7 +59,12 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group1['categories'] = () => categoriesInitialSync(widget.container);
     SyncRegistry.reloads['resources'] = () => widget.container.read(resourceProvider.notifier).getResourceList();
     SyncRegistry.reloads['categories'] = () => widget.container.read(categoryProvider.notifier).getCategories();
+    // group 2: transactionSync() (weight 45)
+    SyncRegistry.group2['transactions'] = () => transactionsInitialSync(widget.container);
+    SyncRegistry.reloads['transactions'] =
+        () => widget.container.read(transactionProvider.notifier).getTransactionList();
     _registerBalanceHooks();
+    _registerTransactionHooks();
     // App.vue: eventBus.subscribeOn('PREMIUM_PURCHASE', messageTitle => open the paywall)
     _premiumSubscription = eventBus.subscribeOn(AppEvents.premiumPurchase, (messageTitle) {
       _router.pushNamed(
@@ -67,6 +75,17 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   }
 
   EventSubscription? _premiumSubscription;
+
+  /// What the transaction store does for earlier phases' stores and screens.
+  void _registerTransactionHooks() {
+    // categoryStore.editCategory → transactionStore.updateTransactionsOnCategoryEdition
+    CategoryNotifier.onCategoryEdited = (category) async =>
+        widget.container.read(transactionProvider.notifier).updateTransactionsOnCategoryEdition(category);
+    // useResourceForm: an edited wallet balance is saved as a مغایرت‌گیری transaction
+    ResourceFormHooks.addBalanceAdjustment = (ref, {required resourceId, required balance}) async {
+      await ref.read(transactionProvider.notifier).addBalanceAdjustment(resourceId: resourceId, balance: balance);
+    };
+  }
 
   /// sync-service/index.js rebuildBalances / prepareBalances, wallet half.
   /// Contacts (idbRepointContactReferences, idbRebuildContactBalances and the

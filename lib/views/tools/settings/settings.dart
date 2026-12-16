@@ -1,9 +1,9 @@
 // Port of views/tools/settings/settings.vue.
 // Wired now: remaining-balance toggle, palette, sync/local links, about links,
 // telegram confirmation, version, clearing defaults.
-// Main-currency sheet wired in Phase 4. Connected in later phases (marked
-// TODO(phase N)): default wallet/category pickers (5, they are add-transaction
-// components), reminder scheduling + time pickers (9).
+// Main-currency sheet wired in Phase 4, the default wallet/category pickers
+// (resource-selection / category-selection) in Phase 5. Connected later
+// (marked TODO(phase N)): reminder scheduling + time pickers (9).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -14,6 +14,9 @@ import '../../../components/common/base/base_return_header.dart';
 import '../../../components/common/base/base_toggle.dart';
 import '../../../components/general/confirmation_modal.dart';
 import '../../../components/shared/currencies_bottom_sheet_component.dart';
+import '../../../components/view_component/add_transaction/category_selection.dart';
+import '../../../components/view_component/add_transaction/resource_selection.dart';
+import '../../../stores/shared/shared_notifier.dart';
 import '../../../config/app_info.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -21,10 +24,7 @@ import '../../../theme/typography.dart';
 
 /// Hooks filled in by later phases (kept here so settings.dart stays the single screen).
 class SettingsHooks {
-  static Future<void> Function(BuildContext context)? openResourceSelection;
-  static Future<void> Function(BuildContext context, String categoryType)? openCategorySelection;
   static Future<bool> Function(String type, bool enabled)? toggleReminder;
-  static String? Function(WidgetRef ref, String key)? defaultName;
 }
 
 class SettingsView extends ConsumerWidget {
@@ -98,7 +98,27 @@ class SettingsView extends ConsumerWidget {
           ],
         );
 
-    String? defaultName(String key) => SettingsHooks.defaultName?.call(ref, key);
+    // defaultResource?.name / defaultExpenseCategory?.name / defaultIncomeCategory?.name
+    String? defaultName(String key) {
+      final item = ref.watch(switch (key) {
+        'resource' => defaultResourceProvider,
+        'expense' => defaultExpenseCategoryProvider,
+        _ => defaultIncomeCategoryProvider,
+      });
+      if (item == null) return null;
+      final name = '${item['name'] ?? ''}';
+      return name.isEmpty ? 'انتخاب کنید' : name;
+    }
+
+    Future<void> openResourceSelection() async {
+      final picked = await showResourceSelection(context, hasBack: false);
+      if (picked != null) notifier.setDefaults('resource', picked['id']);
+    }
+
+    Future<void> openCategorySelection(String categoryType) async {
+      final picked = await showCategorySelection(context, categoryType: categoryType, hasBack: false);
+      if (picked != null) notifier.setDefaults(categoryType, picked['id']);
+    }
 
     Future<void> toggleReminder(String type, bool enabled) async {
       final hook = SettingsHooks.toggleReminder;
@@ -141,13 +161,13 @@ class SettingsView extends ConsumerWidget {
                   ]),
                   container('پیش فرض‌های تراکنش', [
                     item('کیف پول',
-                        onTap: () => SettingsHooks.openResourceSelection?.call(context), // TODO(phase 5)
+                        onTap: openResourceSelection,
                         trailing: selected(defaultName('resource'), 'resource')),
                     item('دسته‌بندی مخارج',
-                        onTap: () => SettingsHooks.openCategorySelection?.call(context, 'expense'),
+                        onTap: () => openCategorySelection('expense'),
                         trailing: selected(defaultName('expense'), 'expense')),
                     item('دسته‌بندی درآمد',
-                        onTap: () => SettingsHooks.openCategorySelection?.call(context, 'income'),
+                        onTap: () => openCategorySelection('income'),
                         trailing: selected(defaultName('income'), 'income')),
                   ]),
                   container('یادآور', [

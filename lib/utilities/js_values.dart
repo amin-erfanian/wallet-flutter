@@ -38,3 +38,14 @@ num jsNum(num value) =>
     value is double && value.isFinite && value == value.truncateToDouble() && value.abs() < 9e15
         ? value.toInt()
         : value;
+
+/// JS `new Date().toISOString()`: UTC with exactly 3 fraction digits
+/// (`2026-12-16T08:30:00.123Z`). Dart's toIso8601String adds microseconds,
+/// which would sort differently from JS-made createdAt strings.
+String jsIsoString([DateTime? date]) {
+  final d = (date ?? DateTime.now()).toUtc();
+  String two(int n) => n.toString().padLeft(2, '0');
+  final year = d.year >= 0 && d.year <= 9999 ? d.year.toString().padLeft(4, '0') : d.year.toString();
+  return '$year-${two(d.month)}-${two(d.day)}T${two(d.hour)}:${two(d.minute)}:${two(d.second)}.'
+      '${d.millisecond.toString().padLeft(3, '0')}Z';
+}
