@@ -15,6 +15,7 @@ import '../../stores/resource/resource_notifier.dart';
 import '../../stores/shared/shared_notifier.dart';
 import '../../stores/transaction/transaction_notifier.dart';
 import '../../theme/poolato_colors.dart';
+import '../../plugins/toast/toast.dart';
 import '../../utilities/error_reporter.dart';
 import 'add_transaction_controller.dart';
 import 'transaction_form.dart';
@@ -31,9 +32,18 @@ BottomSheetPage<Map<String, dynamic>> addTransactionSheetPage(GoRouterState stat
       child: AddTransactionView(prefill: state.extra is Map ? Map<String, dynamic>.from(state.extra! as Map) : null),
     );
 
+/// Called with what was sent to the store and the saved transaction (with its
+/// id), so the caller can link to it (`emit('transaction:added', snapshot, saved)`).
+typedef TransactionAddedCallback = void Function(Map<String, dynamic> snapshot, Map<String, dynamic>? saved);
+
 /// Opens the form; completes with the saved transaction (`transaction:added`),
 /// or null when it was closed.
-Future<Map<String, dynamic>?> showAddTransaction(BuildContext context, {Map<String, dynamic>? prefill}) {
+Future<Map<String, dynamic>?> showAddTransaction(
+  BuildContext context, {
+  Map<String, dynamic>? prefill,
+  String? forceCurrency,
+  TransactionAddedCallback? onTransactionAdded,
+}) {
   return showPoolatoSheet<Map<String, dynamic>>(
     context,
     size: const SheetSize.full(),
@@ -41,22 +51,36 @@ Future<Map<String, dynamic>?> showAddTransaction(BuildContext context, {Map<Stri
     hasHandle: false,
     swipeToDismiss: false,
     backgroundColor: context.palette.surfaceContainer,
-    builder: (_) => AddTransactionView(prefill: prefill),
+    builder: (_) => AddTransactionView(
+      prefill: prefill,
+      forceCurrency: forceCurrency,
+      onTransactionAdded: onTransactionAdded,
+    ),
   );
 }
 
 class AddTransactionView extends ConsumerStatefulWidget {
-  const AddTransactionView({super.key, this.prefill});
+  const AddTransactionView({super.key, this.prefill, this.forceCurrency, this.onTransactionAdded});
 
   /// e.g. an SMS draft or settling a debt ({settlement: {amount, currency}}).
   final Map<String, dynamic>? prefill;
+
+  /// Only wallets in this currency can be used, e.g. an installment's
+  /// transaction in its loan's currency. null allows any.
+  final String? forceCurrency;
+
+  final TransactionAddedCallback? onTransactionAdded;
 
   @override
   ConsumerState<AddTransactionView> createState() => _AddTransactionViewState();
 }
 
 class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
-  late final AddTransactionController _controller = AddTransactionController(_readDefaults(), prefill: widget.prefill);
+  late final AddTransactionController _controller = AddTransactionController(
+    _readDefaults(),
+    prefill: widget.prefill,
+    forceCurrency: widget.forceCurrency,
+  );
 
   AddTransactionDefaults _readDefaults() => AddTransactionDefaults(
         selectedResource: ref.read(selectedResourceProvider),
@@ -89,17 +113,23 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
   Future<void> _save() async {
     final controller = _controller;
     if (controller.buttonLoading) return;
+    final currencyError = controller.currencyError;
+    if (currencyError.isNotEmpty) {
+      toast.error(currencyError);
+      return;
+    }
     controller.setLoading(loading: true);
     final payload = controller.buildPayload();
     final snapshot = {...payload};
     final store = ref.read(transactionProvider.notifier);
     final navigator = Navigator.of(context);
     try {
-      if (controller.type == 'transfer') {
-        await store.makeTransfer(payload);
-      } else {
-        await store.addTransaction(payload);
-      }
+      // the saved transaction (with its id) goes along, so the caller can
+      // link to it
+      final saved = controller.type == 'transfer'
+          ? await store.makeTransfer(payload)
+          : await store.addTransaction(payload);
+      widget.onTransactionAdded?.call(snapshot, saved);
       controller.setLoading(complete: true);
       await Future<void>.delayed(const Duration(milliseconds: 800));
       if (mounted) navigator.pop(snapshot);

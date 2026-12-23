@@ -7,13 +7,17 @@
 //  * the currency follows the wallet (resource, else a transfer's wallet
 //    destination) or, with contacts only, the user's pick;
 //  * a commission follows the amount and the transfer type;
-//  * settling a debt converts the amount when the wallet's currency differs.
+//  * settling a debt converts the amount when the wallet's currency differs;
+//  * a forced currency (1.25, an installment in its loan's currency) is the
+//    currency whatever is picked; a wallet in another one is refused.
 import '../../composables/use_main_currency.dart';
 import '../../components/shared/resource_bottom_sheet_component.dart' show isContactParty;
+import '../../plugins/toast/toast.dart';
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/jalaali_calculations.dart';
 import '../../utilities/js_values.dart';
 import '../../utilities/persian_to_english_digits_utilities.dart';
+import '../../utilities/transaction_currency_utilities.dart';
 import '../../utilities/transfer_fee_utilities.dart';
 import 'transaction_form.dart';
 
@@ -40,7 +44,7 @@ class AddTransactionDefaults {
 }
 
 class AddTransactionController extends TransactionFormModel {
-  AddTransactionController(this._defaults, {Rec? prefill}) {
+  AddTransactionController(this._defaults, {Rec? prefill, this.forceCurrency}) {
     if (prefill != null) {
       _applyPrefill(prefill);
     } else {
@@ -50,6 +54,12 @@ class AddTransactionController extends TransactionFormModel {
   }
 
   AddTransactionDefaults _defaults;
+
+  /// The only currency the transaction may have: only wallets in it can be
+  /// used, another one is refused with a message. null allows any.
+  final String? forceCurrency;
+
+  bool get _isForced => jsTruthy(forceCurrency);
 
   late Rec _transaction;
   Rec get transaction => _transaction;
@@ -107,7 +117,8 @@ class AddTransactionController extends TransactionFormModel {
   Rec _buildDefaultTransaction() => {
         'type': 'expense',
         'currency': '',
-        'resource': _settlement != null ? null : (_defaults.selectedResource ?? _defaults.defaultResource),
+        // a settlement or a forced currency leaves the wallet to the user
+        'resource': _settlement != null || _isForced ? null : (_defaults.selectedResource ?? _defaults.defaultResource),
         'resourceType': '',
         'category': _defaults.defaultExpenseCategory,
         'destination': null,
@@ -177,6 +188,7 @@ class AddTransactionController extends TransactionFormModel {
     if (!identical(old.defaultResource, defaults.defaultResource) &&
         _transaction['resource'] == null &&
         _settlement == null &&
+        !_isForced &&
         defaults.defaultResource != null) {
       _setResourceValue(defaults.defaultResource);
       changed = true;
@@ -246,10 +258,19 @@ class AddTransactionController extends TransactionFormModel {
       _transaction['destinationType'] = '';
     }
     _setResourceValue(value);
+    _warnIfWrongCurrency(value);
     _dropForbiddenCommission();
     _syncCurrency();
     notifyListeners();
   }
+
+  void _warnIfWrongCurrency(Rec? resource) {
+    final error = getWalletCurrencyError(resource, forceCurrency);
+    if (error.isNotEmpty) toast.error(error);
+  }
+
+  /// Why the transaction can't be saved with the forced currency, or ''.
+  String get currencyError => getTransactionCurrencyError(_transaction, forceCurrency);
 
   void _setResourceValue(Rec? value) {
     _transaction['resource'] = value;
@@ -261,6 +282,7 @@ class AddTransactionController extends TransactionFormModel {
     if (resource?['id'] != null && resource?['id'] == value?['id']) _setResourceValue(null);
     _transaction['destination'] = value;
     _transaction['destinationType'] = _partyType(value);
+    _warnIfWrongCurrency(value);
     _dropForbiddenCommission();
     _syncCurrency();
     notifyListeners();
@@ -355,11 +377,15 @@ class AddTransactionController extends TransactionFormModel {
   /// wallet destination (also a transfer between two contacts).
   @override
   bool get canPickCurrency =>
-      isContactParty(resource) && !(type == 'transfer' && destination != null && !isContactParty(destination));
+      !_isForced &&
+      isContactParty(resource) &&
+      !(type == 'transfer' && destination != null && !isContactParty(destination));
 
   /// The displayed/used currency.
   @override
   String get currency {
+    // Rule 0: a forced currency, also before a wallet is picked
+    if (_isForced) return forceCurrency!;
     final res = resource;
     final dest = destination;
     // Rule 1: wallet resource → use its currency

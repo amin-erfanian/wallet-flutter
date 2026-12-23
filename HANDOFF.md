@@ -2,16 +2,18 @@
 
 > **To the next Claude session:** read this file first, then `MIGRATION_PLAN.md` (full plan + inventories) and `PROGRESS.md` (detailed checklist). Continue from "Next steps" below. Update this file and `PROGRESS.md` at the end of every work session.
 
-Last updated: 2026-12-16 (session 4)
+Last updated: 2026-12-23 (session 6)
+
+> **Session 6 ran on a different machine** (see section 6, "Machine B"): the repo is at `C:\Users\Server\Desktop\poolato\{client,wallet-flutter,server}` and **there is no Flutter SDK**. Session 6 code was written without the SDK; **the user then tested it on their side and reported it OK** (2026-12-23), and it was committed.
 
 ---
 
 ## 1. What the project is
 
-- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v1.24.7 (versionCode 67)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
-  - **The port follows client commit `14670b38`.** After a pull, diff from there (`git -C c:\poolato\client diff --stat 14670b38 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
+- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v1.25.2 (versionCode 71)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
+  - **The port follows client commit `ef255972`.** After a pull, diff from there (`git -C <client> diff --stat ef255972 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
 - **Server (read-only reference):** `c:\poolato\server` (Express + Mongoose). Models in `server/models`, routes in `server/routes`.
-- **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`.
+- **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`. On machine B the folder is `wallet-flutter` next to `client`.
 - The user sends commands from `c:\poolato`. The user's global CLAUDE.md describes blocked networks and mirrors (see section 6).
 
 ## 2. Decisions the user approved (do not re-ask)
@@ -70,7 +72,11 @@ Last updated: 2026-12-16 (session 4)
   - Entity syncs use `diffForSync` (`sync_diff.dart`) + `idbPutMany`.
   - `main_layout.dart` runs `reloadAppData()` on mount, then `prepareBalances()` → auto-sync (also on resume).
 - **Biometric:** `utilities/biometric_utilities.dart` (local_auth). `MainActivity` is a `FlutterFragmentActivity` and the themes are AppCompat; both are required by local_auth. Tests can stub `debugIsBiometricAvailable` / `debugVerifyBiometric`.
-- **Settings page:** some items are wired through `SettingsHooks` (in `views/tools/settings/settings.dart`). Fill those in when the related feature is ported.
+- **Settings page:** some items are wired through `SettingsHooks` (in `views/tools/settings/settings.dart`): `toggleReminder` and `rescheduleDaily` (Phase 9). Fill those in when the related feature is ported.
+- **Page headers (1.25):** `BaseReturnHeader` is the surface-coloured header with a round back button (`BaseHeaderButton`, 40px, `active` = green toggle, `hasShadow`); put actions in `appendCorner` as `BaseHeaderButton`s spaced `space(3)`. New pages use it; don't draw white icons on a primary header any more.
+- **Account pages (1.25):** `views/tools/account/` (`account`, `edit_profile`, `change_password`, shared `account_input` / `account_avatar`) replace the old profile panel and `views/auth/change_password_view.dart`. Routes `/tools/account`, `/tools/account/edit`, `/tools/account/password`. Delete-data moved to settings (`delete_data.dart`). `PlusCard` (`components/shared/plus_card.dart`) is on the tools and account pages; its star loops, so widget tests that stay on those pages set `FakeAccessibilityFeatures(disableAnimations: true)` (the card honours reduced motion).
+- **`UserFacingError`** (`utilities/user_facing_error.dart`) = JS `error.isUserFacing`: the error already told the user (toast / paywall), so callers don't report or toast it again. `PremiumPurchaseError` and `SchemaValidationError` implement it.
+- **`forceCurrency`** on `showAddTransaction` / `showEditTransaction` (`utilities/transaction_currency_utilities.dart`): only wallets in that currency can be used (loan installments, Phase 9). `showAddTransaction(onTransactionAdded: (snapshot, saved) …)` hands back the saved transaction with its id.
 
 ## 4. Done so far
 
@@ -119,6 +125,8 @@ Last updated: 2026-12-16 (session 4)
 
 **Session 5 (2026-12-16): Phase 5 (transactions core) DONE.** Transaction schema/service/IDB/store/sync, the hooks into categories and wallet balance adjustment, the shared pickers (category, resource, commission type, frequent categories), add transaction, edit transaction (shared `TransactionForm`), the selection pages (settings defaults use them), transfer + edit transfer, and the wallet page (titled transaction list + transaction detail). `SettingsHooks` (except `toggleReminder`) and `ResourcesHooks` are gone. multi-resource-selection moved to Phase 8; resource-info.vue is dead code upstream and was not ported. **104 tests pass**, analyze clean, Phase 5 debug APK built. Details in PROGRESS.md (Phase 5).
 
+**Session 6 (2026-12-23, machine B, no Flutter SDK): applied the client pull 1.24.7 → 1.25.2** (`14670b38..ef255972`, 23 commits, 156 files) to the ported code. Full list in PROGRESS.md "Client sync log". Highlights: round-button page headers, redesigned tools / settings pages, profile → account / edit-profile / change-password pages, Plus card, transfer now = add transaction on its transfer tab (`transfer.dart` deleted), wallets summary card, `forceCurrency`, DB v16 `reminders` table, 27 new icons, time picker `minuteStep`, Paya fee cap 12,000. Version 1.25.2+72. Tests were updated and added, **but nothing was compiled or run** (no SDK; Google storage / pub.dev / GitHub were blocked from that network, so it could not be installed either). No phase was started.
+
 ## 5. Next steps, in order
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
@@ -126,12 +134,13 @@ Last updated: 2026-12-16 (session 4)
 1. **Phase 4 data layer: DONE in session 4.** The balance ledger, resource store, sync, wallet balance hooks and shared getters are in place (details in PROGRESS.md). The contact half of the balance hooks waits for Phase 10.
 2. **Phase 4 screens: DONE in session 4.** Details and the open hooks are in PROGRESS.md (Phase 4).
 3. **Phase 5 (transactions core): DONE in session 5.** Hooks still open: `TransactionNotifier.checkForBudgetLimit` (Phase 8), `refreshContacts` and `ResourceSheetHooks.sortedContacts` / `openAddContact` (Phase 10; the contact tab of the resource sheet is hidden until then). The filter-store getters (filteredTransactions, groupedTransactionsByDate, report, lastSalaryTransaction, …) come with Phase 7.
-4. **Next: the financial goals feature** (queued after Phase 5, see PROGRESS.md "Phases 6–15"), then **Phases 6–15** as listed in `MIGRATION_PLAN.md` (dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS (`BankSmsHooks`) → sync/backup → legacy importer + release).
+4. Session 6 (client sync to ef255972) was tested by the user: OK.
+5. **Next: the financial goals feature** (queued after Phase 5, see PROGRESS.md "Phases 6–15"; 1.25 added sort modes + drag reorder and a dashboard widget), then **Phases 6–15** as listed in `MIGRATION_PLAN.md` (dashboard → transactions view → budgets → loans + notifications → contacts/debts → notes/cheques/calendar → assets/rates → SMS (`BankSmsHooks`) → sync/backup → legacy importer + release). **1.25 rewrote loans (Phase 9: new loan form, installments month view, timeline, loan-detail page, per-loan reminders via a new `reminder` store / `reminders` IDB store / `reminder-scheduler`), notes (Phase 11: detail sheet, form sheet, per-note reminders), and the budget / assets / debts / contacts pages (shared headers, summary cards, sort modes with drag reorder).** Port those from the new source; PROGRESS.md "Phases 6–15" lists the files.
 
 Also open:
 - Split `index_db/simple_stores.dart` into one file per IDB file when each feature is ported, and add the "populated" helpers (`transactions.js` incl. `idbStoreTransactionWithResourceDelta`, `assets.js`, `budgets.js`, `checks.js`, `asset-transactions.js`).
 - Base widgets still to port: number input/decimal, text area, tab, slider, carousel, tooltip, chart (fl_chart), other loading spinners.
-- **Status-bar colour per page** (`usePageTopColor`, e.g. primary on the profile page) is not ported anywhere yet. Use `AnnotatedRegion<SystemUiOverlayStyle>`.
+- **Status-bar colour per page** (`usePageTopColor` / route `meta.color`) is not ported anywhere yet. Since 1.25 almost every page has `meta.color: '--palette-surface'` (the headers are surface-coloured), so the bars just follow the surface; use `AnnotatedRegion<SystemUiOverlayStyle>` where a page differs.
 - **Logout and delete-data flows are untested.** A logged-in fixture now exists: `_boot(..., secure: {'token': _fakeJwt()})` in `app_smoke_test.dart`. Add tests with it, and check the flows on a device.
 - **Check on a device:**
   - Biometric prompt on lock, verify sheet and toggle. Some devices pause the app during the prompt; `biometricPromptActive` should keep it from re-locking.
@@ -162,11 +171,15 @@ Also open:
 - The auto-mode classifier blocks commands that print `client/.env`. Never cat it.
 - **No Python** on this machine; use node or the Edit tool for scripted edits. Inside `sed`, Windows backslash paths are easy to get wrong.
 
+**Machine B (session 6):** `C:\Users\Server\Desktop\poolato` holds `client`, `wallet-flutter` (the Flutter project, its own git repo), `server` and others. No Flutter SDK, no `C:\flutter`; Android SDK at `C:\Android` with platforms 30/34/36 only (**no platform 37**, which the build needs, see above). Network: `storage.googleapis.com`, `pub.dev` and `github.com` were blocked (403 / no route), `storage.flutter-io.cn` unreachable, `pub.flutter-io.cn` and `dl.google.com` reachable. **The user asked not to try installing Flutter there.** Node 24 and Python 3.12 exist on machine B. Worktree files are CRLF (git autocrlf, LF in the index): scripted edits must keep CRLF; the session-6 `ed.js` helper did that (see section 7).
+
 ## 7. Helper scripts (in the session scratchpad; recreate if missing)
 
 - `extract-icons.js <iconsDir> <outDir>`: copies the `<template>` SVG from each `.icon.vue` file (`face-10` has an odd `<template\n>` tag; handled manually).
 - `js2dart.mjs <src.js> <out.dart>`: imports a data-only JS module and writes Dart `const` literals (with the `ignore_for_file: constant_identifier_names` header). Since session 3 it also inlines `@/…` imports of other data-only modules (e.g. default-categories → adjustment-categories). Write it with the Write tool, not a bash heredoc, which mangles backslashes. To run a Vue utility under node with a fixed "now", subclass `Date` globally (see session 3's `run2.mjs`: `class extends Date` whose no-arg constructor uses a fixed timestamp).
-- `check-fa.js <client/src> <dart files…>` (session 2): every Persian fragment of every Dart string literal must occur in some `.vue`/`.js` file (whitespace-normalised). Run it on each new file to catch ZWNJ/spacing typos.
+- `check-fa.js <client/src> <dart files…>` (session 2, recreated in session 6): every Persian fragment of every Dart string literal must occur in some `.vue`/`.js` file (whitespace-normalised). Run it on each new file to catch ZWNJ/spacing typos.
+- `ed.js <edits.js>` (session 6): `edits.js` exports `[[file, search, replace], …]` with LF strings; every search must match exactly once or nothing is written; CRLF files stay CRLF. Write `edits.js` with the Write tool (JS template literals: escape `\${` and backticks).
+- Icons: since session 6 the extraction is a node one-liner over `git diff --name-only <old> HEAD -- src/components/common/icons/` (the `<template>` body → `assets/icons/<name>.svg`); check the result for Vue bindings (` :attr=`, `{{`).
 - **Reference vectors from the real JS:** copy the Vue utility files into the scratchpad as `.mjs` files, add `.mjs` to their relative imports, and load jalaali-js with `createRequire('C:/poolato/client/package.json')('jalaali-js')`. Then run them under node and paste the outputs into Dart tests.
 - Use node one-liners to pull exact strings out of `.vue` files (e.g. `premium_messages.dart`). **Never retype or guess Persian UI text**; copy it from source and verify with `check-fa.js`.
 
@@ -200,6 +213,12 @@ Also open:
 - Each phase ends with `flutter analyze` (0 issues), `flutter test` (all pass), a debug APK build, and updates to `PROGRESS.md` and this file.
 
 ## 9. Last build
+
+- 2026-12-23 (session 6, machine B): no SDK here; **the user tested the result on their side: OK**. check-fa clean on the new files. The commands, for a machine with Flutter:
+  ```powershell
+  flutter pub get; flutter analyze --no-pub; flutter test --no-pub; flutter build apk --debug --no-pub --dart-define-from-file=env/zarinpal.env
+  ```
+  (`env/` was empty on machine B: the env files are gitignored; copy them over.)
 
 - 2026-12-16 (session 5): Phase 5 debug APK OK (43 s). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 104 tests pass.
 - 2026-12-16 (session 4): Phase 4 debug APK OK (117 s). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 87 tests pass.

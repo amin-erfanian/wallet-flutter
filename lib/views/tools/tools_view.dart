@@ -1,49 +1,39 @@
-// Port of views/tools/tools-view.vue: profile header + tiles grid.
-// The in-page profile (currentPage === 'profile', slide-up) is the `profile` route;
-// ?currentPage=profile (auth layout close, dashboard user icon) opens it on load.
+// Port of views/tools/tools-view.vue (1.25 redesign): the "ابزار" header with
+// round settings and profile (→ account) buttons, the Plus card and the tile
+// grid. Tiles opened from the settings or account pages (or the header
+// buttons) are hidden here; they stay in TOOLS_TILES for the dashboard's
+// quick access. The notifications button and panel are commented out
+// upstream, so they are not ported.
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../components/common/base/base_header_button.dart';
 import '../../components/common/base/base_icon.dart';
-import '../../components/general/profile_avatar.dart';
+import '../../components/shared/plus_card.dart';
 import '../../constants/tools_tiles.dart';
 import '../../router/config/route_names.dart';
-import '../../stores/user/user_notifier.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
-import '../../utilities/is_premium_user_utilities.dart';
 
-class ToolsView extends ConsumerStatefulWidget {
+const List<String> _hiddenTiles = [
+  'settings',
+  'import',
+  'passcode',
+  'categories',
+  'contacts',
+  'support',
+];
+
+class ToolsView extends StatelessWidget {
   const ToolsView({super.key});
 
-  @override
-  ConsumerState<ToolsView> createState() => _ToolsViewState();
-}
-
-class _ToolsViewState extends ConsumerState<ToolsView> {
-  bool isPremium = false;
-
-  @override
-  void initState() {
-    super.initState();
-    isPremiumUser().then((value) {
-      if (mounted) setState(() => isPremium = value);
-    });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (GoRouterState.of(context).uri.queryParameters['currentPage'] == 'profile') {
-        context.pushNamed(RouteNames.profile);
-      }
-    });
-  }
-
-  void redirectTo(String? redirectUrl) {
+  static void _redirectTo(BuildContext context, String? redirectUrl) {
     if (redirectUrl == null) return;
     if (redirectUrl == 'transactions') {
       context.goNamed(redirectUrl, queryParameters: const {'displayType': 'statistics'});
       return;
     }
+    // a main-shell page of its own, not a /tools child
     if (redirectUrl == RouteNames.budget) {
       context.goNamed(redirectUrl);
       return;
@@ -54,72 +44,66 @@ class _ToolsViewState extends ConsumerState<ToolsView> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final profile = ref.watch(userProvider).profile;
+    final tiles = [for (final t in TOOLS_TILES) if (!_hiddenTiles.contains(t['key'])) t];
 
-    final days = getPremiumRemainingDays();
-    final accountType = isPremium ? 'اکانت ویژه' : 'اکانت پایه';
-    final expiry = !isPremium ? '' : (days > 0 ? '($days روز باقی‌مانده)' : '(کمتر از ۱ روز باقی‌مانده)');
+    // right to left: settings next to the title, profile at the far end
+    final headerActions = [
+      (key: 'settings', icon: 'settings.outline', label: 'تنظیمات', route: RouteNames.settings),
+      (key: 'profile', icon: 'user.outline', label: 'پروفایل', route: RouteNames.account),
+    ];
 
     return ColoredBox(
       color: p.surface,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: kMaxWidth),
-          child: ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              GestureDetector(
-                onTap: () => context.pushNamed(RouteNames.profile),
-                child: Container(
-                  padding: EdgeInsets.all(space(4)),
-                  decoration: BoxDecoration(
-                    color: p.surfaceContainer,
-                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(Radii.r3x)),
-                  ),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(space(6), space(6), space(6), space(2)),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      ProfileAvatar(gender: profile['gender'] as String? ?? 'male', isPremium: isPremium),
-                      SizedBox(width: space(4)),
-                      Column(
-                        children: [
-                          Text(
-                            (profile['firstName'] as String?)?.isNotEmpty == true ? profile['firstName'] as String : 'نام',
-                            style: PoolatoTypography.labelLarge.copyWith(color: p.textOnMain10),
-                          ),
-                          SizedBox(height: space(1)),
-                          Row(
-                            children: [
-                              Text(accountType, style: PoolatoTypography.bodySmall.copyWith(color: p.textOnMain20)),
-                              SizedBox(width: space(1)),
-                              Text(expiry, style: TextStyle(fontFamily: kFontFamily, fontSize: 10, color: p.textOnMain30)),
-                            ],
-                          ),
-                        ],
+                      Expanded(
+                        child: Text('ابزار', style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
                       ),
+                      SizedBox(width: space(4)),
+                      for (var i = 0; i < headerActions.length; i++) ...[
+                        if (i > 0) SizedBox(width: space(3)),
+                        BaseHeaderButton(
+                          key: ValueKey('tools-header-${headerActions[i].key}'),
+                          icon: headerActions[i].icon,
+                          label: headerActions[i].label,
+                          onPressed: () => context.pushNamed(headerActions[i].route),
+                        ),
+                      ],
                     ],
                   ),
                 ),
-              ),
-              Padding(
-                padding: EdgeInsets.all(space(6)),
-                child: Wrap(
-                  spacing: space(6),
-                  runSpacing: space(6),
-                  children: [
-                    for (final tile in TOOLS_TILES)
-                      LayoutBuilder(builder: (context, _) {
-                        final width = (MediaQuery.of(context).size.width.clamp(0, kMaxWidth) - space(12) - space(6)) / 2;
-                        return _ToolTile(
-                          width: width,
-                          tile: tile,
-                          onTap: () => redirectTo(tile['redirectUrl']),
-                        );
-                      }),
-                  ],
+                Padding(
+                  padding: EdgeInsets.all(space(6)),
+                  child: LayoutBuilder(builder: (context, constraints) {
+                    // flex-basis: calc(50% - space(3)), gap space(6)
+                    final width = (constraints.maxWidth - space(6)) / 2;
+                    return Wrap(
+                      spacing: space(6),
+                      runSpacing: space(6),
+                      children: [
+                        const PlusCard(),
+                        for (final tile in tiles)
+                          _ToolTile(
+                            width: width,
+                            tile: tile,
+                            onTap: () => _redirectTo(context, tile['redirectUrl'] as String?),
+                          ),
+                      ],
+                    );
+                  }),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -141,6 +125,7 @@ class _ToolTile extends StatelessWidget {
     final color = Color(int.parse('FF${(tile['color'] as String).substring(1)}', radix: 16));
     final glowing = icon == 'premium';
     return GestureDetector(
+      key: ValueKey('tools-tile-${tile['key']}'),
       onTap: onTap,
       child: Container(
         width: width,

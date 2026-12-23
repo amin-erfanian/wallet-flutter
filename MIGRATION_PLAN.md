@@ -1,6 +1,6 @@
 # Poolato: Vue + Capacitor → Flutter (Android) migration plan
 
-Source: `c:\poolato\client` (Vue 3 + Pinia + IndexedDB + Capacitor 8). v1.22.1 (versionCode 58) when this plan was written; v1.24.3 (63) since session 3, see PROGRESS.md "Client sync log". Upstream added derived wallet balances (balance ledger) and biometric unlock after this plan; HANDOFF.md section 5 has the current order.
+Source: `c:\poolato\client` (Vue 3 + Pinia + IndexedDB + Capacitor 8). v1.22.1 (versionCode 58) when this plan was written; v1.24.3 (63) since session 3, v1.25.2 (71) since session 6, see PROGRESS.md "Client sync log". Upstream added derived wallet balances (balance ledger) and biometric unlock after this plan; HANDOFF.md section 5 has the current order.
 Target: `c:\poolato\flutter` (Dart package `poolato`; created as `client-flutter`, renamed after session 1). The Vue project is never modified.
 Progress log: see `PROGRESS.md` in this folder (update it after every step).
 
@@ -49,8 +49,8 @@ Progress log: see `PROGRESS.md` in this folder (update it after every step).
 ## Screen / route inventory
 
 ### Real routes (same names/paths). Transition: fade 0.2s ease (all of them)
-login /login · signup-view /signup · signup-confirm /signup/confirm · forget-password-view /forget-password · reset-password /forget-password/reset · change-password /change-password (auth layout)
-dashboard / · dashboard-settings /dashboard-settings · transactions /transactions · tx-messages-list /tx-messages-list · budget /budget · due /due · tools /tools · /tools/{premium,categories,settings,sync,local,cloud,palette,resources,notes,loan,import-tx,support,assets,currency,contacts,debt,guides,passcode,check} · tx-messages /tx-messages (main layout)
+login /login · signup-view /signup · signup-confirm /signup/confirm · forget-password-view /forget-password · reset-password /forget-password/reset (auth layout; change-password moved to /tools/account/password in 1.25)
+dashboard / · dashboard-settings /dashboard-settings · transactions /transactions · tx-messages-list /tx-messages-list · budget /budget · due /due · tools /tools · /tools/{account,account/edit,account/password,premium,categories,settings,sync,local,cloud,palette,resources,notes,loan,loan/:id,import-tx,support,assets,currency,contacts,debt,guides,passcode,check,goals,goals/:id} · tx-messages /tx-messages (main layout)
 intro /intro · lock /lock · payment-success · payment-failed (no layout). unsupported/install: dropped (web only).
 Guards: intro until hasSeenIntro; no token → resetLoginData; token + auth route → `/`; **passcode set & locked → /lock?redirectPath=…**.
 
@@ -59,7 +59,7 @@ Slide = translateX(100%→0), Cubic(0.54,0.35,0.29,0.99). Slide-up = translateY(
 
 | Route | From | Animation |
 |---|---|---|
-| profile (/tools/profile) | tools, dashboard user icon, auth layout close | slide-up 0.3s |
+| ~~profile (/tools/profile)~~ | replaced in 1.25 by the real routes account (/tools/account), edit-profile (/tools/account/edit), change-password (/tools/account/password) | fade |
 | notifications | dashboard | slide 0.3s |
 | widget-settings | dashboard (quick-access settings) | slide 0.3s |
 | titled-transactions | dashboard (0.3s); resources, budget, transactions, most-spent widget, my-budgets widget (0.4s) | slide |
@@ -73,7 +73,7 @@ Slide = translateX(100%→0), Cubic(0.54,0.35,0.29,0.99). Slide-up = translateY(
 
 ### Bottom sheets → named routes (`BottomSheetPage`)
 Scrim #00000080 fades in over 0.3s ease. The sheet slides up translateY(100%→0) over 0.3s ease-in-out. Dragging down dismisses it: a full sheet after ≥45% drag, a percent-height sheet 40% past its size.
-add-transaction (full) · edit-transaction (full) · add-resource-type (content, muted handle) · add-bank-resource / add-non-bank-resource (full, square, no handle; also edit) · transaction-filters (full) · subcategories (80) · transactions-exporter, debt-exporter (full) · all-currencies (content) · currencies-breakdown (content) · add-budget (95) · budget-settings (95) · edit-budget-amount (80) · transfer / edit-transfer (95) · add-category / edit-category (70) · icon-palette (content) · add-contact / edit-contact (95) · contact-selection, bank-selection (full) · add-debt / edit-debt component (95) · add-debts / edit-debt view (full) · single-debt (full, square) · add-loan / edit-loan (full) · installments-status (70) · add-note / edit-note (full) · add-check / edit-check (full) · check-filters, check-status-selection (content) · date-picker-sheet (content) · add-asset-transaction, edit-asset-transaction, asset-selection, select-active-asset (full) · single-asset (full, square) · create-asset-value / edit-asset-value (content) · settings-resource-selection, settings-category-selection (95) · currencies-selection (95) · sms-conversations (95) · set-passcode (full) · premium-purchase paywall (full) · premium-gift, signup-premium (content) · receipt (content) · import-tx-sheet (full) · reset-data-otp (content)
+add-transaction (full) · edit-transaction (full) · add-resource-type (content, muted handle) · add-bank-resource / add-non-bank-resource (full, square, no handle; also edit) · transaction-filters (full) · subcategories (80) · transactions-exporter, debt-exporter (full) · all-currencies (content) · currencies-breakdown (content) · add-budget (95) · budget-settings (95) · edit-budget-amount (80) · transfer / edit-transfer (95) · add-category / edit-category (70) · ~~transfer / edit-transfer~~ (1.25: transfer = add-transaction on its transfer tab) · icon-palette (content) · add-contact / edit-contact (95) · contact-selection, bank-selection (full) · add-debt / edit-debt component (95) · add-debts / edit-debt view (full) · single-debt (full, square) · add-loan / edit-loan (full) · installments-status (70) · add-note / edit-note (full) · add-check / edit-check (full) · check-filters, check-status-selection (content) · date-picker-sheet (content) · add-asset-transaction, edit-asset-transaction, asset-selection, select-active-asset (full) · single-asset (full, square) · create-asset-value / edit-asset-value (content) · settings-resource-selection, settings-category-selection (95) · currencies-selection (95) · sms-conversations (95) · set-passcode (full) · premium-purchase paywall (full) · premium-gift, signup-premium (content) · receipt (content) · import-tx-sheet (full) · reset-data-otp (content)
 
 ### Imperative (not named)
 - BaseModal (fade + scale 1.1→1, 0.3s ease-in-out): confirmation, restore-backup, update, user-price, loan payment confirm, loan date pickers, add-due, sync hint, pull-to-refresh hint.

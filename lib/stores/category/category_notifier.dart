@@ -21,6 +21,7 @@ import '../../services/category_service.dart' as category_service;
 import '../../utilities/error_reporter.dart';
 import '../../utilities/frequent_categories_utilities.dart';
 import '../../utilities/is_premium_user_utilities.dart';
+import '../../utilities/user_facing_error.dart';
 import '../user/user_notifier.dart';
 import 'category_state.dart';
 
@@ -88,8 +89,9 @@ class CategoryNotifier extends Notifier<CategoryState> {
   Future<Rec> addCategory(Rec category) async {
     final parentId = category['parentId'];
 
-    final isPremium = await isPremiumUser();
-    if (parentId != null && parentId != '' && !isPremium) {
+    // only sub categories are premium: a head category must not depend on
+    // the premium check succeeding on the device
+    if (parentId != null && parentId != '' && !(await isPremiumUser())) {
       eventBus.publish(AppEvents.premiumPurchase, 'sub-category');
       throw const PremiumPurchaseError();
     }
@@ -99,7 +101,7 @@ class CategoryNotifier extends Notifier<CategoryState> {
 
     if (_isDuplicate(category)) {
       toast.error('دسته‌بندی تکراری است.');
-      throw Exception('دسته‌بندی تکراری است.');
+      throw const UserFacingException('دسته‌بندی تکراری است.');
     }
 
     final newCategory = <String, dynamic>{
@@ -120,7 +122,12 @@ class CategoryNotifier extends Notifier<CategoryState> {
       rethrow;
     }
 
-    await idbStoreCategory(newCategory);
+    try {
+      await idbStoreCategory(newCategory);
+    } catch (error, stack) {
+      reportError(error, stackTrace: stack, context: {'where': 'addCategory', 'stage': 'idbStoreCategory'});
+      rethrow;
+    }
     state = state.copyWith(categories: [...state.categories, newCategory]);
     return newCategory;
   }

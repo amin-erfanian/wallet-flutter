@@ -256,4 +256,36 @@ void main() {
     expect(container.read(categoryProvider).categories.where((c) => c['id'] == id && c['isDeleted'] != true), isEmpty);
     await _drainToasts(tester);
   });
+
+  testWidgets('wallets: the summary card and the header transfer (add transaction on its transfer tab)', (tester) async {
+    final container = await _mount(tester, const ResourcesView());
+    await tester.runAsync(() async {
+      await dbPromise.putRecords('resources', [
+        {
+          'id': 'a',
+          'name': 'wa',
+          'currentBalance': 5000000,
+          'openingBalance': 5000000,
+          'currency': 'تومان',
+          'type': 'cash',
+          'icon': 'wallet',
+          'color': 'blue',
+          'index': 0,
+          'lastModified': 1,
+        },
+      ]);
+      await container.read(resourceProvider.notifier).getResourceList();
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('موجودی کل کیف پول‌ها'), findsOneWidget);
+    expect(find.text('5,000,000'), findsWidgets);
+    // no foreign currency: no breakdown link
+    expect(find.text('(سایر ارزها)'), findsNothing);
+    expect(find.text('انتقال بین حساب‌ها'), findsOneWidget); // the bottom button's label
+
+    await tester.tap(find.byKey(const ValueKey('resources-header-transfer')));
+    await tester.pumpAndSettle();
+    expect(find.text('افزودن تراکنش'), findsWidgets);
+    expect(find.text('به حساب'), findsOneWidget);
+  });
 }

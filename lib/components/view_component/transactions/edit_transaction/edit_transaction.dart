@@ -8,10 +8,13 @@
 //    destination;
 //  * the currency is the wallet side's, else the saved one (no picking);
 //  * a commission is only filled in when empty (an edited one is kept);
-//  * edit/delete errors are only logged (the store has shown them).
+//  * edit/delete errors are only logged (the store has shown them);
+//  * a forced currency (1.25) is shown whatever is picked, and a wallet in
+//    another currency is refused with a message.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../plugins/toast/toast.dart';
 import '../../../../stores/resource/resource_notifier.dart';
 import '../../../../stores/shared/shared_notifier.dart';
 import '../../../../stores/transaction/transaction_notifier.dart';
@@ -20,6 +23,7 @@ import '../../../../utilities/data_convertor_utilities.dart';
 import '../../../../utilities/jalaali_calculations.dart';
 import '../../../../utilities/js_values.dart';
 import '../../../../utilities/persian_to_english_digits_utilities.dart';
+import '../../../../utilities/transaction_currency_utilities.dart';
 import '../../../../utilities/transfer_fee_utilities.dart';
 import '../../../../views/add_transaction/transaction_form.dart';
 import '../../../common/base/base_bottom_sheet.dart';
@@ -29,7 +33,9 @@ import '../../../shared/resource_bottom_sheet_component.dart' show isContactPart
 
 /// Opens the edit sheet for [transaction] (as listed: resource, destination
 /// and category populated).
-Future<void> showEditTransaction(BuildContext context, Map<String, dynamic> transaction) {
+/// [forceCurrency]: only wallets in this currency can be used (an
+/// installment's transaction in its loan's currency); null allows any.
+Future<void> showEditTransaction(BuildContext context, Map<String, dynamic> transaction, {String? forceCurrency}) {
   return showPoolatoSheet<void>(
     context,
     size: const SheetSize.full(),
@@ -37,12 +43,12 @@ Future<void> showEditTransaction(BuildContext context, Map<String, dynamic> tran
     hasHandle: false,
     swipeToDismiss: false,
     backgroundColor: context.palette.surfaceContainer,
-    builder: (_) => EditTransaction(transaction: transaction),
+    builder: (_) => EditTransaction(transaction: transaction, forceCurrency: forceCurrency),
   );
 }
 
 class EditTransactionController extends TransactionFormModel {
-  EditTransactionController(Rec transaction, {required String commissionType})
+  EditTransactionController(Rec transaction, {required String commissionType, this.forceCurrency})
       : _model = {...transaction},
         // ignore: prefer_initializing_formals
         _commissionType = commissionType {
@@ -54,6 +60,9 @@ class EditTransactionController extends TransactionFormModel {
 
   final Rec _model;
   String _commissionType;
+
+  /// The only currency the transaction may have; null allows any.
+  final String? forceCurrency;
 
   bool editLoading = false;
   bool removeLoading = false;
@@ -101,7 +110,7 @@ class EditTransactionController extends TransactionFormModel {
   /// own, picked when it was added (a transfer between two contacts).
   @override
   String get currency {
-    for (final v in [resource?['currency'], destination?['currency'], _model['currency']]) {
+    for (final v in [forceCurrency, resource?['currency'], destination?['currency'], _model['currency']]) {
       if (jsTruthy(v)) return '$v';
     }
     return '';
@@ -197,14 +206,24 @@ class EditTransactionController extends TransactionFormModel {
   void setResource(Rec? value) {
     if (destination?['id'] != null && destination?['id'] == value?['id']) _model['destination'] = null;
     _model['resource'] = value;
+    _warnIfWrongCurrency(value);
     _contactChanged();
     notifyListeners();
   }
+
+  void _warnIfWrongCurrency(Rec? resource) {
+    final error = getWalletCurrencyError(resource, forceCurrency);
+    if (error.isNotEmpty) toast.error(error);
+  }
+
+  /// Why the transaction can't be saved with the forced currency, or ''.
+  String get currencyError => getTransactionCurrencyError(_model, forceCurrency);
 
   @override
   void setDestination(Rec? value) {
     if (resource?['id'] != null && resource?['id'] == value?['id']) _model['resource'] = null;
     _model['destination'] = value;
+    _warnIfWrongCurrency(value);
     _contactChanged();
     notifyListeners();
   }
@@ -258,9 +277,10 @@ class EditTransactionController extends TransactionFormModel {
 }
 
 class EditTransaction extends ConsumerStatefulWidget {
-  const EditTransaction({super.key, required this.transaction});
+  const EditTransaction({super.key, required this.transaction, this.forceCurrency});
 
   final Map<String, dynamic> transaction;
+  final String? forceCurrency;
 
   @override
   ConsumerState<EditTransaction> createState() => _EditTransactionState();
@@ -270,6 +290,7 @@ class _EditTransactionState extends ConsumerState<EditTransaction> {
   late final EditTransactionController _controller = EditTransactionController(
     widget.transaction,
     commissionType: ref.read(sharedProvider).commissionType,
+    forceCurrency: widget.forceCurrency,
   );
 
   @override
@@ -294,6 +315,13 @@ class _EditTransactionState extends ConsumerState<EditTransaction> {
   Future<void> _run({required bool remove}) async {
     final c = _controller;
     if (c.editLoading || c.removeLoading) return;
+    if (!remove) {
+      final currencyError = c.currencyError;
+      if (currencyError.isNotEmpty) {
+        toast.error(currencyError);
+        return;
+      }
+    }
     c.setLoading(edit: remove ? null : true, remove: remove ? true : null);
     final store = ref.read(transactionProvider.notifier);
     final navigator = Navigator.of(context);

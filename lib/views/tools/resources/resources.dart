@@ -1,21 +1,23 @@
-// Port of views/tools/resources/resources.vue: the wallets page.
-// Header with the total in the main currency (+ breakdown when there are
-// foreign currencies) and the sort menu; the wallet cards, draggable by their
-// handle in custom sort mode; transfer and add buttons.
+// Port of views/tools/resources/resources.vue (1.25): the wallets page.
+// Header with add, transfer and the sort menu (round buttons, no shadows on
+// this page); a summary card with the total in the main currency (+ the
+// breakdown when there are foreign currencies); the wallet cards, draggable
+// by their handle in custom sort mode; add and transfer buttons.
 //
 // Changing the sort mode slides the cards from their old places to the new
-// order (the Vue FLIP animation). Transfer = جیب به جیب. Tapping a wallet
-// slides in its transactions page ([ResourcePage]).
+// order (the Vue FLIP animation). Transfer opens add transaction on its
+// transfer tab. Tapping a wallet slides in its transactions page
+// ([ResourcePage]).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../components/common/base/base_header_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/options.dart';
 import '../../../components/shared/titled_transaction_list.dart';
-import '../../../components/view_component/tools/resources/transfer.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/resource_sort.dart';
 import '../../../stores/resource/resource_notifier.dart';
@@ -28,6 +30,7 @@ import '../../add_resource/add_bank_resource.dart';
 import '../../add_resource/add_non_bank_resource.dart';
 import '../../add_resource/add_resource_view.dart';
 import '../../add_resource/resource_form_parts.dart';
+import '../../add_transaction/add_transaction_view.dart';
 import 'currencies_breakdown.dart';
 
 const List<String> _rialToman = ['ریال', 'تومان'];
@@ -210,8 +213,11 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     if (mounted) _resourceStore.selectResourceById('');
   }
 
+  // add transaction, opened on its transfer tab
+  static const Map<String, dynamic> _transferPrefill = {'type': 'transfer'};
+
   Future<void> _handleTransferClick() async {
-    await showTransfer(context);
+    await showAddTransaction(context, prefill: _transferPrefill);
   }
 
   List<CurrencyBreakdownItem> _currencyBreakdownList(Map<Object?, num> totalBalance, MainCurrency main) {
@@ -252,14 +258,13 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
 
     final mainCurrencyName = mainCurrency.mainCurrency?['name'];
     final hasOtherThanMain = totalBalance.keys.any((c) => !_rialToman.contains(c));
-    String totalBalanceExpression = '';
-    if (jsTruthy(mainCurrencyName)) {
-      num totalInMain = 0;
-      for (final entry in totalBalance.entries) {
-        totalInMain += mainCurrency.convertToMainCurrency(entry.value, entry.key);
-      }
-      totalBalanceExpression = '${formatNumberWithCommas(jsRound(totalInMain))} $mainCurrencyName';
+    // every wallet's balance, in the main currency
+    num totalInMain = 0;
+    for (final entry in totalBalance.entries) {
+      final converted = mainCurrency.convertToMainCurrency(entry.value, entry.key);
+      totalInMain += jsTruthy(converted) ? converted : 0;
     }
+    final totalBalanceAmount = formatNumberWithCommas(jsRound(totalInMain));
 
     String? sortIcon(String mode) => sortMode == mode ? 'tick' : null;
     final menuOptions = [
@@ -282,43 +287,36 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
         BaseReturnHeader(
           title: 'کیف پول‌ها',
           returnPath: '/tools',
-          appendCorner: Options(
-            size: 36,
-            iconSize: 24,
-            triggerColor: const Color(0x00000000),
-            iconColor: const Color(0xFFFAFAFA),
-            hasShadow: false,
-            options: menuOptions,
-            onOptionClick: _handleMenuAction,
-          ),
-          contentBelow: Padding(
-            padding: EdgeInsets.only(top: space(4)),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Flexible(
-                  child: Text(
-                    totalBalanceExpression,
-                    key: const ValueKey('resources-total'),
-                    maxLines: 1,
-                    softWrap: false,
-                    style: PoolatoTypography.titleLarge.copyWith(color: const Color(0xFFFFFFFF)),
-                  ),
-                ),
-                if (hasOtherThanMain) ...[
-                  SizedBox(width: space(2)),
-                  GestureDetector(
-                    key: const ValueKey('resources-breakdown'),
-                    onTap: () => showCurrenciesBreakdown(
-                      context,
-                      currencyBreakdownList: _currencyBreakdownList(totalBalance, mainCurrency),
-                      mainCurrencyName: mainCurrencyName == null ? null : '$mainCurrencyName',
-                    ),
-                    child: const BaseIcon('info', color: Color(0xFFFFFFFF)),
-                  ),
-                ],
-              ],
-            ),
+          appendCorner: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              BaseHeaderButton(
+                key: const ValueKey('resources-header-add'),
+                icon: 'add',
+                label: 'افزودن کیف پول',
+                hasShadow: false,
+                onPressed: () => showAddResourceFlow(context, ref),
+              ),
+              SizedBox(width: space(3)),
+              BaseHeaderButton(
+                key: const ValueKey('resources-header-transfer'),
+                icon: 'transfer',
+                label: 'انتقال بین حساب‌ها',
+                hasShadow: false,
+                onPressed: _handleTransferClick,
+              ),
+              SizedBox(width: space(3)),
+              // matches the round header buttons
+              Options(
+                size: 40,
+                iconSize: 20,
+                triggerColor: p.surfaceContainer,
+                iconColor: p.onSurface,
+                hasShadow: false,
+                options: menuOptions,
+                onOptionClick: _handleMenuAction,
+              ),
+            ],
           ),
         ),
         Expanded(
@@ -333,6 +331,20 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
                 onReorderItem: (oldIndex, newIndex) => _updateOrder(resourceList, oldIndex, newIndex),
                 proxyDecorator: (child, index, animation) =>
                     Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+                header: Padding(
+                  padding: EdgeInsets.only(bottom: space(4)),
+                  child: _summary(
+                    p,
+                    totalBalanceAmount: totalBalanceAmount,
+                    mainCurrencyName: mainCurrencyName,
+                    hasOtherThanMain: hasOtherThanMain,
+                    onBreakdown: () => showCurrenciesBreakdown(
+                      context,
+                      currencyBreakdownList: _currencyBreakdownList(totalBalance, mainCurrency),
+                      mainCurrencyName: mainCurrencyName == null ? null : '$mainCurrencyName',
+                    ),
+                  ),
+                ),
                 footer: Padding(
                   padding: EdgeInsets.only(top: space(4)),
                   child: _buttons(p),
@@ -379,7 +391,6 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
         decoration: BoxDecoration(
           color: p.surfaceContainer,
           borderRadius: BorderRadius.circular(space(2)),
-          boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
         ),
         child: Row(
           children: [
@@ -461,6 +472,81 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     );
   }
 
+  /// .resources-summary: موجودی کل کیف پول‌ها, (سایر ارزها) and the amount
+  /// in the main currency, with the wallet icon.
+  Widget _summary(
+    PoolatoColors p, {
+    required String totalBalanceAmount,
+    required Object? mainCurrencyName,
+    required bool hasOtherThanMain,
+    required VoidCallback onBreakdown,
+  }) {
+    return Container(
+      padding: EdgeInsets.all(space(4)),
+      decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(space(4))),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('موجودی کل کیف پول‌ها',
+                        style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant)),
+                    if (hasOtherThanMain) ...[
+                      SizedBox(width: space(1)),
+                      GestureDetector(
+                        key: const ValueKey('resources-breakdown'),
+                        onTap: onBreakdown,
+                        child: Text(
+                          '(سایر ارزها)',
+                          style: PoolatoTypography.vBodySmall.copyWith(
+                            color: p.primary,
+                            decoration: TextDecoration.underline,
+                            decorationColor: p.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                SizedBox(height: space(1)),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        totalBalanceAmount,
+                        key: const ValueKey('resources-total'),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface),
+                      ),
+                    ),
+                    SizedBox(width: space(1)),
+                    Text('${mainCurrencyName ?? ''}',
+                        style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          SizedBox(width: space(2)),
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: p['info-container']),
+            child: BaseIcon('wallet', size: 24, color: p['on-info-container']),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buttons(PoolatoColors p) {
     Widget button(String key, String icon, Color color, String label, VoidCallback onTap) => Column(
           mainAxisSize: MainAxisSize.min,
@@ -486,9 +572,9 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          button('resources-transfer', 'transfer', p.secondary, 'جیب به جیب', _handleTransferClick),
-          SizedBox(width: space(14)),
           button('resources-add', 'add', p.primary, 'افزودن کیف پول', () => showAddResourceFlow(context, ref)),
+          SizedBox(width: space(14)),
+          button('resources-transfer', 'transfer', p.secondary, 'انتقال بین حساب‌ها', _handleTransferClick),
         ],
       ),
     );

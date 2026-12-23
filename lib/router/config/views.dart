@@ -1,11 +1,12 @@
 // Which route shows which ported view. Each migration phase adds its screens here;
 // routes without an entry show ComingSoonView with the route title.
 import '../../components/general/premium_gift_modal.dart';
-import '../../components/view_component/tools/profile/profile.dart';
 import '../../components/view_component/tools/profile/reset_data_otp.dart';
 import '../../components/general/premium_purchase_bottom_sheet.dart';
 import '../../views/add_transaction/add_transaction_view.dart';
-import '../../views/auth/change_password_view.dart';
+import '../../views/tools/account/account.dart';
+import '../../views/tools/account/change_password.dart';
+import '../../views/tools/account/edit_profile.dart';
 import '../../views/tools/passcode/passcode.dart';
 import '../../views/tools/passcode/set_passcode.dart';
 import '../../views/tools/passcode/verify_passcode.dart';
@@ -51,7 +52,8 @@ void registerViews() {
     RouteNames.changePassword: (state) => const ChangePasswordView(),
     RouteNames.lock: (state) => const LockView(),
     RouteNames.tools: (state) => const ToolsView(),
-    RouteNames.profile: (state) => const Profile(),
+    RouteNames.account: (state) => const AccountView(),
+    RouteNames.editProfile: (state) => const EditProfileView(),
     RouteNames.premium: (state) => const PremiumView(),
     RouteNames.passcode: (state) => const PasscodeView(),
     RouteNames.paymentSuccess: (state) => const PaymentResultView(success: true),

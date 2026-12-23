@@ -2,6 +2,8 @@
 // subscribeOn(eventName, callback) -> Subscription with unsubscribe();
 // publish(eventName, payload) calls every current subscriber.
 
+import '../../utilities/user_facing_error.dart';
+
 typedef EventCallback = void Function(Object? payload);
 
 class EventSubscription {
@@ -50,7 +52,7 @@ class AppEvents {
 
 /// What the stores throw after publishing PREMIUM_PURCHASE:
 /// `throw { code: 'PREMIUM_PURCHASE', message: 'لطفا اشتراک تهیه فرمایید.' }`.
-class PremiumPurchaseError implements Exception {
+class PremiumPurchaseError implements Exception, UserFacingError {
   const PremiumPurchaseError([this.message = 'لطفا اشتراک تهیه فرمایید.']);
 
   final String code = AppEvents.premiumPurchase;

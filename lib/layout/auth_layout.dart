@@ -43,10 +43,7 @@ class AuthLayout extends StatelessWidget {
                       left: 10,
                       top: MediaQuery.of(context).padding.top + 12,
                       child: GestureDetector(
-                        onTap: () => context.goNamed(
-                          RouteNames.tools,
-                          queryParameters: const {'currentPage': 'profile'},
-                        ),
+                        onTap: () => context.goNamed(RouteNames.account),
                         child: const SizedBox(
                           width: 24,
                           height: 24,

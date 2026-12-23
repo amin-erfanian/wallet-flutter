@@ -10,6 +10,7 @@ import 'package:poolato/stores/category/category_notifier.dart';
 import 'package:poolato/stores/resource/resource_notifier.dart';
 import 'package:poolato/stores/transaction/transaction_notifier.dart';
 import 'package:poolato/theme/app_theme.dart';
+import 'package:poolato/utilities/transaction_currency_utilities.dart';
 import 'package:poolato/utilities/transfer_fee_utilities.dart';
 import 'package:poolato/views/add_transaction/add_transaction_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,8 +18,13 @@ import 'package:toastification/toastification.dart';
 
 bool _fontsLoaded = false;
 Map<String, dynamic>? _result;
+Map<String, dynamic>? _saved;
 
-Future<ProviderContainer> _mount(WidgetTester tester) async {
+Future<ProviderContainer> _mount(
+  WidgetTester tester, {
+  Map<String, dynamic>? prefill,
+  String? forceCurrency,
+}) async {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
     (call) async => null,
@@ -45,6 +51,7 @@ Future<ProviderContainer> _mount(WidgetTester tester) async {
     await dbPromise.putRecords('resources', [
       _wallet('a', 5000000, 0),
       _wallet('b', 0, 1),
+      {..._wallet('c', 100, 2), 'currency': 'دلار'},
     ]);
     await dbPromise.putRecords('categories', [
       {'id': 'cat1', 'name': 'خوراک', 'type': 'expense', 'icon': 'cart', 'color': 'blue', 'index': 0, 'lastModified': 1},
@@ -55,6 +62,7 @@ Future<ProviderContainer> _mount(WidgetTester tester) async {
   });
 
   _result = null;
+  _saved = null;
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
     child: ToastificationWrapper(
@@ -67,7 +75,12 @@ Future<ProviderContainer> _mount(WidgetTester tester) async {
               builder: (context) => Center(
                 child: TextButton(
                   key: const ValueKey('open'),
-                  onPressed: () async => _result = await showAddTransaction(context),
+                  onPressed: () async => _result = await showAddTransaction(
+                    context,
+                    prefill: prefill,
+                    forceCurrency: forceCurrency,
+                    onTransactionAdded: (_, saved) => _saved = saved,
+                  ),
                   child: const Text('open'),
                 ),
               ),
@@ -121,6 +134,9 @@ void main() {
     expect(calculateTransferFee('card', 100000000), 6000);
     expect(calculateTransferFee('card', 20000000, 'ریال'), 14500);
     expect(calculateTransferFee('paya', 1000000), 400);
+    // capped at 12,000 since 1.24.8 (was 1,200)
+    expect(calculateTransferFee('paya', 200000000), 12000);
+    expect(calculateTransferFee('paya', 900000000), 12000);
     expect(calculateTransferFee('satna', 300000000), 50000);
     expect(calculateTransferFee('pol', 10000000), 2000);
     expect(calculateTransferFee('card', 1000, 'دلار'), 0);
@@ -181,6 +197,54 @@ void main() {
     expect(_result?['type'], 'transfer');
     expect(_balance(container, 'a'), 5000000 - 2000000 - 800);
     expect(_balance(container, 'b'), 2000000);
+  });
+
+  test('wallet currency errors', () {
+    final toman = {'id': 'a', 'name': 'wa', 'currency': 'تومان'};
+    final contact = {'id': 'k', 'name': 'k', 'phone': '0912'};
+    expect(getWalletCurrencyError(toman, null), '');
+    expect(getWalletCurrencyError(toman, 'تومان'), '');
+    expect(getWalletCurrencyError(contact, 'دلار'), '');
+    expect(getWalletCurrencyError(toman, 'دلار'), '«wa» به تومان است؛ این تراکنش باید با کیف پولی به دلار ثبت شود.');
+    expect(getTransactionCurrencyError({'resource': contact, 'destination': toman}, 'دلار'), isNotEmpty);
+  });
+
+  testWidgets('the wallets transfer opens on the transfer tab and hands back the saved one', (tester) async {
+    final container = await _mount(tester, prefill: const {'type': 'transfer'});
+    expect(find.text('به حساب'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const ValueKey('input-amount')), '1000');
+    await tester.pump();
+    await _pick(tester, 'resource', 'resource-item-a');
+    await _pick(tester, 'destination', 'resource-item-b');
+    await _submit(tester);
+    expect(_result?['type'], 'transfer');
+    expect(_saved?['id'], isNotNull);
+    expect(_balance(container, 'b'), 1000);
+  });
+
+  testWidgets('a forced currency picks no wallet and refuses one in another currency', (tester) async {
+    final container = await _mount(tester, forceCurrency: 'دلار');
+    // shown before a wallet is picked; no default wallet
+    expect(find.text('دلار'), findsOneWidget);
+    expect(find.text('wa'), findsNothing);
+
+    await tester.enterText(find.byKey(const ValueKey('input-amount')), '10');
+    await tester.pump();
+    await _pick(tester, 'resource', 'resource-item-a');
+    await _pick(tester, 'category', 'category-pick-cat1');
+    await _submit(tester);
+    // refused: the sheet stays and nothing is saved
+    expect(find.text('افزودن تراکنش'), findsWidgets);
+    expect(container.read(transactionProvider).transactionList, isEmpty);
+
+    await _pick(tester, 'resource', 'resource-item-c');
+    await _submit(tester);
+    expect(_result?['currency'], 'دلار');
+    expect(_balance(container, 'c'), 90);
+    // the refusal toasts close on their own
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('switching the type drops the destination and the category', (tester) async {

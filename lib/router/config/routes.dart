@@ -22,7 +22,6 @@ const Map<String, String> routeTitles = {
   RouteNames.signupConfirm: 'احراز هویت',
   RouteNames.forgetPasswordView: 'فراموشی کلمه عبور',
   RouteNames.resetPassword: 'تنظیم مجدد کلمه عبور',
-  RouteNames.changePassword: 'تغییر کلمه عبور',
   RouteNames.dashboard: 'داشبورد',
   RouteNames.dashboardSettings: 'تنظیمات داشبورد',
   RouteNames.transactions: 'تراکنش‌ها',
@@ -30,6 +29,9 @@ const Map<String, String> routeTitles = {
   RouteNames.budget: 'بودجه‌بندی',
   RouteNames.due: 'رویدادها',
   RouteNames.tools: 'ابزارها',
+  RouteNames.account: 'حساب کاربری',
+  RouteNames.editProfile: 'ویرایش پروفایل',
+  RouteNames.changePassword: 'تغییر رمز عبور',
   RouteNames.premium: 'خرید اکانت ویژه',
   RouteNames.txMessages: 'تنظیم پیامک‌های بانکی',
   RouteNames.categories: 'دسته‌بندی‌ها',
@@ -41,6 +43,7 @@ const Map<String, String> routeTitles = {
   RouteNames.resources: 'منابع مالی',
   RouteNames.notes: 'منابع مالی', // same (wrong) title as routes.js
   RouteNames.loan: 'اقساط',
+  RouteNames.loanDetail: 'جزئیات تسهیلات',
   RouteNames.importTx: 'بازیابی تراکنش',
   RouteNames.support: 'پشتیبانی',
   RouteNames.assets: 'دارایی‌ها',
@@ -54,7 +57,6 @@ const Map<String, String> routeTitles = {
   RouteNames.intro: 'خوش آمدید',
   RouteNames.paymentSuccess: 'پرداخت موفق',
   RouteNames.paymentFailed: 'پرداخت ناموفق',
-  RouteNames.profile: 'پروفایل',
   RouteNames.goals: 'اهداف مالی',
   RouteNames.goalDetails: 'هدف مالی',
 };
@@ -79,7 +81,9 @@ GoRoute _route(String path, String name, {List<RouteBase> routes = const []}) =>
     );
 
 /// Custom pages (were `<transition>` + currentPage blocks): slide or slide-up
-/// over the page that opened them, inside the same shell.
+/// over the page that opened them, inside the same shell. The next ones come
+/// with Phase 6 (notifications, widget-settings, titled-transactions).
+// ignore: unused_element
 GoRoute _customPage(String path, String name, {bool slideUp = false, int durationMs = 400}) => GoRoute(
       path: path,
       name: name,
@@ -140,7 +144,6 @@ List<RouteBase> buildRoutes() => [
           _route('/forget-password', RouteNames.forgetPasswordView, routes: [
             _route('reset', RouteNames.resetPassword),
           ]),
-          _route('/change-password', RouteNames.changePassword),
         ],
       ),
       ShellRoute(
@@ -165,7 +168,6 @@ List<RouteBase> buildRoutes() => [
               RouteNames.palette,
               RouteNames.resources,
               RouteNames.notes,
-              RouteNames.loan,
               RouteNames.importTx,
               RouteNames.support,
               RouteNames.assets,
@@ -180,8 +182,15 @@ List<RouteBase> buildRoutes() => [
             _route('goals', RouteNames.goals, routes: [
               _route(':id', RouteNames.goalDetails),
             ]),
-            // tools-view.vue: <transition name="slide-up"> <Profile v-if="currentPage === 'profile'">
-            _customPage('profile', RouteNames.profile, slideUp: true),
+            _route('loan', RouteNames.loan, routes: [
+              _route(':id', RouteNames.loanDetail),
+            ]),
+            // 1.25: the account pages replace the profile panel of tools-view
+            // (account/edit and account/password in routes.js)
+            _route('account', RouteNames.account, routes: [
+              _route('edit', RouteNames.editProfile),
+              _route('password', RouteNames.changePassword),
+            ]),
           ]),
           // routes.js declares it under /tools with an absolute path
           _route('/tx-messages', RouteNames.txMessages),

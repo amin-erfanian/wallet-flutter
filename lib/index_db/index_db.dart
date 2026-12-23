@@ -233,6 +233,13 @@ final List<TableSpec> tableSpecs = [
     'date': ColType.text,
     ..._common,
   }, indexes: ['goal']),
+  // walletDB v16: reminders of items with a due date (loans first); target.id
+  // indexes them by the item they belong to (extracted into a column here)
+  TableSpec('reminders', 'reminders', 'id', {
+    'id': ColType.text,
+    'target': ColType.json,
+    ..._common,
+  }),
 ];
 
 final Map<String, TableSpec> specByStore = {for (final s in tableSpecs) s.storeName: s};
@@ -308,8 +315,8 @@ class PoolatoDatabase extends GeneratedDatabase {
       : super(executor ?? driftDatabase(name: 'walletDB'));
 
   @override
-  // 2: goals + goalEntries (walletDB v14/v15)
-  int get schemaVersion => 2;
+  // 2: goals + goalEntries (walletDB v14/v15), 3: reminders (v16)
+  int get schemaVersion => 3;
 
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => const [];

@@ -20,14 +20,6 @@ const TOOLS_TILES = [
     'key': 'settings',
   },
   {
-    'title': 'اکانت ویژه',
-    'color': '#efbf04',
-    'icon': 'premium',
-    'redirectUrl': 'premium',
-    'description': 'با پولاتو پلاس به تمامی امکانات دسترسی نامحدود داشته باش',
-    'key': 'premium',
-  },
-  {
     'title': 'بودجه‌بندی',
     'color': '#ba68c8',
     'icon': 'budget',

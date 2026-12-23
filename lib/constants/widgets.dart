@@ -90,5 +90,10 @@ const WIDGETS = [
     'name': 'بدهی و طلب',
     'index': 10,
   },
+  {
+    'key': 'goals',
+    'name': 'اهداف مالی',
+    'index': 11,
+  },
 ];
 

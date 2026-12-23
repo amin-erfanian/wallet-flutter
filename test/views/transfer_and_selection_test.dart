@@ -13,7 +13,6 @@ import 'package:poolato/theme/app_theme.dart';
 import 'package:poolato/views/tools/resources/resources.dart';
 import 'package:poolato/components/view_component/add_transaction/category_selection.dart';
 import 'package:poolato/components/view_component/add_transaction/resource_selection.dart';
-import 'package:poolato/components/view_component/tools/resources/transfer.dart';
 import 'package:poolato/components/view_component/transactions/edit_transaction/edit_transaction.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toastification/toastification.dart';
@@ -116,73 +115,6 @@ Future<void> _submit(WidgetTester tester, String key) async {
 }
 
 void main() {
-  testWidgets('transfer: amount, source and destination, card commission', (tester) async {
-    final container = await _mount(tester, (context, _) => showTransfer(context));
-    expect(find.text('جیب به جیب'), findsOneWidget);
-
-    await tester.enterText(find.byKey(const ValueKey('transfer-amount')), '1000000');
-    await tester.pump();
-    expect(find.text('1,000,000'), findsWidgets);
-
-    await tester.tap(find.byKey(const ValueKey('transfer-resource')));
-    await tester.pumpAndSettle();
-    expect(find.text('مدیریت کیف پول‌ها'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('selection-item-a')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('transfer-destination')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('selection-item-b')));
-    await tester.pumpAndSettle();
-    expect(find.text('wa'), findsOneWidget);
-    expect(find.text('wb'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('transfer-has-commission')));
-    await tester.pumpAndSettle();
-    expect(find.text('1,100'), findsOneWidget);
-
-    await _submit(tester, 'transfer-submit');
-    expect(find.text('جیب به جیب'), findsNothing);
-    expect(_balance(container, 'a'), 5000000 - 1000000 - 1100);
-    expect(_balance(container, 'b'), 1000000);
-  });
-
-  testWidgets('edit transfer: change the amount, then delete it', (tester) async {
-    final container = await _mount(
-      tester,
-      (context, container) => showEditTransfer(context, container.read(transactionProvider).transactionList.single),
-      setup: (container) async {
-        await container.read(transactionProvider.notifier).makeTransfer({
-          'type': 'transfer',
-          'amount': '200',
-          'resource': {'id': 'a'},
-          'destination': {'id': 'b'},
-          'date': '1405/9/25',
-        });
-      },
-    );
-    expect(find.text('انتقال'), findsOneWidget);
-    // a saved amount shows as stored
-    expect(find.text('200'), findsWidgets);
-    expect(_balance(container, 'b'), 200);
-
-    // a tap on the amount clears it
-    await tester.tap(find.byKey(const ValueKey('transfer-amount')));
-    await tester.pump();
-    expect(find.text('0'), findsOneWidget);
-    await tester.enterText(find.byKey(const ValueKey('transfer-amount')), '500');
-    await tester.pump();
-    await _submit(tester, 'transfer-submit');
-    expect(_balance(container, 'a'), 5000000 - 500);
-    expect(_balance(container, 'b'), 500);
-
-    await tester.tap(find.byKey(const ValueKey('open')));
-    await tester.pumpAndSettle();
-    await _submit(tester, 'transfer-delete');
-    expect(_balance(container, 'a'), 5000000);
-    expect(_balance(container, 'b'), 0);
-    expect(container.read(transactionProvider).transactionList, isEmpty);
-  });
-
   testWidgets('selection pages complete with the pick', (tester) async {
     await _mount(tester, (context, _) => showResourceSelection(context));
     expect(find.text('مدیریت کیف پول‌ها'), findsOneWidget);

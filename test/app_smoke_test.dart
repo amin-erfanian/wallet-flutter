@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/native.dart';
-import 'package:flutter/material.dart' show TextField, ValueKey;
+import 'package:flutter/material.dart' show ValueKey;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +10,7 @@ import 'package:poolato/index_db/database_provider.dart';
 import 'package:poolato/index_db/index_db.dart';
 import 'package:go_router/go_router.dart';
 import 'package:poolato/components/common/base/base_toggle.dart';
+import 'package:poolato/constants/jalaali_data.dart';
 import 'package:poolato/modules/event_bus/event_bus.dart';
 import 'package:poolato/stores/user/user_notifier.dart';
 import 'package:poolato/modules/storage_manager/local_storage.dart';
@@ -129,45 +130,58 @@ void main() {
     expect(find.text('تایید رمز عبور'), findsNothing); // the sheet closed
   });
 
-  testWidgets('profile: edit name + gender, submit to the store; guest actions', (tester) async {
+  testWidgets('tools → account → edit profile: name, gender, birthdate, saved to the store', (tester) async {
+    // the Plus card's star loops; reduced motion stops it (and pumpAndSettle can settle)
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final container = await _boot(tester, {'user': jsonEncode({'hasSeenIntro': true})});
-    GoRouter.of(tester.element(find.text('ابزار'))).go('/tools/profile');
+    GoRouter.of(tester.element(find.text('ابزار'))).go('/tools');
     await tester.pumpAndSettle();
-    expect(find.text('پروفایل'), findsWidgets);
-    expect(find.text('لطفا وارد شوید'), findsOneWidget);
+    // settings / categories / passcode open from the settings page now
+    expect(find.text('دریافت اکانت ویژه'), findsOneWidget);
+    expect(find.byKey(const ValueKey('tools-tile-settings')), findsNothing);
+    expect(find.byKey(const ValueKey('tools-tile-loan')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('tools-header-profile')));
+    await tester.pumpAndSettle();
+    expect(find.text('حساب کاربری'), findsOneWidget);
+    expect(find.text('نام و نام خانوادگی'), findsOneWidget);
+    expect(find.text('وارد حساب کاربری نشده‌اید'), findsOneWidget);
     expect(find.text('ورود / ثبت نام'), findsOneWidget);
-    expect(find.text('خروج'), findsNothing);
-    expect(find.text('ثبت تغییرات'), findsNothing);
+    expect(find.text('خروج از حساب کاربری'), findsNothing);
+    expect(find.text('تغییر رمز عبور'), findsNothing);
 
-    await tester.enterText(find.byType(TextField).first, 'علی');
-    await tester.pump();
-    expect(find.text('ثبت تغییرات'), findsOneWidget);
-
-    // defaults: gender 'male', birthdate '' (shown as انتخاب نشده)
+    await tester.tap(find.byKey(const ValueKey('account-profile')));
+    await tester.pumpAndSettle();
+    expect(find.text('ویرایش پروفایل'), findsOneWidget);
+    // defaults: no gender picked (بیخیال), birthdate '' (انتخاب نشده)
     expect(find.text('انتخاب نشده'), findsOneWidget);
-    // gender select: open, pick زن
-    await tester.tap(find.text('مرد'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('زن'));
-    await tester.pumpAndSettle();
-    expect(find.text('زن'), findsOneWidget); // closed again
 
-    await tester.tap(find.text('ثبت تغییرات'));
+    await tester.enterText(find.byKey(const ValueKey('edit-profile-first-name')), 'علی');
+    await tester.enterText(find.byKey(const ValueKey('edit-profile-last-name')), 'رضایی');
     await tester.pump();
-    final profile = container.read(userProvider).profile;
-    expect(profile['firstName'], 'علی');
-    expect(profile['gender'], 'female');
-    expect(find.text('ثبت تغییرات'), findsNothing);
-
-    // birthdate: expand (opens on today's month), picking a day sets it
-    await tester.tap(find.text('تاریخ تولد'));
+    expect(find.text('عر'), findsOneWidget); // the avatar's initials
+    await tester.tap(find.byKey(const ValueKey('edit-profile-gender-female')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const ValueKey('day-1')));
+
+    // birthdate: the sheet opens on today's month; picking a day closes it
+    await tester.tap(find.byKey(const ValueKey('edit-profile-birthdate')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('day-1')));
     await tester.pumpAndSettle();
     final today = getCurrentJalaaliDateTime().split('/');
-    expect(find.text('${today[0]}/${today[1]}/1'), findsOneWidget);
-    expect(find.text('ثبت تغییرات'), findsOneWidget);
+    expect(find.text('1 ${JALAALI_MONTH_NAMES[int.parse(today[1]) - 1]} ${today[0]}'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('edit-profile-save')));
+    await tester.pumpAndSettle();
+    final profile = container.read(userProvider).profile;
+    expect(profile['firstName'], 'علی');
+    expect(profile['lastName'], 'رضایی');
+    expect(profile['gender'], 'female');
+    expect(profile['birthdate'], '${today[0]}/${today[1]}/1');
+    // back on the account page
+    expect(find.text('علی رضایی'), findsOneWidget);
+    await _drainToasts(tester);
   });
 
   testWidgets('turning the passcode off asks for the current one first', (tester) async {

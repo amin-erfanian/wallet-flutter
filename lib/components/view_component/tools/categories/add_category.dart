@@ -5,9 +5,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../plugins/toast/toast.dart';
 import '../../../../stores/category/category_notifier.dart';
 import '../../../../theme/poolato_colors.dart';
 import '../../../../theme/typography.dart';
+import '../../../../utilities/error_reporter.dart';
+import '../../../../utilities/user_facing_error.dart';
 import '../../../common/base/base_bottom_sheet.dart';
 import '../../../common/base/base_button.dart';
 import '../../../general/loading_circle_tick.dart';
@@ -54,19 +57,24 @@ class _AddCategoryState extends ConsumerState<AddCategory> {
       if (mounted) setState(() => _isLoadingComplete = true);
       await Future<void>.delayed(const Duration(milliseconds: 800));
       navigator.pop();
-    } catch (error) {
-      debugPrint('$error');
+      _category = {
+        'name': '',
+        'type': widget.selectedType,
+        'icon': 'miscellaneous',
+        'color': 'honeydew',
+      };
+    } catch (error, stack) {
+      // a duplicate, invalid input or the premium sheet already tells the
+      // user why; anything else used to fail without a word
+      if (!isUserFacing(error)) {
+        reportError(error, stackTrace: stack, context: {'where': 'add-category.vue'});
+        toast.error('افزودن دسته‌بندی ناموفق بود. لطفا دوباره تلاش کنید.');
+      }
     } finally {
       if (mounted) {
         setState(() {
           _buttonLoading = false;
           _isLoadingComplete = false;
-          _category = {
-            'name': '',
-            'type': widget.selectedType,
-            'icon': 'miscellaneous',
-            'color': 'pale-blue',
-          };
         });
       }
     }

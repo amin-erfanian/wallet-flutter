@@ -1,5 +1,5 @@
-// Port of components/common/base/base-return-header.vue.
-// RTL row: [append-corner] [title] [return arrow on the left].
+// Port of components/common/base/base-return-header.vue (1.25 redesign).
+// RTL row: [round back button] [title, ellipsised] [append-corner actions].
 // With a returnPath: go back if possible, else replace with returnPath.
 // Without one (custom pages), [onReturn] is called (emit('return')).
 import 'package:flutter/material.dart';
@@ -7,7 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
-import 'base_icon.dart';
+import 'base_header_button.dart';
 
 class BaseReturnHeader extends StatelessWidget {
   const BaseReturnHeader({
@@ -24,11 +24,14 @@ class BaseReturnHeader extends StatelessWidget {
   final String title;
   final String returnPath;
 
-  /// Defaults to --palette-primary.
+  /// Defaults to --palette-surface: the same colour as the page, so the
+  /// header does not stand out.
   final Color? headerColor;
 
   /// direction="vertical": the arrow points down (closes a slide-up page).
   final bool vertical;
+
+  /// The actions slot (gap 3 between them); hidden when null.
   final Widget? appendCorner;
   final Widget? contentBelow;
   final VoidCallback? onReturn;
@@ -55,38 +58,41 @@ class BaseReturnHeader extends StatelessWidget {
     final p = context.palette;
     return Container(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: headerColor ?? p.primary,
-        boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
-      ),
+      color: headerColor ?? p.surface,
       alignment: Alignment.center,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: kMaxWidth),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(space(3), space(4), space(3), space(3)),
+          padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), space(3)),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
                 children: [
-                  Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: appendCorner ?? const SizedBox())),
-                  Text(
-                    title,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontFamily: kFontFamily, fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFFFAFAFA)),
+                  BaseHeaderButton(
+                    icon: 'arrow-right',
+                    label: 'بازگشت',
+                    // rotate(90deg): the arrow points down
+                    iconQuarterTurns: vertical ? 1 : 0,
+                    onPressed: () => _returnTo(context),
                   ),
+                  SizedBox(width: space(3)),
                   Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: GestureDetector(
-                        onTap: () => _returnTo(context),
-                        child: RotatedBox(
-                          quarterTurns: vertical ? -1 : 0,
-                          child: const BaseIcon('arrow-left', size: 32, color: Color(0xFFFAFAFA)),
-                        ),
-                      ),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface),
                     ),
                   ),
+                  if (appendCorner != null) ...[
+                    SizedBox(width: space(3)),
+                    IconTheme.merge(
+                      data: IconThemeData(color: p.onSurface),
+                      child: DefaultTextStyle.merge(style: TextStyle(color: p.onSurface), child: appendCorner!),
+                    ),
+                  ],
                 ],
               ),
               ?contentBelow,

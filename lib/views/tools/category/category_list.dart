@@ -2,13 +2,12 @@
 // (هزینه / درآمد). Tapping a row edits it; its arrow expands the sub
 // categories (each with edit / delete, draggable) and a form to add one.
 // Swiping a collapsed row right edits it, left deletes it (deletable ones).
-// The eye button turns on reordering: rows get drag handles and swipes stop.
-import 'dart:math' as math;
-
+// The sort button turns on reordering: rows get drag handles and swipes stop.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../components/common/base/base_expansion.dart';
+import '../../../components/common/base/base_header_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/common/base/base_text_input.dart';
@@ -34,7 +33,7 @@ class CategoryListView extends ConsumerStatefulWidget {
   ConsumerState<CategoryListView> createState() => _CategoryListViewState();
 }
 
-class _CategoryListViewState extends ConsumerState<CategoryListView> with SingleTickerProviderStateMixin {
+class _CategoryListViewState extends ConsumerState<CategoryListView> {
   String _selectedType = 'expense';
   final Set<Object?> _expandedCategories = {};
   bool _isReorderActive = false;
@@ -48,15 +47,6 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> with Single
   List<_Rec>? _draggedCategories;
   final Map<Object?, List<_Rec>> _draggedSubCategories = {};
 
-  // @keyframes shake of the active reorder button
-  late final AnimationController _shake = AnimationController(vsync: this, duration: const Duration(seconds: 2));
-
-  @override
-  void dispose() {
-    _shake.dispose();
-    super.dispose();
-  }
-
   bool _isCategoryExpanded(Object? id) => _expandedCategories.contains(id);
 
   void _toggleCategoryExpansion(Object? id) {
@@ -67,13 +57,6 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> with Single
 
   void _toggleReorderButtons() {
     setState(() => _isReorderActive = !_isReorderActive);
-    if (_isReorderActive) {
-      _shake.repeat();
-    } else {
-      _shake
-        ..stop()
-        ..value = 0;
-    }
   }
 
   Future<void> _handleAddSubCategory(_Rec category) async {
@@ -157,33 +140,26 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> with Single
           appendCorner: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              GestureDetector(
+              BaseHeaderButton(
                 key: const ValueKey('category-add'),
-                onTap: () => showAddCategory(context, selectedType: _selectedType),
-                child: const BaseIcon('add-square', size: 28, color: Color(0xFFFAFAFA)),
+                icon: 'add',
+                label: 'افزودن دسته‌بندی',
+                onPressed: () => showAddCategory(context, selectedType: _selectedType),
               ),
-              SizedBox(width: space(2)),
-              GestureDetector(
+              SizedBox(width: space(3)),
+              BaseHeaderButton(
                 key: const ValueKey('category-reorder'),
-                onTap: _toggleReorderButtons,
-                child: AnimatedBuilder(
-                  animation: _shake,
-                  builder: (context, child) {
-                    final v = _shakeValue(_shake.value);
-                    return Transform.translate(
-                      offset: Offset(v, 0),
-                      child: Transform.rotate(angle: v * math.pi / 180, child: child),
-                    );
-                  },
-                  child: const BaseIcon('view', size: 24, color: Color(0xFFFAFAFA)),
-                ),
+                icon: 'sort',
+                label: 'تغییر ترتیب',
+                active: _isReorderActive,
+                onPressed: _toggleReorderButtons,
               ),
             ],
           ),
         ),
         Expanded(
           child: ReorderableListView.builder(
-            padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(8)),
+            padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(4)),
             buildDefaultDragHandles: false,
             header: Padding(
               padding: EdgeInsets.only(bottom: space(4)),
@@ -212,15 +188,6 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> with Single
         ),
       ],
     );
-  }
-
-  // @keyframes shake: -1 / +1 (px and deg) every 10%, at rest at 0% and
-  // 100%, each step eased (ease-in-out)
-  static double _shakeValue(double t) {
-    double at(int k) => (k == 0 || k >= 10) ? 0 : (k.isOdd ? -1 : 1);
-    final k = (t * 10).floor().clamp(0, 9);
-    final u = Curves.easeInOut.transform(t * 10 - k);
-    return at(k) + (at(k + 1) - at(k)) * u;
   }
 
   Widget _categoryItem(PoolatoColors p, _Rec category, int index) {

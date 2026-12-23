@@ -22,9 +22,9 @@ int calculateTransferFee(String type, num amount, [String currency = 'تومان
     // capped at 6,000
     case 'card':
       fee = (1100 + ((tomanAmount - 1000000).clamp(0, double.infinity) / 1000000).ceil() * 350).clamp(0, 6000);
-    // 0.01%, between 400 and 1,200
+    // 0.01%, between 400 and 12,000 (CBI 1405 table: 4,000 to 120,000 rial)
     case 'paya':
-      fee = (tomanAmount * 0.0001).clamp(400, 1200);
+      fee = (tomanAmount * 0.0001).clamp(400, 12000);
     // 0.02%, capped at 50,000. Satna starts at 200 million, so 40,000 at least
     case 'satna':
       fee = (tomanAmount * 0.0002).clamp(40000, 50000);

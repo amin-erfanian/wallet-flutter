@@ -7,7 +7,6 @@ class RouteNames {
   static const signupConfirm = 'signup-confirm';
   static const forgetPasswordView = 'forget-password-view';
   static const resetPassword = 'reset-password';
-  static const changePassword = 'change-password';
 
   // main layout
   static const dashboard = 'dashboard';
@@ -17,6 +16,9 @@ class RouteNames {
   static const budget = 'budget';
   static const due = 'due';
   static const tools = 'tools';
+  static const account = 'account';
+  static const editProfile = 'edit-profile';
+  static const changePassword = 'change-password';
   static const premium = 'premium';
   static const txMessages = 'tx-messages';
   static const categories = 'categories';
@@ -30,6 +32,7 @@ class RouteNames {
   static const goals = 'goals';
   static const goalDetails = 'goal-details';
   static const loan = 'loan';
+  static const loanDetail = 'loan-detail';
   static const importTx = 'import-tx';
   static const support = 'support';
   static const assets = 'assets';
@@ -47,7 +50,6 @@ class RouteNames {
   static const paymentFailed = 'payment-failed';
 
   // custom pages (were in-page <transition> blocks)
-  static const profile = 'profile';
   static const notifications = 'notifications';
   static const widgetSettings = 'widget-settings';
   static const titledTransactions = 'titled-transactions';

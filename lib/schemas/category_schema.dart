@@ -2,7 +2,10 @@
 // [SchemaValidationError] with the yup message, like `schema.validate()`.
 // yup `string().required()` rejects null, undefined and ''.
 
-class SchemaValidationError implements Exception {
+import '../utilities/user_facing_error.dart';
+
+// isUserFacing: the store toasts the message before rethrowing it
+class SchemaValidationError implements Exception, UserFacingError {
   const SchemaValidationError(this.message);
 
   final String message;

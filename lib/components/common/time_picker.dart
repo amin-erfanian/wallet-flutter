@@ -14,10 +14,11 @@ final List<PickerItem<int>> _hours = [
   for (var i = 0; i < 24; i++)
     PickerItem(label: i == 0 ? '00' : '$i', value: i),
 ];
-final List<PickerItem<int>> _minutes = [
-  for (var i = 0; i < 60; i++)
-    PickerItem(label: i == 0 ? '00' : '$i', value: i),
-];
+// 00-59, every minuteStep
+List<PickerItem<int>> _minutesFor(int step) => [
+      for (var value = 0; value < 60; value += step)
+        PickerItem(label: value == 0 ? '00' : '$value', value: value),
+    ];
 
 class TimePicker extends StatefulWidget {
   const TimePicker({
@@ -29,7 +30,8 @@ class TimePicker extends StatefulWidget {
     this.showLabels = false,
     this.hourLabel = 'ساعت',
     this.minuteLabel = 'دقیقه',
-  });
+    this.minuteStep = 1,
+  }) : assert(minuteStep > 0 && 60 % minuteStep == 0);
 
   final TimeOfDayValue value;
   final ValueChanged<TimeOfDayValue>? onChanged;
@@ -39,6 +41,9 @@ class TimePicker extends StatefulWidget {
   final String hourLabel;
   final String minuteLabel;
 
+  /// The minutes offered: 1 is every minute, 5 is 00, 05, 10…
+  final int minuteStep;
+
   @override
   State<TimePicker> createState() => _TimePickerState();
 }
@@ -46,6 +51,11 @@ class TimePicker extends StatefulWidget {
 class _TimePickerState extends State<TimePicker> {
   late PickerItem<int> _selectedHour;
   late PickerItem<int> _selectedMinute;
+  late List<PickerItem<int>> _minutes = _minutesFor(widget.minuteStep);
+
+  // a minute between two steps shows the step before it
+  PickerItem<int>? _findMinute(int minute) =>
+      _find(_minutes, (minute ~/ widget.minuteStep) * widget.minuteStep);
 
   PickerItem<int>? _find(List<PickerItem<int>> list, int v) {
     for (final i in list) {
@@ -58,14 +68,15 @@ class _TimePickerState extends State<TimePicker> {
   void initState() {
     super.initState();
     _selectedHour = _find(_hours, widget.value.hour) ?? _hours.first;
-    _selectedMinute = _find(_minutes, widget.value.minute) ?? _minutes.first;
+    _selectedMinute = _findMinute(widget.value.minute) ?? _minutes.first;
   }
 
   @override
   void didUpdateWidget(TimePicker old) {
     super.didUpdateWidget(old);
+    if (old.minuteStep != widget.minuteStep) _minutes = _minutesFor(widget.minuteStep);
     final h = _find(_hours, widget.value.hour);
-    final m = _find(_minutes, widget.value.minute);
+    final m = _findMinute(widget.value.minute);
     if (h != null && h.value != _selectedHour.value) _selectedHour = h;
     if (m != null && m.value != _selectedMinute.value) _selectedMinute = m;
   }
