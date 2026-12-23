@@ -60,6 +60,7 @@ class PeriodicFilter extends StatefulWidget {
     this.onOpenOtherFilters,
     this.status,
     this.hasAnimation = true,
+    this.hasShadow = true,
   });
 
   final Map<String, dynamic> filter;
@@ -69,6 +70,9 @@ class PeriodicFilter extends StatefulWidget {
   final VoidCallback? onOpenOtherFilters;
   final Widget? status;
   final bool hasAnimation;
+
+  /// false on the budget page (its boxes are flat)
+  final bool hasShadow;
 
   @override
   State<PeriodicFilter> createState() => _PeriodicFilterState();
@@ -131,7 +135,7 @@ class _PeriodicFilterState extends State<PeriodicFilter> {
         decoration: BoxDecoration(
           color: p.surfaceContainer,
           borderRadius: BorderRadius.circular(space(8)),
-          boxShadow: widget.hasAnimation
+          boxShadow: widget.hasAnimation && widget.hasShadow
               ? [
                   BoxShadow(
                     color: p['background-shadow'],

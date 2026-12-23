@@ -1,7 +1,7 @@
 // The dashboard's widgetMap (dashboard-view.vue): which component each widget
 // key shows, and the actions its dots open. Widgets whose feature isn't
 // ported yet show [PendingDashboardWidget]; each phase adds its widget to
-// [dashboardWidgetBuilders] (budgets 8, installments 9, debts 10, notes and
+// [dashboardWidgetBuilders] (installments 9, debts 10, notes and
 // due 11, assets and favorite currencies 12, tx-messages 13).
 import 'package:flutter/material.dart';
 
@@ -9,6 +9,7 @@ import '../../components/general/action_bottom_sheet.dart';
 import '../../components/view_component/dashboard/widgets/goals.dart';
 import '../../components/view_component/dashboard/widgets/latest_transactions.dart';
 import '../../components/view_component/dashboard/widgets/most_spent_categories.dart';
+import '../../components/view_component/dashboard/widgets/my_budgets.dart';
 import '../../components/view_component/dashboard/widgets/quick_access.dart';
 import '../../components/view_component/dashboard/widgets/widget_card.dart';
 import '../../theme/poolato_colors.dart';
@@ -20,6 +21,7 @@ final Map<String, DashboardWidgetBuilder> dashboardWidgetBuilders = {
   'latest-transactions': (onOpenActions) => LatestTransactionsWidget(onOpenActions: onOpenActions),
   'most-spent-categories': (onOpenActions) => MostSpentCategoriesWidget(onOpenActions: onOpenActions),
   'goals': (onOpenActions) => GoalsWidget(onOpenActions: onOpenActions),
+  'my-budgets': (onOpenActions) => MyBudgetsWidget(onOpenActions: onOpenActions),
   'quick-access': (onOpenActions) => QuickAccessWidget(onOpenActions: onOpenActions),
 };
 

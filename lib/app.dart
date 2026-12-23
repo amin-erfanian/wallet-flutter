@@ -18,7 +18,9 @@ import 'router/router.dart';
 import 'stores/application/application_notifier.dart';
 import 'stores/user/user_notifier.dart';
 import 'stores/category/category_notifier.dart';
+import 'stores/budgets/budget_notifier.dart';
 import 'stores/goal/goal_notifier.dart';
+import 'sync_service/budgets.dart';
 import 'sync_service/categories.dart';
 import 'sync_service/goals.dart';
 import 'sync_service/resources.dart';
@@ -61,6 +63,9 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group1['categories'] = () => categoriesInitialSync(widget.container);
     SyncRegistry.reloads['resources'] = () => widget.container.read(resourceProvider.notifier).getResourceList();
     SyncRegistry.reloads['categories'] = () => widget.container.read(categoryProvider.notifier).getCategories();
+    // group 3: budgetSync() (weight 5)
+    SyncRegistry.group3['budgets'] = () => budgetsInitialSync(widget.container);
+    SyncRegistry.reloads['budgets'] = () => widget.container.read(budgetProvider.notifier).getBudgets();
     SyncRegistry.group1['goals'] = () => goalsInitialSync(widget.container);
     SyncRegistry.group1['goalEntries'] = () => goalEntriesInitialSync(widget.container);
     SyncRegistry.reloads['goals'] = () => widget.container.read(goalProvider.notifier).loadGoals();
@@ -84,6 +89,9 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
 
   /// What the transaction store does for earlier phases' stores and screens.
   void _registerTransactionHooks() {
+    // transactionStore.addTransaction → budgetStore.checkForBudgetLimit
+    TransactionNotifier.checkForBudgetLimit =
+        (ref, transaction) => ref.read(budgetProvider.notifier).checkForBudgetLimit(transaction);
     // categoryStore.editCategory → transactionStore.updateTransactionsOnCategoryEdition
     CategoryNotifier.onCategoryEdited = (category) async =>
         widget.container.read(transactionProvider.notifier).updateTransactionsOnCategoryEdition(category);
