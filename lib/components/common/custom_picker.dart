@@ -34,6 +34,7 @@ class CustomPicker<T> extends StatefulWidget {
     this.onChanged,
     this.height = 150,
     this.width = 180,
+    this.fontSize = 14,
     this.itemBuilder,
   });
 
@@ -43,6 +44,7 @@ class CustomPicker<T> extends StatefulWidget {
   final ValueChanged<PickerItem<T>>? onChanged;
   final double height;
   final double width;
+  final double fontSize;
 
   /// The Vue `item-<index>` slot.
   final Widget Function(BuildContext context, PickerItem<T> item, int index)?
@@ -168,7 +170,7 @@ class _CustomPickerState<T> extends State<CustomPicker<T>> {
                                   overflow: TextOverflow.visible,
                                   style: TextStyle(
                                     fontFamily: kFontFamily,
-                                    fontSize: 14,
+                                    fontSize: widget.fontSize,
                                     color: palette.textOnMain10,
                                   ),
                                 ),

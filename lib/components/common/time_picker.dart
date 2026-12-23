@@ -27,6 +27,7 @@ class TimePicker extends StatefulWidget {
     this.onChanged,
     this.height = 150,
     this.width = 50,
+    this.fontSize = 16,
     this.showLabels = false,
     this.hourLabel = 'ساعت',
     this.minuteLabel = 'دقیقه',
@@ -37,6 +38,7 @@ class TimePicker extends StatefulWidget {
   final ValueChanged<TimeOfDayValue>? onChanged;
   final double height;
   final double width;
+  final double fontSize;
   final bool showLabels;
   final String hourLabel;
   final String minuteLabel;
@@ -99,6 +101,7 @@ class _TimePickerState extends State<TimePicker> {
               value: _selectedMinute,
               height: widget.height,
               width: widget.width,
+              fontSize: widget.fontSize,
               onChanged: (m) {
                 _selectedMinute = m;
                 _emit();
@@ -124,6 +127,7 @@ class _TimePickerState extends State<TimePicker> {
               value: _selectedHour,
               height: widget.height,
               width: widget.width,
+              fontSize: widget.fontSize,
               onChanged: (h) {
                 _selectedHour = h;
                 _emit();

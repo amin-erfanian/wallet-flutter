@@ -229,7 +229,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
                   children: [
                     Text('زمان یادآوری روزانه', style: valueStyle),
                     SizedBox(height: space(2)),
-                    TimePicker(value: _dailyTime(), height: 60, onChanged: _setDailyTime),
+                    TimePicker(value: _dailyTime(), height: 108, onChanged: _setDailyTime),
                   ],
                 ),
               ),
