@@ -220,31 +220,8 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     await showAddTransaction(context, prefill: _transferPrefill);
   }
 
-  List<CurrencyBreakdownItem> _currencyBreakdownList(Map<Object?, num> totalBalance, MainCurrency main) {
-    final result = <CurrencyBreakdownItem>[];
-    num rialTomanTotal = 0;
-    for (final entry in totalBalance.entries) {
-      if (_rialToman.contains(entry.key)) {
-        rialTomanTotal += main.convertToMainCurrency(entry.value, entry.key);
-      } else {
-        result.add((
-          currency: entry.key,
-          amount: entry.value,
-          amountInMain: main.convertToMainCurrency(entry.value, entry.key),
-          isMain: false,
-        ));
-      }
-    }
-    if (rialTomanTotal > 0) {
-      result.insert(0, (
-        currency: main.mainCurrency?['name'],
-        amount: rialTomanTotal,
-        amountInMain: rialTomanTotal,
-        isMain: true,
-      ));
-    }
-    return result;
-  }
+  List<CurrencyBreakdownItem> _currencyBreakdownList(Map<Object?, num> totalBalance, MainCurrency main) =>
+      currencyBreakdownListOf(totalBalance, main);
 
   @override
   Widget build(BuildContext context) {

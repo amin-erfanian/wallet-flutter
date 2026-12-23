@@ -143,10 +143,13 @@ class GoalItem extends ConsumerWidget {
 /// .goal__track / .goal__fill: an 8px track; RTL, the fill grows from the
 /// right (width transition 0.3s ease).
 class GoalProgressBar extends StatelessWidget {
-  const GoalProgressBar({super.key, required this.progress, required this.color});
+  const GoalProgressBar({super.key, required this.progress, required this.color, this.height = 8});
 
   final int progress;
   final Color color;
+
+  /// 8px on the goal cards, 6px in the dashboard widget
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +157,7 @@ class GoalProgressBar extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        height: 8,
+        height: height,
         color: p['surface-outline-variant'],
         alignment: AlignmentDirectional.centerStart,
         child: AnimatedFractionallySizedBox(

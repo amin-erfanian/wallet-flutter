@@ -12,6 +12,8 @@ import '../../views/tools/passcode/set_passcode.dart';
 import '../../views/tools/passcode/verify_passcode.dart';
 import '../../views/tools/premium/premium.dart';
 import '../../views/auth/forget_password/forget_password_view.dart';
+import '../../views/dashboard/dashboard_settings_view.dart';
+import '../../views/dashboard/dashboard_view.dart';
 import '../../views/auth/forget_password/reset_password_view.dart';
 import '../../views/auth/login_view.dart';
 import '../../views/auth/signup/otp_confirm_view.dart';
@@ -42,6 +44,8 @@ void registerViews() {
 
   viewBuilders.addAll({
     RouteNames.intro: (state) => const IntroView(),
+    RouteNames.dashboard: (state) => const DashboardView(),
+    RouteNames.dashboardSettings: (state) => const DashboardSettingsView(),
     RouteNames.palette: (state) => const PaletteView(),
     RouteNames.settings: (state) => const SettingsView(),
     RouteNames.resources: (state) => const ResourcesView(),

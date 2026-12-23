@@ -3,12 +3,43 @@
 import 'package:flutter/material.dart';
 
 import '../../../components/common/base/base_bottom_sheet.dart';
+import '../../../composables/use_main_currency.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
 import '../../../utilities/js_values.dart';
 
 typedef CurrencyBreakdownItem = ({Object? currency, num amount, num amountInMain, bool isMain});
+
+const List<String> _rialToman = ['ریال', 'تومان'];
+
+/// currencyBreakdownList of resources.vue and dashboard-view.vue: rial and
+/// toman together first (in the main currency), then each foreign currency.
+List<CurrencyBreakdownItem> currencyBreakdownListOf(Map<Object?, num> totalBalance, MainCurrency main) {
+  final result = <CurrencyBreakdownItem>[];
+  num rialTomanTotal = 0;
+  for (final entry in totalBalance.entries) {
+    if (_rialToman.contains(entry.key)) {
+      rialTomanTotal += main.convertToMainCurrency(entry.value, entry.key);
+    } else {
+      result.add((
+        currency: entry.key,
+        amount: entry.value,
+        amountInMain: main.convertToMainCurrency(entry.value, entry.key),
+        isMain: false,
+      ));
+    }
+  }
+  if (rialTomanTotal > 0) {
+    result.insert(0, (
+      currency: main.mainCurrency?['name'],
+      amount: rialTomanTotal,
+      amountInMain: rialTomanTotal,
+      isMain: true,
+    ));
+  }
+  return result;
+}
 
 Future<void> showCurrenciesBreakdown(
   BuildContext context, {

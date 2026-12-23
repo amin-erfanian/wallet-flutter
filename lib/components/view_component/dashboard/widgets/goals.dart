@@ -1,0 +1,102 @@
+// Port of components/view-component/dashboard/widgets/goals.vue: every goal
+// in the goals page's order, with its progress; tapping one opens it.
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../composables/use_goal_savings.dart';
+import '../../../../router/config/route_names.dart';
+import '../../../../stores/goal/goal_notifier.dart';
+import '../../../../theme/poolato_colors.dart';
+import '../../../../theme/typography.dart';
+import '../../../../views/tools/goals/goal_item.dart' show GoalProgressBar, formatGoalAmount;
+import '../../../common/base/base_icon.dart';
+import 'widget_card.dart';
+
+class GoalsWidget extends ConsumerWidget {
+  const GoalsWidget({super.key, this.onOpenActions});
+
+  final ValueChanged<String>? onOpenActions;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = context.palette;
+    final activeGoals = ref.watch(goalProvider.select((s) => s.activeGoals));
+    // what each goal's entries hold, valued at today's prices
+    final savings = ref.watch(goalSavingsProvider);
+    return WidgetCard(
+      widgetKey: 'goals',
+      title: 'اهداف مالی',
+      routeLabel: 'مشاهده بیشتر..',
+      routeName: RouteNames.goals,
+      onOpenActions: onOpenActions,
+      child: activeGoals.isEmpty
+          ? const WidgetNoContent(icon: 'goal', text: 'هدف مالی ثبت نکردید!')
+          : Column(
+              children: [
+                for (var i = 0; i < activeGoals.length; i++)
+                  _goal(context, p, activeGoals[i], savings, last: i == activeGoals.length - 1),
+              ],
+            ),
+    );
+  }
+
+  Widget _goal(BuildContext context, PoolatoColors p, Map<String, dynamic> goal, GoalSavings savings, {required bool last}) {
+    final color = p.icon('${goal['color']}');
+    final progress = savings.goalProgress(goal);
+    final currency = '${goal['currency'] ?? ''}';
+    return GestureDetector(
+      key: ValueKey('dashboard-goal-${goal['id']}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => context.pushNamed(RouteNames.goalDetails, pathParameters: {'id': '${goal['id']}'}),
+      child: Container(
+        padding: EdgeInsets.symmetric(vertical: space(3), horizontal: space(1)),
+        decoration: BoxDecoration(border: last ? null : Border(bottom: BorderSide(color: p.border10))),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: 0.1)),
+                  child: BaseIcon('${goal['icon']}', key: ValueKey(goal['icon']), size: 16, color: color),
+                ),
+                SizedBox(width: space(2)),
+                Expanded(
+                  child: Text(
+                    '${goal['title'] ?? ''}',
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontFamily: kFontFamily, fontSize: 14, color: p.textOnMain10),
+                  ),
+                ),
+                SizedBox(width: space(2)),
+                Text('$progress%', style: PoolatoTypography.bodySmall.copyWith(color: color)),
+              ],
+            ),
+            SizedBox(height: space(2)),
+            GoalProgressBar(progress: progress, color: color, height: 6),
+            SizedBox(height: space(2)),
+            DefaultTextStyle(
+              style: PoolatoTypography.bodySmall,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('${formatGoalAmount(savings.goalSavedAmount(goal))} $currency',
+                      softWrap: false, style: TextStyle(color: p.textOnMain20)),
+                  SizedBox(width: space(2)),
+                  Text('${formatGoalAmount(goal['targetAmount'])} $currency',
+                      softWrap: false, style: TextStyle(color: p.textOnMain40)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

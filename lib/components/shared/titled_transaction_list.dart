@@ -45,6 +45,7 @@ class TitledTransactionList extends ConsumerStatefulWidget {
     this.headerBackground = '',
     this.corner,
     this.amount,
+    this.header,
   });
 
   final String title;
@@ -56,6 +57,10 @@ class TitledTransactionList extends ConsumerStatefulWidget {
   final String headerBackground;
   final Widget? corner;
   final Widget? amount;
+
+  /// The default slot: replaces the whole header (the most-spent widget's
+  /// category header).
+  final Widget? header;
 
   @override
   ConsumerState<TitledTransactionList> createState() => _TitledTransactionListState();
@@ -164,7 +169,7 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
       color: p.surfaceContainer,
       child: Column(
         children: [
-          _header(p, headerColor),
+          widget.header ?? _header(p, headerColor),
           Expanded(
             child: _groups.isEmpty
                 ? Center(
