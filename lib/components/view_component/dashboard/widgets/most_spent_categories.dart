@@ -170,15 +170,29 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
   }
 }
 
-/// The head category's transactions of the last 30 days, or one sub
-/// category's (picked in the subcategories sheet from the title).
+/// The head category's transactions of the period, or one sub category's
+/// (picked in the subcategories sheet from the title). Used by the most-spent
+/// widget and the transactions page's statistics.
 class CategoryTransactionsPage extends StatefulWidget {
-  const CategoryTransactionsPage({super.key, required this.headCategory, required this.transactions});
+  const CategoryTransactionsPage({
+    super.key,
+    required this.headCategory,
+    required this.transactions,
+    this.periodText = '30 روز گذشته',
+    this.totalTextOf,
+  });
 
   final _Rec headCategory;
 
   /// the head category's transactions
   final List<_Rec> transactions;
+
+  /// the period under the total (the transactions page: the filter's dates)
+  final String periodText;
+
+  /// The total line for the shown category and its transactions; the most
+  /// spent widget's (کل هزینه in the transactions' currency) by default.
+  final String Function(_Rec showingCategory, List<_Rec> transactions)? totalTextOf;
 
   @override
   State<CategoryTransactionsPage> createState() => _CategoryTransactionsPageState();
@@ -194,6 +208,7 @@ class _CategoryTransactionsPageState extends State<CategoryTransactionsPage> {
       : widget.transactions;
 
   String get _categoryTotalExpense {
+    if (widget.totalTextOf != null) return widget.totalTextOf!(_showingCategory, _showingTransactions);
     Object? currency;
     num sum = 0;
     for (final t in _showingTransactions) {
@@ -263,7 +278,7 @@ class _CategoryTransactionsPageState extends State<CategoryTransactionsPage> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(_categoryTotalExpense, key: const ValueKey('most-spent-total')),
-                      const Text('30 روز گذشته'),
+                      Text(widget.periodText),
                     ],
                   ),
                 ),

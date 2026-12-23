@@ -153,7 +153,7 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
     return showPoolatoSheet<void>(
       context,
       title: 'تمام ارزها',
-      builder: (context) => _AllCurrencies(balances: _currencyBalances(transactions)),
+      builder: (context) => AllCurrenciesBalances(balances: _currencyBalances(transactions)),
     );
   }
 
@@ -342,8 +342,9 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
   static Map<String, dynamic> _rec(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 }
 
-class _AllCurrencies extends StatelessWidget {
-  const _AllCurrencies({required this.balances});
+/// The "تمام ارزها" sheet content: each currency's income, expense and sum.
+class AllCurrenciesBalances extends StatelessWidget {
+  const AllCurrenciesBalances({super.key, required this.balances});
   final List<({String currency, num income, num expense, num balance})> balances;
 
   @override

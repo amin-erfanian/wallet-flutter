@@ -11,6 +11,9 @@ import '../components/single_instance/the_footer.dart';
 import '../modules/storage_manager/local_storage.dart';
 import '../router/config/route_names.dart';
 import '../services/payment_service.dart' as payment_service;
+import '../stores/category/category_notifier.dart';
+import '../stores/filter/filter_notifier.dart';
+import '../stores/resource/resource_notifier.dart';
 import '../stores/user/user_notifier.dart';
 import '../sync_service/sync_service.dart';
 import '../theme/poolato_colors.dart';
@@ -126,6 +129,19 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    // main.layout.vue watchers (immediate): new wallets and categories get
+    // checked in the transactions filter
+    ref.listen(resourceProvider.select((s) => s.allResources), (_, resources) {
+      // not during build: the filter store would change while widgets build
+      Future.microtask(() {
+        if (mounted) ref.read(filterProvider.notifier).syncWithResources(resources);
+      });
+    }, fireImmediately: true);
+    ref.listen(categoryProvider.select((s) => s.categories), (_, categories) {
+      Future.microtask(() {
+        if (mounted) ref.read(filterProvider.notifier).syncWithCategories(categories);
+      });
+    }, fireImmediately: true);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {

@@ -24,6 +24,8 @@ import '../../views/payment/payment_result_view.dart';
 import '../../views/tools/category/category_list.dart';
 import '../../views/tools/goals/goal_details.dart';
 import '../../views/tools/goals/goals.dart';
+import '../../views/tools/import_tx/import_tx.dart';
+import '../../views/transactions/transactions_view.dart';
 import '../../views/tools/palette/palette.dart';
 import '../../views/tools/resources/resources.dart';
 import '../../views/tools/settings/settings.dart';
@@ -46,6 +48,8 @@ void registerViews() {
     RouteNames.intro: (state) => const IntroView(),
     RouteNames.dashboard: (state) => const DashboardView(),
     RouteNames.dashboardSettings: (state) => const DashboardSettingsView(),
+    RouteNames.transactions: transactionsViewFor,
+    RouteNames.importTx: (state) => const ImportTxView(),
     RouteNames.palette: (state) => const PaletteView(),
     RouteNames.settings: (state) => const SettingsView(),
     RouteNames.resources: (state) => const ResourcesView(),

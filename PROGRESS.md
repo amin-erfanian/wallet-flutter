@@ -174,7 +174,18 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [ ] user test + APK
 - Still open from Phase 3: pull-to-refresh in the main layout.
 
-## Phases 7–15
+## Phase 7: transactions view (written in session 6, client 1.25.2; not yet tested)
+- [x] `stores/filter/filter_notifier.dart` (`filterProvider`): the Pinia state as a Map, persisted to localStorage `filter` (pinia-plugin-persistedstate), started over when `version` isn't 3 (App.vue). Every action; `currentDateRange()`; `patchFilter` (the sheet's v-model edits), `ensureDates` (the sheet's immediate watcher), `lastSalaryChanged`, `resetToMonthlyIfNeeded` (checkFilterType), `switchPeriodType` also sets the date. `PeriodStore` = what the period strip moves (the budget filter implements it in Phase 8). `budgetFilter` kept in the state like the JS.
+- [x] `stores/transaction/transaction_filter_getters.dart`: `filterTransactions` / `filteredTransactionsProvider`, `groupTransactionsByDate`, `transactionTotalReportOf` / `transactionTotalReportProvider`, `lastSalaryTransactionProvider`.
+- [x] main layout: `syncWithResources` / `syncWithCategories` on every wallet/category change (deferred out of build) — the Phase 3 "filter sync" item.
+- [x] components: `common/base/base_tab.dart`, `transactions/filter/periodic_filter_component.dart` (+ `periodDateIndication`), `transactions/filter/transaction_filters_component.dart` (`showTransactionFilters`; start day, custom range, period types (Plus except monthly), wallets / head categories / types), `utilities/number_to_persian_ordinal.dart`. `AllCurrenciesBalances` (titled list) made public; `CategoryTransactionsPage` takes `periodText` / `totalTextOf`.
+- [x] `views/transactions/transactions_view.dart` (registered via `transactionsViewFor`, ?displayType=): list (5 days at a time, day balance with transfers' wallet change, (جزییات) per currency), statistics (fl_chart bar + doughnut 300px high, select expense/income, swipe-left hides a category, tap → category transactions with the filter's dates), search (400ms debounce), menu. Helpers `transferBalanceChange`, `currencyBalancesOf`, `groupByCategory`.
+- [x] `views/transactions/exporter.dart` + `modules/transaction_exporter/transaction_exporter.dart` (XLSX via `excel`, PDF via `pdf` with IranYekan, saved under documents/backup and shared with `share_plus`; `restoreFromXLSX`).
+- [x] `views/tools/import_tx/` `import_tx.dart` (registered; template shared from assets; `file_picker`; `checkImportRows`; creates missing categories; offers the statement مغایرت‌گیری), `tx_bottom_sheet.dart`, `transaction.dart`.
+- [x] tests: `test/views/transactions_test.dart` (ordinals, filtering, grouping/report/transfer changes, period texts, filter store dates/shift/persist/version reset/wallet sync, import row checks, the page in both modes + the filter icon). check-fa clean.
+- [ ] user test + APK. Check on a device: the charts' look, export + share, the file picker, the PDF's Persian text shaping.
+
+## Phases 8–15
 Not started. See MIGRATION_PLAN.md.
 
 Upstream changes from the 1.25.2 pull (session 6) that land in them (port the new versions directly):
@@ -185,7 +196,6 @@ Upstream changes from the 1.25.2 pull (session 6) that land in them (port the ne
 - Phase 11: notes redesigned (`note-detail-sheet`, `note-form-sheet`, per-note reminders, priority selection; add-note / edit-note / note-status-switch deleted), `sync-service/notes.js`; small changes to check.vue and due-elements.vue.
 - Phase 12: assets page rewritten (shared header, summary card, `constants/asset-sort.js` + drag sort, assets store sort).
 - Phase 13: tx-messages-list and messages/info.vue small changes.
-- Phase 7: import-tx page title reworded.
 - **New feature from the 1.24.7 pull: financial goals (اهداف مالی)**. Port it after Phase 5 (it needs resources, assets and transactions): `views/tools/goals/*` (goals, goal-details, add-goal, goal-entry-form, goal-item, goal-progress-ring, goal-source-sheet, goal-delete-button), `stores/goal`, `services/goal.service.js`, `schemas/goal(-entry)-schema.js`, `indexDB/goals.js` + `goal-entries.js`, `sync-service/goals.js` + `goal-entries.js` (register as group 1 `goals` / `goalEntries` + reloads), `composables/useGoalSavings`, `utilities/goal.utilities.js`. The routes, the tile, the icons and the DB tables already exist.
 
 Upstream changes from the 1.24.3 pull that land in them (port the new versions directly):
