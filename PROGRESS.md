@@ -153,6 +153,16 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] check-fa (7 flags, all false positives: template text split around interpolations, and the "بستن" semantics labels)
 - [x] Phase 5 APK build
 
+## Goals (financial goals, اهداف مالی) — written in session 6 (client 1.25.2), not yet tested
+- [x] data: `constants/goal_sort.dart` (generated style), `services/goal_service.dart` (SILENT), `schemas/goal_schema.dart` (`validateGoal` / `validateGoalEntry`, yup messages incl. yup defaults), `index_db/goals.dart` (goals + goal-entries helpers), `stores/goal/` (`goalProvider`; `activeGoals` by date or custom index, `goalById`, `activeGoalEntries`, `entriesOfGoal`; create / edit / reorder (only moved goals get a lastModified) / delete (soft, cascades to its entries) / entries CRUD; sort mode in localStorage `goal-sort-mode`), `sync_service/goals.dart` (`goalsInitialSync`, `goalEntriesInitialSync`; an unreachable server is skipped, not a failure), registered in app.dart as group 1 `goals` / `goalEntries` + reloads.
+- [x] `utilities/goal_utilities.dart` (progress, remaining days, deadline texts, entry titles, `formatEntryTime`; `goalEntrySet` / `goalEntryUnset` = GOAL_ENTRY_TYPES), `composables/use_goal_savings.dart` (`goalSavingsProvider` → `GoalSavings`: sourceDetails, valueInCurrency, goalSources (stable sort, legend colours), goalSavedAmount, goalProgress, setAsideFrom, freeAmount). `goalDateComparable` in goal_state = jalaaliDateToComparable that returns null where JS gets NaN.
+- [x] screens (`views/tools/goals/`): `goals.dart` (summary: total in main currency, active count, average progress; sort menu + FLIP; drag in custom mode; هدف جدید), `goal_item.dart` (+ `GoalProgressBar`, `formatGoalAmount`), `goal_progress_ring.dart` (CustomPaint), `add_goal.dart` (`showAddGoal` → `AddGoalResult`; `padGoalDate`), `goal_details.dart` (`GoalDetailsView(goalId)`; keeps showing the goal while its edit sheet deletes it, leaves when a sync deletes it), `goal_entry_form.dart` (`showGoalEntryForm`; limit frozen while the button animates), `goal_source_sheet.dart` (`showGoalSourceSheet`), `goal_delete_button.dart`. Routes `goals` and `goal-details` registered in views.dart.
+- Waiting on later phases:
+  - **Phase 12 (assets)**: `goalAssetsProvider` (= assetsStore.myAssets, give it the sorted assets for the sheet) and `goalAssetsEnabledProvider` (true) in `use_goal_savings.dart`; until then only wallets can be set aside.
+  - **Phase 6 (dashboard)**: the `goals` widget (`components/view-component/dashboard/widgets/goals.vue`).
+- [x] tests: `test/views/goals_test.dart` (utilities, schema messages, store sort/reorder/edit, savings maths + delete cascade, goals page add flow, entry form limit + save). check-fa clean.
+- [ ] user test + APK
+
 ## Phases 6–15
 Not started. See MIGRATION_PLAN.md.
 

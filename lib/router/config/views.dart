@@ -20,6 +20,8 @@ import '../../views/intro/intro_view.dart';
 import '../../views/lock_view.dart';
 import '../../views/payment/payment_result_view.dart';
 import '../../views/tools/category/category_list.dart';
+import '../../views/tools/goals/goal_details.dart';
+import '../../views/tools/goals/goals.dart';
 import '../../views/tools/palette/palette.dart';
 import '../../views/tools/resources/resources.dart';
 import '../../views/tools/settings/settings.dart';
@@ -55,6 +57,8 @@ void registerViews() {
     RouteNames.account: (state) => const AccountView(),
     RouteNames.editProfile: (state) => const EditProfileView(),
     RouteNames.premium: (state) => const PremiumView(),
+    RouteNames.goals: (state) => const GoalsView(),
+    RouteNames.goalDetails: (state) => GoalDetailsView(goalId: state.pathParameters['id'] ?? ''),
     RouteNames.passcode: (state) => const PasscodeView(),
     RouteNames.paymentSuccess: (state) => const PaymentResultView(success: true),
     RouteNames.paymentFailed: (state) => const PaymentResultView(success: false),

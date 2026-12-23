@@ -18,7 +18,9 @@ import 'router/router.dart';
 import 'stores/application/application_notifier.dart';
 import 'stores/user/user_notifier.dart';
 import 'stores/category/category_notifier.dart';
+import 'stores/goal/goal_notifier.dart';
 import 'sync_service/categories.dart';
+import 'sync_service/goals.dart';
 import 'sync_service/resources.dart';
 import 'sync_service/transactions.dart';
 import 'stores/transaction/transaction_notifier.dart';
@@ -59,6 +61,10 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group1['categories'] = () => categoriesInitialSync(widget.container);
     SyncRegistry.reloads['resources'] = () => widget.container.read(resourceProvider.notifier).getResourceList();
     SyncRegistry.reloads['categories'] = () => widget.container.read(categoryProvider.notifier).getCategories();
+    SyncRegistry.group1['goals'] = () => goalsInitialSync(widget.container);
+    SyncRegistry.group1['goalEntries'] = () => goalEntriesInitialSync(widget.container);
+    SyncRegistry.reloads['goals'] = () => widget.container.read(goalProvider.notifier).loadGoals();
+    SyncRegistry.reloads['goalEntries'] = () => widget.container.read(goalProvider.notifier).loadGoalEntries();
     // group 2: transactionSync() (weight 45)
     SyncRegistry.group2['transactions'] = () => transactionsInitialSync(widget.container);
     SyncRegistry.reloads['transactions'] =
