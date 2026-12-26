@@ -23,6 +23,13 @@ import 'stores/goal/goal_notifier.dart';
 import 'sync_service/budgets.dart';
 import 'sync_service/categories.dart';
 import 'sync_service/goals.dart';
+import 'sync_service/loans.dart';
+import 'services/notification_service.dart';
+import 'services/reminder_scheduler.dart';
+import 'stores/loan/loan_notifier.dart';
+import 'stores/notifications/notifications_notifier.dart';
+import 'stores/reminder/reminder_notifier.dart';
+import 'views/tools/settings/settings.dart' show SettingsHooks;
 import 'sync_service/resources.dart';
 import 'sync_service/transactions.dart';
 import 'stores/transaction/transaction_notifier.dart';
@@ -74,8 +81,14 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group2['transactions'] = () => transactionsInitialSync(widget.container);
     SyncRegistry.reloads['transactions'] =
         () => widget.container.read(transactionProvider.notifier).getTransactionList();
+    // group 1: loanSync(), reminderSync() (Phase 9)
+    SyncRegistry.group1['loans'] = () => loansInitialSync(widget.container);
+    SyncRegistry.group1['reminders'] = () => remindersInitialSync(widget.container);
+    SyncRegistry.reloads['loans'] = () => widget.container.read(loanProvider.notifier).getLoans();
+    SyncRegistry.reloads['reminders'] = () => widget.container.read(reminderProvider.notifier).loadReminders();
     _registerBalanceHooks();
     _registerTransactionHooks();
+    _registerReminderHooks();
     // App.vue: eventBus.subscribeOn('PREMIUM_PURCHASE', messageTitle => open the paywall)
     _premiumSubscription = eventBus.subscribeOn(AppEvents.premiumPurchase, (messageTitle) {
       _router.pushNamed(
@@ -86,6 +99,49 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   }
 
   EventSubscription? _premiumSubscription;
+
+  /// Phase 9: notifications and reminders (App.vue's
+  /// notificationsStore.initialize() + reminderStore.initialize(), and
+  /// onAppResume on coming back), the daily reminder of the settings and the
+  /// budget warnings.
+  void _registerReminderHooks() {
+    ReminderSchedulerHooks.container = widget.container;
+    ReminderSchedulerHooks.reloadReminders = () => widget.container.read(reminderProvider.notifier).loadReminders();
+    // a tapped notification opens its item's page
+    NotificationService.onRoute = (route) => _router.push(route);
+    BudgetNotifier.createNotification = (ref, {required title, required body}) {
+      notificationsStore.createNotification(title: title, body: body).catchError((_) {});
+    };
+    SettingsHooks.toggleReminder = (type, enabled) async {
+      if (type != 'daily') return enabled;
+      try {
+        if (enabled) {
+          final granted = await notificationsStore.requestNotificationPermissions();
+          if (!granted) return false;
+          final reminders = widget.container.read(userProvider).data['reminders'];
+          final time = reminders is Map && reminders['daily'] is Map ? (reminders['daily'] as Map)['time'] : null;
+          int read(String key) => time is Map && time[key] is num ? (time[key] as num).toInt() : 0;
+          await notificationsStore.scheduleDailyTransactionReminder(read('hour'), read('minute'));
+          return true;
+        }
+        await notificationsStore.cancelNotification(dailyTransactionReminderId);
+        return false;
+      } catch (error, stack) {
+        reportError(error, stackTrace: stack, context: {'where': 'Failed to toggle daily notification'});
+        return false;
+      }
+    };
+    SettingsHooks.rescheduleDaily = (hour, minute) => notificationsStore.scheduleDailyTransactionReminder(hour, minute);
+
+    Future.microtask(() async {
+      try {
+        await notificationsStore.initialize();
+        await widget.container.read(reminderProvider.notifier).initialize();
+      } catch (error, stack) {
+        reportError(error, stackTrace: stack, context: {'where': '[App] Failed to initialize notifications'});
+      }
+    });
+  }
 
   /// What the transaction store does for earlier phases' stores and screens.
   void _registerTransactionHooks() {
@@ -150,6 +206,10 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // the permission may have changed, and the window moved ahead
+    if (state == AppLifecycleState.resumed) {
+      widget.container.read(reminderProvider.notifier).onAppResume().catchError((_) {});
+    }
     // Passcode lock: lock again when the app goes to the background.
     // (not for the system biometric prompt, which some devices report as paused)
     if (state == AppLifecycleState.paused && !biometricPromptActive) {

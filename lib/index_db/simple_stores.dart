@@ -1,5 +1,5 @@
 // Ports of the plain IndexedDB helper files (same function names):
-// resources.js, categories.js, contacts.js, debts.js, loans.js, notes.js,
+// resources.js, categories.js, contacts.js, debts.js, notes.js,
 // currency.js, assets-value.js, custom-assets-value.js, draft-transactions.js,
 // processed-sms.js. Records are Maps exactly like the JS objects.
 import 'database_provider.dart';
@@ -75,18 +75,7 @@ Future<Rec> idbUpdateDebt(Rec debt) async {
 }
 Future<void> idbDeleteDebt(String debtId) => dbPromise.deleteRecord('debts', debtId);
 
-// ---------- loans.js ----------
-Future<Rec?> idbGetLoanById(String? loanId) => dbPromise.getRecord('loans', loanId);
-Future<List<Rec>> idbGetLoans() => dbPromise.getAllRecords('loans');
-Future<Rec> idbStoreLoan(Rec loan) async {
-  await dbPromise.putRecord('loans', loan);
-  return loan;
-}
-Future<Rec> idbUpdateLoan(Rec loan) async {
-  await dbPromise.putRecord('loans', loan);
-  return loan;
-}
-Future<void> idbDeleteLoan(String loanId) => dbPromise.deleteRecord('loans', loanId);
+// loans.js: index_db/loans.dart
 
 // ---------- notes.js ----------
 Future<Rec?> idbGetNoteById(String? noteId) => dbPromise.getRecord('notes', noteId);

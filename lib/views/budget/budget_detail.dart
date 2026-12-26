@@ -5,14 +5,13 @@
 // spent amount is made of, by day; tapping one opens it for editing.
 // Spent and limit are shown in the main unit when the budget is in the other
 // one of toman and rial (each transaction first in the budget's).
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../components/common/base/base_icon.dart';
 import '../../components/common/base/base_return_header.dart';
+import '../../components/shared/summary_ring.dart';
 import '../../components/shared/titled_transaction_list.dart';
 import '../../composables/use_main_currency.dart';
 import '../../router/config/route_names.dart';
@@ -208,39 +207,12 @@ class _BudgetDetailViewState extends ConsumerState<BudgetDetailView> {
                 ),
               ),
               SizedBox(width: space(4)),
-              Semantics(
-                image: true,
-                label: '$percent درصد از بودجه خرج شده',
-                child: SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: CustomPaint(
-                    painter: _RingPainter(
-                      fraction: math.min(percent, 100) / 100,
-                      color: isOver ? p.error : p.success,
-                      track: p.surfaceContainer,
-                    ),
-                    child: Center(
-                      child: Container(
-                        width: 56,
-                        height: 56,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: p['primary-container']),
-                        child: Text(
-                          '$percent٪',
-                          key: const ValueKey('budget-detail-percent'),
-                          style: TextStyle(
-                            fontFamily: kFontFamily,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            height: 20 / 15,
-                            color: p.onSurface,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              SummaryRing(
+                percent: percent,
+                color: isOver ? p.error : p.success,
+                holeColor: p['primary-container'],
+                percentFontSize: 15,
+                semanticsLabel: '$percent درصد از بودجه خرج شده',
               ),
             ],
           ),
@@ -261,25 +233,4 @@ class _BudgetDetailViewState extends ConsumerState<BudgetDetailView> {
       ),
     );
   }
-}
-
-/// conic-gradient(color 0 percent, track percent 100%): a filled pie from the
-/// top, clockwise, under the ring's inner circle.
-class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.fraction, required this.color, required this.track});
-  final double fraction;
-  final Color color;
-  final Color track;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawOval(rect, Paint()..color = track);
-    if (fraction > 0) {
-      canvas.drawArc(rect, -math.pi / 2, 2 * math.pi * fraction, true, Paint()..color = color);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter old) => old.fraction != fraction || old.color != color || old.track != track;
 }

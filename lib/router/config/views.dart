@@ -28,6 +28,8 @@ import '../../views/tools/category/category_list.dart';
 import '../../views/tools/goals/goal_details.dart';
 import '../../views/tools/goals/goals.dart';
 import '../../views/tools/import_tx/import_tx.dart';
+import '../../views/tools/loan/loan.dart';
+import '../../views/tools/loan/loan_detail.dart';
 import '../../views/transactions/transactions_view.dart';
 import '../../views/tools/palette/palette.dart';
 import '../../views/tools/resources/resource_detail.dart';
@@ -76,6 +78,8 @@ void registerViews() {
     RouteNames.goals: (state) => const GoalsView(),
     RouteNames.goalDetails: (state) => GoalDetailsView(goalId: state.pathParameters['id'] ?? ''),
     RouteNames.passcode: (state) => const PasscodeView(),
+    RouteNames.loan: (state) => LoanView(displayType: state.uri.queryParameters['displayType']),
+    RouteNames.loanDetail: (state) => LoanDetailView(loanId: state.pathParameters['id'] ?? ''),
     RouteNames.paymentSuccess: (state) => const PaymentResultView(success: true),
     RouteNames.paymentFailed: (state) => const PaymentResultView(success: false),
   });

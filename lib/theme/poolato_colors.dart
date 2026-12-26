@@ -56,6 +56,11 @@ class PoolatoColors extends ThemeExtension<PoolatoColors> {
       (isDark ? notePriorityDark : notePriorityLight)[name] ??
       (isDark ? notePriorityDark : notePriorityLight)['none']!;
 
+  /// `var(--icon-color-<name>, var(--palette-primary))`: an icon colour, the
+  /// primary for a missing or unknown name.
+  Color iconOrPrimary(Object? name) =>
+      name is String && (iconColors.containsKey(name) || name == 'bank') ? icon(name) : primary;
+
   /// `--check-badge-<name>` (e.g. `bounced-bg`, `income-fg`).
   Color checkBadge(String name) =>
       (isDark ? checkBadgeDark : checkBadgeLight)[name] ??
