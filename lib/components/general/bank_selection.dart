@@ -1,7 +1,9 @@
-// Port of components/general/bank-selection.vue: a full-height sheet listing
-// the banks with a search (500ms debounce, Persian or English name).
+// Port of components/general/bank-selection.vue (2.0 restyle): a 95% sheet
+// that picks a bank (or several, e.g. the checks filter), like the currency
+// sheet: outlined rows with the logo, Persian + English names and a check.
+// Search: 300ms debounce, Persian name or English name (any case).
 // Single select closes with [bank] at once; [multiSelect] toggles banks (up
-// to [selectionLimit]) and closes with them on تایید.
+// to [selectionLimit]) and closes with them on تایید (n).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -10,10 +12,11 @@ import '../../constants/banks.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
 import '../../utilities/bank_logo_utilities.dart';
+import '../../utilities/js_values.dart';
 import '../common/base/base_bottom_sheet.dart';
 import '../common/base/base_button.dart';
 import '../common/base/base_icon.dart';
-import '../common/base/base_text_input.dart';
+import '../common/base/base_text_input_new.dart';
 
 Future<List<Map<String, dynamic>>?> showBankSelection(
   BuildContext context, {
@@ -23,8 +26,9 @@ Future<List<Map<String, dynamic>>?> showBankSelection(
 }) {
   return showPoolatoSheet<List<Map<String, dynamic>>>(
     context,
-    size: const SheetSize.full(),
-    title: 'انتخاب بانک',
+    size: const SheetSize.percent(95),
+    mutedHandle: true,
+    backgroundColor: context.palette.surfaceContainer,
     builder: (_) => BankSelection(
       selectedBanks: selectedBanks,
       multiSelect: multiSelect,
@@ -75,15 +79,18 @@ class _BankSelectionState extends State<BankSelection> {
     ]);
   }
 
-  void _onSearch(String query) {
-    setState(() => _searchTerm = query);
+  void _onSearch(String value) {
+    setState(() => _searchTerm = value);
+    final query = value.trim();
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 500), () {
+    _debounce = Timer(const Duration(milliseconds: 300), () {
       if (!mounted) return;
       setState(() {
         _searchedBanks = [
           for (final bank in BANKS)
-            if ('${bank['nameFA']}'.contains(query) || '${bank['nameEN']}'.contains(query)) bank,
+            if ('${bank['nameFA']}'.contains(query) ||
+                '${bank['nameEN']}'.toLowerCase().contains(query.toLowerCase()))
+              bank,
         ];
       });
     });
@@ -95,110 +102,145 @@ class _BankSelectionState extends State<BankSelection> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: space(4), horizontal: space(8)),
-            child: Container(
-              padding: EdgeInsets.symmetric(vertical: space(1), horizontal: space(3)),
-              decoration: BoxDecoration(
-                border: Border.all(color: p.border10),
-                borderRadius: BorderRadius.circular(space(4)),
-              ),
-              child: BaseTextInput(
-                key: const ValueKey('input-search'),
-                placeholder: 'جستجو',
-                prependIcon: 'search',
-                value: _searchTerm,
-                onChanged: _onSearch,
-              ),
-            ),
+  Widget _bank(PoolatoColors p, Map<String, dynamic> bank) {
+    final checked = _isBankSelected(bank['key']);
+    final showCheck = widget.multiSelect || checked;
+    return Semantics(
+      button: true,
+      toggled: widget.multiSelect ? checked : null,
+      child: GestureDetector(
+        key: ValueKey('bank-${bank['key']}'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _handleBankClick(bank),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.ease,
+          constraints: const BoxConstraints(minHeight: 56),
+          padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(3.5)),
+          decoration: BoxDecoration(
+            color: checked ? p['primary-container'] : Colors.transparent,
+            border: Border.all(color: checked ? p.primary : p['surface-outline-variant']),
+            borderRadius: BorderRadius.circular(Radii.r3x),
           ),
-          Expanded(
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: ListView.separated(
-                padding: EdgeInsets.zero,
-                itemCount: _searchedBanks.length,
-                separatorBuilder: (_, _) => SizedBox(height: space(2)),
-                itemBuilder: (context, index) => _item(p, _searchedBanks[index]),
+          child: Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: p['bank-icon-background']),
+                // a few banks have no logo file yet: show a card instead
+                child: Builder(builder: (_) {
+                  final logo = getBankLogoIcon(bank);
+                  return logo != null && logo.isNotEmpty
+                      ? BaseIcon(logo, size: 26)
+                      : BaseIcon('credit-card', size: 26, color: p.onSurface);
+                }),
               ),
-            ),
+              SizedBox(width: space(3)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${bank['nameFA']}', style: PoolatoTypography.vLabelLarge.copyWith(color: p.onSurface)),
+                    if (jsTruthy(bank['nameEN']))
+                      Text(
+                        '${bank['nameEN']}',
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant),
+                      ),
+                  ],
+                ),
+              ),
+              if (showCheck) ...[
+                SizedBox(width: space(3)),
+                // multi-select: an empty circle until picked; single: shown on
+                // the current bank only
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  curve: Curves.ease,
+                  width: 24,
+                  height: 24,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: checked ? p.primary : null,
+                    border: Border.all(color: checked ? p.primary : p['surface-outline-variant'], width: 2),
+                  ),
+                  // --palette-on-primary isn't defined upstream, so the tick inherits on-surface
+                  child: BaseIcon('tick', size: 14, color: checked ? p.onSurface : Colors.transparent),
+                ),
+              ],
+            ],
           ),
-          if (widget.multiSelect)
-            Padding(
-              padding: EdgeInsets.fromLTRB(space(6), space(4), space(6), space(8)),
-              child: BaseButton(
-                isBlock: true,
-                disabled: _selectedBankKeys.isEmpty,
-                onPressed: _confirmSelection,
-                child: const Text('تایید'),
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _item(PoolatoColors p, Map<String, dynamic> bank) {
-    final selected = _isBankSelected(bank['key']);
-    return GestureDetector(
-      key: ValueKey('bank-${bank['key']}'),
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _handleBankClick(bank),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: EdgeInsets.symmetric(vertical: space(3), horizontal: space(6)),
-        decoration: BoxDecoration(
-          color: p.surfaceContainer,
-          border: Border.all(width: 2, color: selected ? p.secondary : const Color(0x00000000)),
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: p['bank-icon-background']),
-                    // a few banks have no logo file yet: show a card instead
-                    child: BaseIcon(
-                      getBankLogoIcon(bank).isNotEmpty ? getBankLogoIcon(bank) : 'credit-card',
-                      size: 26,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final count = _selectedBankKeys.length;
+    return Container(
+      color: p.surfaceContainer,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(space(5), space(6), space(5), 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  widget.multiSelect ? 'انتخاب بانک‌ها' : 'انتخاب بانک',
+                  style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface),
+                ),
+                SizedBox(height: space(4)),
+                BaseTextInputNew(
+                  name: 'search',
+                  value: _searchTerm,
+                  placeholder: 'جستجو در بانک‌ها',
+                  prependIcon: 'search.outline',
+                  clearable: true,
+                  onChanged: _onSearch,
+                ),
+                SizedBox(height: space(4)),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _searchedBanks.isEmpty
+                ? Padding(
+                    padding: EdgeInsets.symmetric(vertical: space(6)),
                     child: Text(
-                      '${bank['nameFA']}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: PoolatoTypography.titleSmall.copyWith(color: p.textOnMain10),
+                      'بانکی پیدا نشد',
+                      textAlign: TextAlign.center,
+                      style: PoolatoTypography.bodyMedium.copyWith(color: p.onSurfaceVariant),
                     ),
+                  )
+                : ListView.separated(
+                    padding: EdgeInsets.fromLTRB(space(5), 0, space(5), widget.multiSelect ? 0 : space(8)),
+                    itemCount: _searchedBanks.length,
+                    separatorBuilder: (_, _) => SizedBox(height: space(2)),
+                    itemBuilder: (_, i) => _bank(p, _searchedBanks[i]),
                   ),
-                ],
+          ),
+          if (widget.multiSelect)
+            Container(
+              color: p.surfaceContainer,
+              padding: EdgeInsets.fromLTRB(space(5), space(3), space(5), space(8)),
+              child: BaseButton(
+                key: const ValueKey('banks-confirm'),
+                isBlock: true,
+                disabled: count == 0,
+                onPressed: _confirmSelection,
+                child: Text(count > 0 ? 'تایید ($count)' : 'تایید'),
               ),
             ),
-            SizedBox(width: space(8)),
-            if (!widget.multiSelect) BaseIcon('arrow-left', size: 20, color: p['icon-muted']),
-            if (widget.multiSelect && selected)
-              Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: p.secondary),
-                child: const BaseIcon('tick', size: 16, color: Color(0xFFFAFAFA)),
-              ),
-          ],
-        ),
+        ],
       ),
     );
   }

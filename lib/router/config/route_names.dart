@@ -11,9 +11,11 @@ class RouteNames {
   // main layout
   static const dashboard = 'dashboard';
   static const dashboardSettings = 'dashboard-settings';
+  static const quickAccessSettings = 'quick-access-settings';
   static const transactions = 'transactions';
   static const txMessagesList = 'tx-messages-list';
   static const budget = 'budget';
+  static const budgetDetail = 'budget-detail';
   static const due = 'due';
   static const tools = 'tools';
   static const account = 'account';
@@ -28,6 +30,7 @@ class RouteNames {
   static const cloud = 'cloud';
   static const palette = 'palette';
   static const resources = 'resources';
+  static const resourceDetail = 'resource-detail';
   static const notes = 'notes';
   static const goals = 'goals';
   static const goalDetails = 'goal-details';
@@ -36,12 +39,15 @@ class RouteNames {
   static const importTx = 'import-tx';
   static const support = 'support';
   static const assets = 'assets';
+  static const assetDetail = 'asset-detail';
   static const currency = 'currency';
   static const contacts = 'contacts';
   static const debt = 'debt';
+  static const debtContact = 'debt-contact';
   static const guides = 'guides';
   static const passcode = 'passcode';
   static const check = 'check';
+  static const checkDetail = 'check-detail';
 
   // no layout
   static const lock = 'lock';

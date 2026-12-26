@@ -19,8 +19,8 @@ import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/get_formatted_date.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
-import '../common/base/base_bottom_sheet.dart';
 import '../common/base/base_icon.dart';
+import 'day_currencies_sheet.dart';
 import '../view_component/transactions/edit_transaction/edit_transaction.dart';
 import '../view_component/transactions/transaction_detailed_component.dart';
 
@@ -46,6 +46,8 @@ class TitledTransactionList extends ConsumerStatefulWidget {
     this.corner,
     this.amount,
     this.header,
+    this.backgroundColor,
+    this.contentPadding,
   });
 
   final String title;
@@ -61,6 +63,13 @@ class TitledTransactionList extends ConsumerStatefulWidget {
   /// The default slot: replaces the whole header (the most-spent widget's
   /// category header).
   final Widget? header;
+
+  /// The page's background under the day cards (the detail pages use
+  /// surface; the empty state is then transparent too).
+  final Color? backgroundColor;
+
+  /// The list's padding (.transactions__content), vertical space(2) by default.
+  final EdgeInsets? contentPadding;
 
   @override
   ConsumerState<TitledTransactionList> createState() => _TitledTransactionListState();
@@ -127,13 +136,16 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
     return balance;
   }
 
-  static List<({String currency, num income, num expense, num balance})> _currencyBalances(
-      List<Map<String, dynamic>> transactions) {
+  // Group transactions by currency; toman and rial count as the main one
+  // of the two, in its unit
+  static List<CurrencyBalance> _currencyBalances(MainCurrency main, List<Map<String, dynamic>> transactions) {
     final groups = <String, ({num income, num expense})>{};
     for (final t in transactions) {
-      final currency = '${(t['resource'] as Map?)?['currency']}';
+      final shown = main.toMainUnit(t['amount'], (t['resource'] as Map?)?['currency']);
+      final currency = '${shown.currency}';
       final g = groups[currency] ?? (income: 0, expense: 0);
-      final amount = jsNumber(t['amount']);
+      final n = jsNumber(shown.amount);
+      final amount = n.isNaN ? 0 : n;
       groups[currency] = (
         income: g.income + (t['type'] == 'income' ? amount : 0),
         expense: g.expense + (t['type'] == 'expense' ? amount : 0),
@@ -149,13 +161,8 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
     });
   }
 
-  Future<void> _showAllCurrencies(List<Map<String, dynamic>> transactions) {
-    return showPoolatoSheet<void>(
-      context,
-      title: 'تمام ارزها',
-      builder: (context) => AllCurrenciesBalances(balances: _currencyBalances(transactions)),
-    );
-  }
+  Future<void> _showAllCurrencies(MainCurrency main, List<Map<String, dynamic>> transactions) =>
+      showDayCurrenciesSheet(context, _currencyBalances(main, transactions));
 
   @override
   Widget build(BuildContext context) {
@@ -166,7 +173,7 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
     final visible = _groups.take(_currentIndex + _batchSize).toList();
 
     return ColoredBox(
-      color: p.surfaceContainer,
+      color: widget.backgroundColor ?? p.surfaceContainer,
       child: Column(
         children: [
           widget.header ?? _header(p, headerColor),
@@ -177,10 +184,10 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
                         style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
                   )
                 : ColoredBox(
-                    color: p.surface,
+                    color: widget.backgroundColor ?? p.surface,
                     child: ListView.separated(
                       key: const ValueKey('titled-transaction-list'),
-                      padding: EdgeInsets.symmetric(vertical: space(2)),
+                      padding: widget.contentPadding ?? EdgeInsets.symmetric(vertical: space(2)),
                       itemCount: visible.length + (_hasMoreGroups ? 1 : 0),
                       separatorBuilder: (_, _) => SizedBox(height: space(2)),
                       itemBuilder: (context, index) {
@@ -289,12 +296,12 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
                       if (balance < 0) const TextSpan(text: '-', style: signStyle),
                       if (balance > 0) const TextSpan(text: '+', style: signStyle),
                       TextSpan(text: ' ${main.mainCurrency?['name'] ?? ''}'),
-                      if (_currencyBalances(group.transactions).length > 1)
+                      if (_currencyBalances(main, group.transactions).length > 1)
                         WidgetSpan(
                           alignment: PlaceholderAlignment.middle,
                           child: GestureDetector(
                             key: ValueKey('day-details-${group.date}'),
-                            onTap: () => _showAllCurrencies(group.transactions),
+                            onTap: () => _showAllCurrencies(main, group.transactions),
                             child: Text(
                               ' (جزییات)',
                               style: TextStyle(
@@ -340,60 +347,4 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
   }
 
   static Map<String, dynamic> _rec(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
-}
-
-/// The "تمام ارزها" sheet content: each currency's income, expense and sum.
-class AllCurrenciesBalances extends StatelessWidget {
-  const AllCurrenciesBalances({super.key, required this.balances});
-  final List<({String currency, num income, num expense, num balance})> balances;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final large = PoolatoTypography.bodyLarge.copyWith(fontWeight: FontWeight.w600, color: p.textOnMain10);
-    final small = PoolatoTypography.bodySmall;
-    return Padding(
-      padding: EdgeInsets.all(space(4)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final b in balances)
-            Container(
-              padding: EdgeInsets.symmetric(vertical: space(3)),
-              decoration: BoxDecoration(
-                border: b == balances.last ? null : Border(bottom: BorderSide(color: p.border10)),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(b.currency, style: large),
-                        SizedBox(height: space(1)),
-                        Text('درآمد: ${formatNumberWithCommas(jsNum(b.income))}', style: small.copyWith(color: p.success)),
-                        SizedBox(height: space(0.5)),
-                        Text('خرج: ${formatNumberWithCommas(jsNum(b.expense))}', style: small.copyWith(color: p.error)),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text('مجموع',
-                          style: small.copyWith(fontWeight: FontWeight.w500, color: p.textOnMain20)),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${formatNumberWithCommas(jsNum(b.balance.abs()))}${b.balance < 0 ? '-' : b.balance > 0 ? '+' : ''}',
-                        style: large.copyWith(color: b.balance >= 0 ? p.success : p.error),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }

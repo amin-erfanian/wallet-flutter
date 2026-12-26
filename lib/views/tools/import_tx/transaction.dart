@@ -2,14 +2,18 @@
 // file. Vue quirk kept: the icon's background is --icon-color-<the icon's
 // name> (so mostly the primary colour).
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../composables/use_main_currency.dart';
 
 import '../../../components/common/base/base_icon.dart';
 import '../../../theme/palette_tokens.dart' show iconColors;
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
+import '../../../utilities/js_values.dart';
 
-class ImportTransaction extends StatelessWidget {
+class ImportTransaction extends ConsumerWidget {
   const ImportTransaction({
     super.key,
     required this.category,
@@ -34,8 +38,13 @@ class ImportTransaction extends StatelessWidget {
   final String description;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    // saved in its wallet's unit, shown like everywhere in the main one of
+    // toman and rial
+    final shownUnit = ref.watch(mainCurrencyProvider).toMainUnit(amount, currency);
+    final shownNumber = jsNumber(shownUnit.amount);
+    final shownAmount = jsNum(jsRound((shownNumber.isNaN ? 0 : shownNumber) * 100) / 100);
     final iconName = category['icon'];
     final background = iconColors[iconName] ?? p.primary;
     final subName = subCategory?['name'];
@@ -93,12 +102,13 @@ class ImportTransaction extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${formatNumberWithCommas(amount)}${type == 'expense' ? '-' : ''}',
+                      '${formatNumberWithCommas(shownAmount)}${type == 'expense' ? '-' : ''}',
                       softWrap: false,
                       style: TextStyle(fontFamily: kFontFamily, fontSize: 16, fontWeight: FontWeight.w500, color: amountColor),
                     ),
                     SizedBox(width: space(2)),
-                    Text(currency, style: TextStyle(fontFamily: kFontFamily, fontSize: 14, color: p.textOnMain20)),
+                    Text('${shownUnit.currency ?? ''}',
+                        style: TextStyle(fontFamily: kFontFamily, fontSize: 14, color: p.textOnMain20)),
                   ],
                 ),
                 SizedBox(height: space(1)),

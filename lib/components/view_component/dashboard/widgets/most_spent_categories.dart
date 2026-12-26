@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../composables/use_main_currency.dart';
 import '../../../../stores/category/category_notifier.dart';
 import '../../../../stores/transaction/transaction_notifier.dart';
 import '../../../../theme/poolato_colors.dart';
@@ -33,7 +34,10 @@ typedef SpentCategory = ({_Rec category, List<_Rec> transactions, num expense, O
   Map<String, _Rec> categoryMap, {
   required String from,
   required String to,
+  MainCurrency? main,
 }) {
+  // toman and rial are summed in the main unit of the two
+  final shown = _ShownUnits(main);
   final fromKey = jalaaliDateKey(from);
   final toKey = jalaaliDateKey(to);
   final map = <Object?, SpentCategory>{};
@@ -45,17 +49,45 @@ typedef SpentCategory = ({_Rec category, List<_Rec> transactions, num expense, O
     final parentId = category['parentId'];
     final parent = (parentId != null && parentId != '') ? (categoryMap['$parentId'] ?? category) : category;
     final saved = map[parent['id']] ??
-        (category: parent, transactions: <_Rec>[], expense: 0, currency: (transaction['resource'] as Map?)?['currency']);
+        (category: parent, transactions: <_Rec>[], expense: 0, currency: shown.unitOf(transaction));
     saved.transactions.add(transaction);
     map[parent['id']] = (
       category: saved.category,
       transactions: saved.transactions,
-      expense: jsNum(saved.expense + jsNumber(transaction['amount'])),
+      expense: jsNum(saved.expense + shown.amountOf(transaction)),
       currency: saved.currency,
+    );
+  }
+  for (final e in map.entries.toList()) {
+    final g = e.value;
+    map[e.key] = (
+      category: g.category,
+      transactions: g.transactions,
+      expense: jsNum(jsRound(g.expense * 100) / 100),
+      currency: g.currency,
     );
   }
   final sorted = jsSorted(map.values, (a, b) => (b.expense - a.expense).sign.toInt());
   return (map: map, sorted: sorted);
+}
+
+/// The unit a transaction is shown and summed in (the main one of toman and
+/// rial), and its amount in it; without [main] as stored.
+class _ShownUnits {
+  const _ShownUnits(this.main);
+  final MainCurrency? main;
+
+  Object? _storedUnit(_Rec t) => jsTruthy(t['currency']) ? t['currency'] : (t['resource'] as Map?)?['currency'];
+
+  Object? unitOf(_Rec t) {
+    if (main == null) return (t['resource'] as Map?)?['currency'];
+    return main!.shownUnitOf(_storedUnit(t));
+  }
+
+  num amountOf(_Rec t) {
+    if (main == null) return jsNumber(t['amount']);
+    return main!.mainUnitAmount(t['amount'], _storedUnit(t));
+  }
 }
 
 class MostSpentCategoriesWidget extends ConsumerWidget {
@@ -74,6 +106,7 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
       categoryState.categoryMap,
       from: getPreviousMonthJalaali(today) ?? today,
       to: today,
+      main: ref.watch(mainCurrencyProvider),
     );
     final limited = grouped.sorted.take(size).toList();
 
@@ -173,7 +206,7 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
 /// The head category's transactions of the period, or one sub category's
 /// (picked in the subcategories sheet from the title). Used by the most-spent
 /// widget and the transactions page's statistics.
-class CategoryTransactionsPage extends StatefulWidget {
+class CategoryTransactionsPage extends ConsumerStatefulWidget {
   const CategoryTransactionsPage({
     super.key,
     required this.headCategory,
@@ -195,10 +228,10 @@ class CategoryTransactionsPage extends StatefulWidget {
   final String Function(_Rec showingCategory, List<_Rec> transactions)? totalTextOf;
 
   @override
-  State<CategoryTransactionsPage> createState() => _CategoryTransactionsPageState();
+  ConsumerState<CategoryTransactionsPage> createState() => _CategoryTransactionsPageState();
 }
 
-class _CategoryTransactionsPageState extends State<CategoryTransactionsPage> {
+class _CategoryTransactionsPageState extends ConsumerState<CategoryTransactionsPage> {
   late _Rec _showingCategory = widget.headCategory;
 
   bool get _isSub => _showingCategory['parentId'] != null && _showingCategory['parentId'] != '';
@@ -209,14 +242,15 @@ class _CategoryTransactionsPageState extends State<CategoryTransactionsPage> {
 
   String get _categoryTotalExpense {
     if (widget.totalTextOf != null) return widget.totalTextOf!(_showingCategory, _showingTransactions);
+    final shown = _ShownUnits(ref.watch(mainCurrencyProvider));
     Object? currency;
     num sum = 0;
     for (final t in _showingTransactions) {
-      currency = (t['resource'] as Map?)?['currency'];
-      sum += jsNumber(t['amount']);
+      currency = shown.unitOf(t);
+      sum += shown.amountOf(t);
     }
     if (_isSub && !(sum > 0)) return '';
-    return 'کل هزینه: ${formatNumberWithCommas(jsNum(sum))} $currency';
+    return 'کل هزینه: ${formatNumberWithCommas(jsNum(jsRound(sum * 100) / 100))} $currency';
   }
 
   Future<void> _openSubCategories() async {

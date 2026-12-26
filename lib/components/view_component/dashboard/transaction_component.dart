@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../composables/use_main_currency.dart';
 import '../../../stores/category/category_notifier.dart';
 import '../../../theme/palette_tokens.dart' show iconColors;
 import '../../../theme/poolato_colors.dart';
@@ -43,6 +44,8 @@ class DashboardTransaction extends ConsumerWidget {
         if (c['id'] == parentId) parentCategory = c;
       }
     }
+    // a toman wallet's transaction shows rial when rial is the main currency
+    final shownAmount = ref.watch(mainCurrencyProvider).toMainUnit(amount, resource?['currency']);
     final categoryColor = parentCategory != null ? parentCategory['color'] : category?['color'];
     // var(--icon-color-<color>, var(--palette-primary))
     final iconBackground =
@@ -117,7 +120,7 @@ class DashboardTransaction extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${formatNumberWithCommas(amount)}${type == 'expense' ? '-' : ''}',
+                          '${formatNumberWithCommas(shownAmount.amount)}${type == 'expense' ? '-' : ''}',
                           softWrap: false,
                           style: TextStyle(
                             fontFamily: kFontFamily,
@@ -128,7 +131,7 @@ class DashboardTransaction extends ConsumerWidget {
                         ),
                         SizedBox(width: space(2)),
                         Text(
-                          '${resource?['currency'] ?? ''}',
+                          '${shownAmount.currency ?? ''}',
                           style: TextStyle(
                             fontFamily: kFontFamily,
                             fontSize: 16,

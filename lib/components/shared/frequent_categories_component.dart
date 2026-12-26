@@ -18,6 +18,7 @@ class FrequentCategories extends ConsumerStatefulWidget {
     required this.selectedCategory,
     required this.onSelect,
     this.inset = 16,
+    this.hasAllOption = false,
   });
 
   /// 'expense' or 'income'
@@ -27,6 +28,10 @@ class FrequentCategories extends ConsumerStatefulWidget {
 
   /// The horizontal padding of the form it's placed in.
   final double inset;
+
+  /// an "all categories" badge first (budgets); the same choice as the
+  /// category sheet's
+  final bool hasAllOption;
 
   @override
   ConsumerState<FrequentCategories> createState() => _FrequentCategoriesState();
@@ -44,7 +49,11 @@ class _FrequentCategoriesState extends ConsumerState<FrequentCategories> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final state = ref.watch(categoryProvider);
-    final categories = state.frequentCategories(widget.type);
+    final categories = [
+      if (widget.hasAllOption)
+        {'id': 'all', 'name': 'همه دسته‌بندی‌ها', 'type': widget.type, 'icon': 'category'},
+      ...state.frequentCategories(widget.type),
+    ];
     if (categories.isEmpty) return const SizedBox.shrink();
     final categoryMap = state.categoryMap;
 

@@ -2,26 +2,27 @@
 // Header with add, transfer and the sort menu (round buttons, no shadows on
 // this page); a summary card with the total in the main currency (+ the
 // breakdown when there are foreign currencies); the wallet cards, draggable
-// by their handle in custom sort mode; add and transfer buttons.
+// by their handle in custom sort mode; toman and rial balances in the main
+// one of the two.
 //
 // Changing the sort mode slides the cards from their old places to the new
 // order (the Vue FLIP animation). Transfer opens add transaction on its
-// transfer tab. Tapping a wallet slides in its transactions page
-// ([ResourcePage]).
+// transfer tab. Tapping a wallet opens its own page (route resource-detail,
+// resource_detail.dart). Adding and transferring live in the header; only a
+// first wallet gets a button below (2.0).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../components/common/base/base_button.dart';
 import '../../../components/common/base/base_header_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/options.dart';
-import '../../../components/shared/titled_transaction_list.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/resource_sort.dart';
 import '../../../stores/resource/resource_notifier.dart';
-import '../../../stores/transaction/transaction_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
@@ -32,6 +33,7 @@ import '../../add_resource/add_resource_view.dart';
 import '../../add_resource/resource_form_parts.dart';
 import '../../add_transaction/add_transaction_view.dart';
 import 'currencies_breakdown.dart';
+import 'resource_detail.dart';
 
 const List<String> _rialToman = ['ریال', 'تومان'];
 
@@ -42,56 +44,6 @@ Future<ResourceFormResult?> openEditResource(BuildContext context, Map<String, d
   return isBank
       ? showAddBankResource(context, existingResource: resource)
       : showAddNonBankResource(context, existingResource: resource);
-}
-
-/// The selected wallet's transactions (titled-transaction-list in
-/// resources.vue): its colour, name and balance, with its edit button.
-class ResourcePage extends ConsumerWidget {
-  const ResourcePage({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final resource = ref.watch(selectedResourceProvider);
-    // deleted from its edit form: the page closes
-    if (resource == null) return const SizedBox.shrink();
-    return Material(
-      child: TitledTransactionList(
-        transactions: ref.watch(selectedResourceTransactionsProvider),
-        title: '${resource['name']}',
-        filter: 'آخرین تراکنش‌ها',
-        headerBackground: '${resource['color']}',
-        onClose: () => Navigator.of(context).pop(),
-        corner: GestureDetector(
-          key: const ValueKey('resource-page-edit'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () async {
-            final navigator = Navigator.of(context);
-            final result = await openEditResource(context, resource);
-            if (result == ResourceFormResult.deleted) navigator.pop();
-          },
-          child: Row(
-            children: [
-              const BaseIcon('edit', size: 22, color: Colors.white),
-              SizedBox(width: space(2)),
-              Text('ویرایش کیف پول', style: PoolatoTypography.bodyMedium.copyWith(color: Colors.white)),
-            ],
-          ),
-        ),
-        amount: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              formatNumberWithCommas(resource['currentBalance']),
-              style: const TextStyle(fontFamily: kFontFamily, fontSize: 24, fontWeight: FontWeight.w700, color: Colors.white),
-            ),
-            Text('${resource['currency'] ?? ''}',
-                style: PoolatoTypography.bodyMedium.copyWith(color: const Color(0xFFEAEAEA))),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class ResourcesView extends ConsumerStatefulWidget {
@@ -198,20 +150,8 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     });
   }
 
-  Future<void> _showResourceTransactions(Map<String, dynamic> resource) async {
-    _resourceStore.selectResourceById('${resource['id']}');
-    await Navigator.of(context).push(PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 400),
-      reverseTransitionDuration: const Duration(milliseconds: 400),
-      pageBuilder: (_, _, _) => const ResourcePage(),
-      transitionsBuilder: (_, animation, _, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: animation, curve: const Cubic(0.54, 0.35, 0.29, 0.99))),
-        child: child,
-      ),
-    ));
-    if (mounted) _resourceStore.selectResourceById('');
-  }
+  // a wallet's own page, with its transactions
+  void _showResourceTransactions(Map<String, dynamic> resource) => openResourceDetail(context, resource['id']);
 
   // add transaction, opened on its transfer tab
   static const Map<String, dynamic> _transferPrefill = {'type': 'transfer'};
@@ -322,10 +262,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
                     ),
                   ),
                 ),
-                footer: Padding(
-                  padding: EdgeInsets.only(top: space(4)),
-                  child: _buttons(p),
-                ),
+                footer: resourceList.isEmpty ? _empty(p) : null,
                 itemBuilder: (context, index) {
                   final resource = resourceList[index];
                   final id = resource['id'];
@@ -429,12 +366,13 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: space(1),
           children: [
+            // toman or rial: in the main one of the two
             Text(
-              formatNumberWithCommas(resource['currentBalance']),
+              formatNumberWithCommas(mainCurrency.toMainUnit(resource['currentBalance'], resource['currency']).amount),
               style: TextStyle(fontFamily: kFontFamily, fontSize: 16, color: p.textOnMain10),
             ),
             Text(
-              '${resource['currency'] ?? ''}',
+              '${mainCurrency.mainUnitOf(resource['currency']) ?? ''}',
               style: TextStyle(fontFamily: kFontFamily, fontSize: 14, color: p.textOnMain30),
             ),
             if (isForeign)
@@ -524,36 +462,26 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     );
   }
 
-  Widget _buttons(PoolatoColors p) {
-    Widget button(String key, String icon, Color color, String label, VoidCallback onTap) => Column(
+  // adding and transferring live in the header; only a first wallet gets a
+  // button here
+  Widget _empty(PoolatoColors p) => Padding(
+        padding: EdgeInsets.symmetric(vertical: space(10), horizontal: space(6)),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            GestureDetector(
-              key: ValueKey(key),
-              onTap: onTap,
-              child: Container(
-                width: 86,
-                height: 86,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-                child: BaseIcon(icon, size: 38, color: p.textOnMinor10),
-              ),
-            ),
+            Text('هنوز کیف پولی نداری',
+                textAlign: TextAlign.center, style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
             SizedBox(height: space(2)),
-            Text(label, style: PoolatoTypography.caption.copyWith(color: p.textOnMain40)),
+            Text('برای ثبت تراکنش‌ها، اولین کیف پولت را بساز.',
+                textAlign: TextAlign.center, style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
+            SizedBox(height: space(2) + space(2)),
+            BaseButton(
+              key: const ValueKey('resources-add'),
+              prependIcon: 'add',
+              onPressed: () => showAddResourceFlow(context, ref),
+              child: const Text('افزودن کیف پول'),
+            ),
           ],
-        );
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(space(6), space(4), space(6), space(8)),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          button('resources-add', 'add', p.primary, 'افزودن کیف پول', () => showAddResourceFlow(context, ref)),
-          SizedBox(width: space(14)),
-          button('resources-transfer', 'transfer', p.secondary, 'انتقال بین حساب‌ها', _handleTransferClick),
-        ],
-      ),
-    );
-  }
+        ),
+      );
 }

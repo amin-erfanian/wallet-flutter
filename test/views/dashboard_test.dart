@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:poolato/components/view_component/dashboard/widgets/most_spent_categories.dart';
 import 'package:poolato/components/view_component/dashboard/widgets/quick_access.dart';
-import 'package:poolato/components/view_component/dashboard/widgets/setting/quick_access.dart';
+import 'package:poolato/views/dashboard/widget_settings/quick_access_settings.dart';
 import 'package:poolato/index_db/database_provider.dart';
 import 'package:poolato/index_db/index_db.dart';
 import 'package:poolato/modules/storage_manager/local_storage.dart';

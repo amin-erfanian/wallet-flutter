@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../components/common/base/base_button.dart';
+import '../../../components/common/base/base_header_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/options.dart';
@@ -164,14 +165,21 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
             title: 'اهداف مالی من',
             returnPath: '/tools',
             // matches the round header buttons
-            appendCorner: Options(
-              size: 40,
-              iconSize: 20,
-              triggerColor: p.surfaceContainer,
-              iconColor: p.onSurface,
-              hasShadow: true,
-              options: menuOptions,
-              onOptionClick: _handleMenuAction,
+            appendCorner: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BaseHeaderButton(icon: 'add', label: 'افزودن هدف', onPressed: () => showAddGoal(context)),
+                SizedBox(width: space(3)),
+                Options(
+                  size: 40,
+                  iconSize: 20,
+                  triggerColor: p.surfaceContainer,
+                  iconColor: p.onSurface,
+                  hasShadow: true,
+                  options: menuOptions,
+                  onOptionClick: _handleMenuAction,
+                ),
+              ],
             ),
           ),
           Expanded(

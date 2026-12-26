@@ -1,13 +1,14 @@
-// Port of views/transactions/exporter.vue: the گزارش گیری sheet. Picks Excel
-// or PDF and exports the transactions the transactions page shows (newest
-// first, with each wallet's balance after it), named after the filter's
-// dates.
+// Port of views/transactions/exporter.vue (2.0 restyle): the export sheet.
+// Picks Excel or PDF and exports the transactions the transactions page shows
+// (newest first, with each wallet's balance after it), named after the
+// filter's dates.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../components/common/base/base_bottom_sheet.dart';
 import '../../components/common/base/base_button.dart';
 import '../../components/common/base/base_icon.dart';
+import '../../components/common/base/base_tab_switcher.dart';
 import '../../composables/use_main_currency.dart';
 import '../../modules/transaction_exporter/transaction_exporter.dart';
 import '../../stores/transaction/transaction_notifier.dart';
@@ -24,8 +25,8 @@ Future<void> showExporter(
 }) =>
     showPoolatoSheet<void>(
       context,
-      size: const SheetSize.full(),
-      title: 'گزارش گیری',
+      mutedHandle: true,
+      backgroundColor: context.palette.surfaceContainer,
       builder: (_) => Exporter(transactions: transactions, dateRange: dateRange),
     );
 
@@ -40,6 +41,11 @@ class Exporter extends ConsumerStatefulWidget {
 }
 
 class _ExporterState extends ConsumerState<Exporter> {
+  static const List<TabItem> _outputTabs = [
+    (key: 'excel', label: 'اکسل (XLSX)'),
+    (key: 'pdf', label: 'پی‌دی‌اف (PDF)'),
+  ];
+
   String _selectedOutput = 'excel';
 
   int _byDateDesc(Map<String, dynamic> a, Map<String, dynamic> b) {
@@ -73,110 +79,78 @@ class _ExporterState extends ConsumerState<Exporter> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final body = PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain10);
-    BoxDecoration card() => BoxDecoration(
-          color: p.surfaceContainer,
-          borderRadius: BorderRadius.circular(space(4)),
-          boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
-        );
-
-    Widget display(String key, String label) => Expanded(
-          child: GestureDetector(
-            key: ValueKey('export-$key'),
-            onTap: () => setState(() => _selectedOutput = key),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-              padding: EdgeInsets.all(space(2)),
-              decoration: BoxDecoration(
-                color: _selectedOutput == key ? p.surface : null,
-                borderRadius: BorderRadius.circular(space(3)),
-              ),
-              child: Text(label, textAlign: TextAlign.center, style: body),
+    final small = PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant);
+    // the transactions the page's filters show, as a file
+    return Container(
+      color: p.surfaceContainer,
+      padding: EdgeInsets.fromLTRB(space(5), space(3), space(5), space(6)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('خروجی تراکنش‌ها', style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
+          SizedBox(height: space(1)),
+          Text('از تراکنش‌هات فایل اکسل یا PDF بگیر.', style: small),
+          SizedBox(height: space(4)),
+          // a label over a box, like base-text-input-new
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: space(1)),
+            child: Text('قالب فایل', style: small),
+          ),
+          SizedBox(height: space(1.5)),
+          BaseTabSwitcher(
+            key: const ValueKey('export-format'),
+            tabs: _outputTabs,
+            value: _selectedOutput,
+            // like the rates, loans, checks and notes pages' tabs
+            backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
+            onChanged: (key) => setState(() => _selectedOutput = key),
+          ),
+          SizedBox(height: space(4)),
+          Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: EdgeInsets.symmetric(horizontal: space(3.5)),
+            decoration: BoxDecoration(
+              color: p['surface-container-lowest'],
+              borderRadius: BorderRadius.circular(Radii.r3x),
+            ),
+            child: Row(
+              children: [
+                Expanded(child: Text('تعداد تراکنش‌های خروجی', style: small)),
+                SizedBox(width: space(3)),
+                Text(
+                  '${widget.transactions.length}',
+                  key: const ValueKey('export-count'),
+                  style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface),
+                ),
+              ],
             ),
           ),
-        );
-
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: kMaxWidth),
-        child: CustomScrollView(
-          slivers: [
-            SliverFillRemaining(
-              hasScrollBody: false,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(space(8), space(6), space(8), space(10)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(4)),
-                      child: Column(
-                        children: [
-                          Text('گزارش گیری از تراکنش‌ها', textAlign: TextAlign.center, style: body),
-                          Text(
-                            'شما میتونین از داده‌های تراکنش‌های خودتون خروجی اکسل یا pdf بگیرین.',
-                            textAlign: TextAlign.center,
-                            style: PoolatoTypography.bodySmall.copyWith(color: p.textOnMain20),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: space(5)),
-                    Container(
-                      padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(4)),
-                      decoration: card(),
-                      child: Row(children: [
-                        display('excel', 'اکسل (XLSX)'),
-                        SizedBox(width: space(4)),
-                        display('pdf', 'پی‌دی‌اف (PDF)'),
-                      ]),
-                    ),
-                    SizedBox(height: space(5)),
-                    Container(
-                      padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(7)),
-                      decoration: card(),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('تعداد تراکنش‌های خروجی:', style: body),
-                          Text('${widget.transactions.length}', key: const ValueKey('export-count'), style: body),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: space(5)),
-                    Container(
-                      padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(7)),
-                      decoration: card(),
-                      child: Row(
-                        children: [
-                          BaseIcon('info', size: 26, color: p['warning']),
-                          SizedBox(width: space(4)),
-                          Expanded(
-                            child: Text(
-                              'برای تغییر تراکنش‌های انتخاب شده فیلتر صفحه تراکنش‌ها رو تغییر بدین.',
-                              style: body,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: space(5)),
-                    const Spacer(),
-                    BaseButton(
-                      key: const ValueKey('export-submit'),
-                      isBlock: true,
-                      backgroundColor: p.primary,
-                      disabled: widget.transactions.isEmpty,
-                      onPressed: _getExport,
-                      child: const Text('دریافت فایل گزارش'),
-                    ),
-                  ],
+          SizedBox(height: space(4)),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: space(1)),
+            child: Row(
+              children: [
+                BaseIcon('info-circle', size: 16, color: p.onSurfaceVariant),
+                SizedBox(width: space(1.5)),
+                Expanded(
+                  child: Text(
+                    'برای تغییر تراکنش‌های خروجی، فیلتر صفحه تراکنش‌ها را تغییر دهید.',
+                    style: TextStyle(fontFamily: kFontFamily, fontSize: 11, height: 16 / 11, color: p.onSurfaceVariant),
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          ),
+          SizedBox(height: space(4)),
+          BaseButton(
+            key: const ValueKey('export-submit'),
+            isBlock: true,
+            disabled: widget.transactions.isEmpty,
+            onPressed: _getExport,
+            child: const Text('دریافت فایل گزارش'),
+          ),
+        ],
       ),
     );
   }

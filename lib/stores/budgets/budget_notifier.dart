@@ -12,6 +12,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../composables/use_main_currency.dart';
 import '../../constants/budget_sort.dart';
 import '../../index_db/budgets.dart';
 import '../../index_db/simple_stores.dart' show Rec;
@@ -27,6 +28,7 @@ import '../../utilities/is_premium_user_utilities.dart';
 import '../../utilities/jalaali_calculations.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
+import '../../utilities/transaction_currency_utilities.dart' show isRialOrToman;
 import '../../utilities/user_facing_error.dart';
 import '../budget_filter/budget_filter_notifier.dart';
 import '../category/category_notifier.dart';
@@ -79,16 +81,21 @@ List<Rec> budgetsInRange(List<Rec> sortedBudgets, Object? from, Object? to) => [
           budget,
     ];
 
-/// The transactions a budget counts: its currency, in its dates; every
-/// expense for "all", a head category with its sub categories, else the
-/// category itself.
+/// getBudgetTransactions: the transactions a budget counts as spent: in its
+/// period and currency, in its category (a head category with its subs), or
+/// every expense for a budget of all categories. Toman and rial are one
+/// money: a toman budget counts rial wallets too (in its unit, see
+/// [budgetTransactionAmount]).
 List<Rec> budgetTransactions(Rec budget, List<Rec> transactionsInRange) {
   final category = budget['category'] as Map? ?? const {};
   final isHead = !jsTruthy(category['parentId']);
   return [
     for (final t in transactionsInRange)
       if (() {
-        if ((t['resource'] as Map?)?['currency'] != budget['currency']) return false;
+        final walletCurrency = (t['resource'] as Map?)?['currency'];
+        final sameCurrency = walletCurrency == budget['currency'] ||
+            (isRialOrToman(walletCurrency) && isRialOrToman(budget['currency']));
+        if (!sameCurrency) return false;
         final txCategory = t['category'] as Map? ?? const {};
         if (category['id'] == 'all') return t['type'] == 'expense';
         if (isHead) return txCategory['id'] == category['id'] || txCategory['parentId'] == category['id'];
@@ -103,10 +110,24 @@ List<Rec> _transactionsInRange(List<Rec> transactionList, Map? date) => [
         if (_dateGte(t['date'], date?['from']) && _dateGte(date?['to'], t['date'])) t,
     ];
 
+/// getBudgetTransactionAmount: a transaction's amount in its budget's unit:
+/// a rial wallet's 100,000 is 10,000 in a toman budget.
+num budgetTransactionAmount(Rec transaction, Rec budget, [MainCurrency? main]) {
+  final n = jsNumber(transaction['amount']);
+  final amount = n.isNaN ? 0 : n;
+  final currency = (transaction['resource'] as Map?)?['currency'];
+  if (currency == budget['currency']) return amount;
+  return (main ?? const MainCurrency(mainCurrency: null)).convertToCurrency(amount, currency, budget['currency']);
+}
+
+/// The transactions [budget] counts, in its dates (getBudgetTransactions).
+List<Rec> budgetTransactionsOf(Rec budget, List<Rec> transactionList) =>
+    budgetTransactions(budget, _transactionsInRange(transactionList, budget['date'] as Map?));
+
 /// getPopulatedBudget: the budget with what it spent (formatted with commas).
-Rec populateBudget(Rec budget, List<Rec> transactionList) {
-  final spent = budgetTransactions(budget, _transactionsInRange(transactionList, budget['date'] as Map?))
-      .fold<num>(0, (acc, t) => jsNumber(t['amount']) + acc);
+Rec populateBudget(Rec budget, List<Rec> transactionList, [MainCurrency? main]) {
+  final spent = budgetTransactionsOf(budget, transactionList)
+      .fold<num>(0, (acc, t) => budgetTransactionAmount(t, budget, main) + acc);
   return {...budget, 'spent': formatNumberWithCommas(jsNum(spent))};
 }
 
@@ -117,10 +138,11 @@ num _spentShare(Rec budget) {
 
 /// getCurrentMonthBudgets: the budget filter's period, populated, in the
 /// chosen order (the most spent share first when sorted by spent).
-List<Rec> currentMonthBudgetsOf(BudgetState state, Map<String, dynamic> filterDate, List<Rec> transactionList) {
+List<Rec> currentMonthBudgetsOf(BudgetState state, Map<String, dynamic> filterDate, List<Rec> transactionList,
+    [MainCurrency? main]) {
   final populated = [
     for (final budget in budgetsInRange(state.sortedBudgets, filterDate['from'], filterDate['to']))
-      populateBudget(budget, transactionList),
+      populateBudget(budget, transactionList, main),
   ];
   if (state.sortMode != BUDGET_SORT_MODES['SPENT']) return populated;
   // the sort is stable, so ties keep the index
@@ -133,11 +155,13 @@ final currentMonthBudgetsProvider = Provider<List<Rec>>((ref) => currentMonthBud
       ref.watch(budgetProvider),
       ref.watch(budgetFilterProvider.select((s) => s.date)),
       ref.watch(transactionProvider.select((s) => s.transactionList)),
+      ref.watch(mainCurrencyProvider),
     ));
 
 final populatedBudgetsProvider = Provider<List<Rec>>((ref) {
   final transactions = ref.watch(transactionProvider.select((s) => s.transactionList));
-  return [for (final budget in ref.watch(budgetProvider).sortedBudgets) populateBudget(budget, transactions)];
+  final main = ref.watch(mainCurrencyProvider);
+  return [for (final budget in ref.watch(budgetProvider).sortedBudgets) populateBudget(budget, transactions, main)];
 });
 
 Never _premiumPurchase() {
@@ -335,7 +359,7 @@ class BudgetNotifier extends Notifier<BudgetState> {
     }
     if (budget == null) return;
 
-    final populated = populateBudget(budget, ref.read(transactionProvider).transactionList);
+    final populated = populateBudget(budget, ref.read(transactionProvider).transactionList, ref.read(mainCurrencyProvider));
     final percent = jsNumber(removeCommas(populated['spent'])) / jsNumber(removeCommas(populated['amount'])) * 100;
     if (!(percent >= 70)) return;
 

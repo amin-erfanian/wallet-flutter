@@ -163,7 +163,7 @@ class _AddNonBankResourceState extends ConsumerState<AddNonBankResource> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(form.currency, style: PoolatoTypography.bodyMedium.copyWith(color: p['input-text'])),
+                  Text(form.shownCurrency, style: PoolatoTypography.bodyMedium.copyWith(color: p['input-text'])),
                   const PickerChevron(),
                 ],
               ),

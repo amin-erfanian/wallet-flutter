@@ -37,13 +37,19 @@ Future<Map<String, dynamic>?> showCategoryBottomSheet(
   Map<String, dynamic>? selectedCategory,
   String title = 'دسته‌بندی',
   VoidCallback? onManage,
+  bool hasAllOption = false,
 }) async {
   final router = GoRouter.maybeOf(context);
   final result = await showPoolatoSheet<CategorySheetResult>(
     context,
     size: const SheetSize.percent(95),
     mutedHandle: true,
-    builder: (_) => CategoryBottomSheet(type: type, selectedCategory: selectedCategory, title: title),
+    builder: (_) => CategoryBottomSheet(
+      type: type,
+      selectedCategory: selectedCategory,
+      title: title,
+      hasAllOption: hasAllOption,
+    ),
   );
   if (result is ManageCategories) {
     onManage?.call();
@@ -54,12 +60,21 @@ Future<Map<String, dynamic>?> showCategoryBottomSheet(
 }
 
 class CategoryBottomSheet extends ConsumerStatefulWidget {
-  const CategoryBottomSheet({super.key, required this.type, this.selectedCategory, this.title = 'دسته‌بندی'});
+  const CategoryBottomSheet({
+    super.key,
+    required this.type,
+    this.selectedCategory,
+    this.title = 'دسته‌بندی',
+    this.hasAllOption = false,
+  });
 
   /// 'expense' or 'income'
   final String? type;
   final Map<String, dynamic>? selectedCategory;
   final String title;
+
+  /// an "all categories" choice above the rest (budgets)
+  final bool hasAllOption;
 
   @override
   ConsumerState<CategoryBottomSheet> createState() => _CategoryBottomSheetState();
@@ -144,6 +159,11 @@ class _CategoryBottomSheetState extends ConsumerState<CategoryBottomSheet> {
               onChanged: (v) => setState(() => _searchTerm = v),
             ),
             SizedBox(height: space(4)),
+            // every category at once, e.g. a budget for all spending
+            if (widget.hasAllOption && _query.isEmpty) ...[
+              _allTile(p),
+              SizedBox(height: space(3)),
+            ],
             for (final item in searched) ...[
               _categoryTile(p, item.category, item.subs),
               SizedBox(height: space(3)),
@@ -167,6 +187,44 @@ class _CategoryBottomSheetState extends ConsumerState<CategoryBottomSheet> {
             BaseButton(isBlock: true, onPressed: _manage, child: const Text('افزودن دسته‌بندی')),
           ],
         ],
+      ),
+    );
+  }
+
+  // the same choice the old category page made for budgets
+  Map<String, dynamic> get _allCategories => {
+        'id': 'all',
+        'name': 'همه دسته‌بندی‌ها',
+        'type': widget.type ?? 'expense',
+      };
+
+  Widget _allTile(PoolatoColors p) {
+    final all = _allCategories;
+    return SelectableTile(
+      key: const ValueKey('category-all'),
+      selected: _isSelected(all),
+      padding: EdgeInsets.symmetric(vertical: space(3)),
+      child: GestureDetector(
+        key: const ValueKey('category-pick-all'),
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _select(all),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: space(3)),
+          child: Row(
+            children: [
+              BaseIcon('category', size: 20, color: p.onSurface),
+              SizedBox(width: space(2)),
+              Flexible(
+                child: Text(
+                  '${all['name']}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: PoolatoTypography.vLabelLarge.copyWith(color: p.onSurface),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

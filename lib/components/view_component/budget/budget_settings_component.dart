@@ -1,6 +1,7 @@
 // Port of components/view-component/budget/budget-settings.component.vue
-// (95% sheet): the period type (monthly only, shown checked) and its first
-// day; ثبت completes with the new period type (update:settings).
+// (2.0 restyle, content-sized sheet): the period type (monthly only, shown
+// checked) and its first day; ثبت completes with the new period type
+// (update:settings).
 import 'package:flutter/material.dart';
 
 import '../../../theme/poolato_colors.dart';
@@ -14,7 +15,8 @@ import '../transactions/filter/transaction_filters_component.dart' show startDay
 Future<Map<String, dynamic>?> showBudgetSettings(BuildContext context, {required Map<String, dynamic> filter}) =>
     showPoolatoSheet<Map<String, dynamic>>(
       context,
-      size: const SheetSize.percent(95),
+      mutedHandle: true,
+      backgroundColor: context.palette.surfaceContainer,
       builder: (_) => BudgetSettings(filter: filter),
     );
 
@@ -30,109 +32,109 @@ class BudgetSettings extends StatefulWidget {
 class _BudgetSettingsState extends State<BudgetSettings> {
   late Map<String, dynamic> _periodType = Map<String, dynamic>.from(widget.filter['periodType'] as Map);
 
+  static const List<Map<String, String>> _periodTypes = [
+    {'key': 'monthly', 'title': 'ماهانه'},
+  ];
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    const white = Color(0xFFFAFAFA);
     final options = startDayOptions('monthly');
-    final startDay = _periodType['startDay'];
+    // the picker shows the filter's start day (its model-value), not the draft
+    final startDay = (widget.filter['periodType'] as Map?)?['startDay'];
     PickerItem<int>? selected;
     for (final o in options) {
       if (startDay is Map && o.value == startDay['value']) selected = o;
     }
+    final label = PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant);
 
-    Widget section(String title, Widget child) => Container(
-          padding: EdgeInsets.all(space(4)),
-          decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(space(3))),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(title,
-                  style: TextStyle(fontFamily: kFontFamily, fontSize: 18, fontWeight: FontWeight.w500, color: p.textOnMain10)),
-              SizedBox(height: space(4)),
-              Padding(padding: EdgeInsets.symmetric(vertical: space(4)), child: child),
-            ],
-          ),
+    Widget field(String title, Widget child) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(padding: EdgeInsets.symmetric(horizontal: space(1)), child: Text(title, style: label)),
+            SizedBox(height: space(1.5)),
+            child,
+          ],
         );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          color: p.primary,
-          padding: EdgeInsets.fromLTRB(space(6), space(6), space(6), space(3)),
-          child: Row(
-            children: [
-              Expanded(child: Text('تنظیمات بودجه‌بندی', style: PoolatoTypography.bodyMedium.copyWith(color: white))),
-              GestureDetector(
-                onTap: () => Navigator.of(context).pop(),
-                child: const SizedBox(width: 28, height: 28, child: Center(child: BaseIcon('close-circle', size: 24, color: white))),
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ColoredBox(
-            color: p.surface,
-            child: CustomScrollView(
-              slivers: [
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: space(8), horizontal: space(4)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        section(
-                          'نوع بازه زمانی',
-                          Container(
-                            padding: EdgeInsets.symmetric(vertical: space(1), horizontal: space(2)),
-                            decoration: BoxDecoration(color: p.secondary, borderRadius: BorderRadius.circular(space(2))),
-                            child: const Row(
-                              children: [
-                                Expanded(child: Text('ماهانه', style: TextStyle(fontFamily: kFontFamily, height: 2, color: white))),
-                                SizedBox(
-                                  width: 26,
-                                  child: Text('✓', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: white)),
-                                ),
-                              ],
+    return Container(
+      color: p.surfaceContainer,
+      padding: EdgeInsets.fromLTRB(space(5), space(6), space(5), space(6)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('تنظیمات بودجه‌بندی', style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
+          SizedBox(height: space(4)),
+          field(
+            'نوع بازه زمانی',
+            Column(
+              children: [
+                for (final type in _periodTypes)
+                  // like the settle sheet's options
+                  Semantics(
+                    inMutuallyExclusiveGroup: true,
+                    checked: type['key'] == 'monthly',
+                    child: Container(
+                      constraints: const BoxConstraints(minHeight: 52),
+                      padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(3.5)),
+                      decoration: BoxDecoration(
+                        color: type['key'] == 'monthly' ? p['success-container'] : null,
+                        border: Border.all(
+                            color: type['key'] == 'monthly' ? p.success : p['surface-outline-variant']),
+                        borderRadius: BorderRadius.circular(Radii.r3x),
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              type['title']!,
+                              style: PoolatoTypography.bodyMedium.copyWith(
+                                color: p.onSurface,
+                                fontWeight: type['key'] == 'monthly' ? FontWeight.w700 : FontWeight.w500,
+                              ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: space(4)),
-                        section(
-                          'اولین روز بازه زمانی',
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: space(4)),
-                            decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(space(3))),
-                            child: CustomPicker<int>(
-                              label: 'شروع در:',
-                              items: options,
-                              value: selected,
-                              onChanged: (item) => setState(() => _periodType = {
-                                    ..._periodType,
-                                    'startDay': {'label': item.label, 'value': item.value},
-                                  }),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: space(4)),
-                        const Spacer(),
-                        BaseButton(
-                          key: const ValueKey('budget-settings-submit'),
-                          isBlock: true,
-                          onPressed: () => Navigator.of(context).pop(_periodType),
-                          child: const Text('ثبت'),
-                        ),
-                      ],
+                          if (type['key'] == 'monthly') ...[
+                            SizedBox(width: space(2.5)),
+                            BaseIcon('tick', size: 20, color: p['on-success-container']),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
               ],
             ),
           ),
-        ),
-      ],
+          SizedBox(height: space(4)),
+          field(
+            'اولین روز بازه زمانی',
+            Container(
+              padding: EdgeInsets.symmetric(horizontal: space(4)),
+              decoration: BoxDecoration(
+                color: p['surface-container-lowest'],
+                borderRadius: BorderRadius.circular(Radii.r3x),
+              ),
+              child: CustomPicker<int>(
+                label: 'شروع در:',
+                items: options,
+                value: selected,
+                onChanged: (item) => setState(() => _periodType = {
+                      ..._periodType,
+                      'startDay': {'label': item.label, 'value': item.value},
+                    }),
+              ),
+            ),
+          ),
+          SizedBox(height: space(4)),
+          BaseButton(
+            key: const ValueKey('budget-settings-submit'),
+            isBlock: true,
+            onPressed: () => Navigator.of(context).pop(_periodType),
+            child: const Text('ثبت'),
+          ),
+        ],
+      ),
     );
   }
 }

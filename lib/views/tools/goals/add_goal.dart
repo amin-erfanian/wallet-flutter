@@ -82,15 +82,23 @@ class _AddGoalState extends ConsumerState<AddGoal> {
     };
   }
 
-  // the edit form starts from the goal as it is saved
-  Map<String, dynamic> _fromExistingGoal(Map<String, dynamic> existing) => {
-        'title': existing['title'],
-        'targetAmount': formatNumberWithCommas('${existing['targetAmount'] ?? ''}'),
-        'currency': existing['currency'],
-        'date': existing['date'],
-        'icon': existing['icon'],
-        'color': existing['color'],
-      };
+  // the edit form starts from the goal as it is saved, a goal in the other
+  // one of toman and rial in the main one (and saved so: its entries keep
+  // their own units)
+  Map<String, dynamic> _fromExistingGoal(Map<String, dynamic> existing) {
+    final shown = ref.read(mainCurrencyProvider).toMainUnit(existing['targetAmount'] ?? 0, existing['currency']);
+    final n = jsNumber(shown.amount);
+    return {
+      'title': existing['title'],
+      'targetAmount': jsTruthy(existing['targetAmount'])
+          ? formatNumberWithCommas(jsNumberToString(jsNum(jsRound((n.isNaN ? 0 : n) * 100) / 100)))
+          : '',
+      'currency': shown.currency,
+      'date': existing['date'],
+      'icon': existing['icon'],
+      'color': existing['color'],
+    };
+  }
 
   void _set(String key, Object? value) => setState(() => _goal = {..._goal, key: value});
 

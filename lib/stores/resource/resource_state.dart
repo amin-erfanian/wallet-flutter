@@ -83,10 +83,14 @@ class ResourceState {
   }
 
   /// Currencies with their wallet count, most wallets first.
-  static List<({Object? currency, int count})> currencyGroupsOf(List<Rec> sortedResources) {
+  /// The wallets by currency; toman and rial wallets are one group, in the
+  /// main one of the two ([mainUnitOf] = toMainUnit(0, c).currency).
+  static List<({Object? currency, int count})> currencyGroupsOf(List<Rec> sortedResources,
+      [Object? Function(Object? currency)? mainUnitOf]) {
     final counts = <Object?, int>{};
     for (final res in sortedResources) {
-      counts[res['currency']] = (counts[res['currency']] ?? 0) + 1;
+      final currency = mainUnitOf == null ? res['currency'] : mainUnitOf(res['currency']);
+      counts[currency] = (counts[currency] ?? 0) + 1;
     }
     return jsSorted(
       [for (final e in counts.entries) (currency: e.key, count: e.value)],

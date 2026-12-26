@@ -24,9 +24,11 @@ const Map<String, String> routeTitles = {
   RouteNames.resetPassword: 'تنظیم مجدد کلمه عبور',
   RouteNames.dashboard: 'داشبورد',
   RouteNames.dashboardSettings: 'تنظیمات داشبورد',
+  RouteNames.quickAccessSettings: 'تنظیمات دسترسی سریع',
   RouteNames.transactions: 'تراکنش‌ها',
   RouteNames.txMessagesList: 'پیامک‌های بانکی',
   RouteNames.budget: 'بودجه‌بندی',
+  RouteNames.budgetDetail: 'بودجه‌بندی',
   RouteNames.due: 'رویدادها',
   RouteNames.tools: 'ابزارها',
   RouteNames.account: 'حساب کاربری',
@@ -41,18 +43,22 @@ const Map<String, String> routeTitles = {
   RouteNames.cloud: 'پشتیبان‌گیری ابری',
   RouteNames.palette: 'زمینه',
   RouteNames.resources: 'منابع مالی',
+  RouteNames.resourceDetail: 'منابع مالی',
   RouteNames.notes: 'منابع مالی', // same (wrong) title as routes.js
   RouteNames.loan: 'اقساط',
   RouteNames.loanDetail: 'جزئیات تسهیلات',
   RouteNames.importTx: 'بازیابی تراکنش',
   RouteNames.support: 'پشتیبانی',
   RouteNames.assets: 'دارایی‌ها',
+  RouteNames.assetDetail: 'دارایی‌ها',
   RouteNames.currency: 'نرخ ارز',
   RouteNames.contacts: 'مخاطبین',
   RouteNames.debt: 'بدهی و طلب',
+  RouteNames.debtContact: 'بدهی و طلب',
   RouteNames.guides: 'آموزش ها',
   RouteNames.passcode: 'رمز ورود',
   RouteNames.check: 'چک و سفته',
+  RouteNames.checkDetail: 'جزئیات چک',
   RouteNames.lock: 'رمز ورود',
   RouteNames.intro: 'خوش آمدید',
   RouteNames.paymentSuccess: 'پرداخت موفق',
@@ -152,10 +158,14 @@ List<RouteBase> buildRoutes() => [
         routes: [
           _route('/', RouteNames.dashboard, routes: [
             _route('dashboard-settings', RouteNames.dashboardSettings),
+            // each widget's own settings page, e.g. /widget-settings/quick-access
+            _route('widget-settings/quick-access', RouteNames.quickAccessSettings),
           ]),
           _route('/transactions', RouteNames.transactions),
           _route('/tx-messages-list', RouteNames.txMessagesList),
-          _route('/budget', RouteNames.budget),
+          _route('/budget', RouteNames.budget, routes: [
+            _route(':id', RouteNames.budgetDetail),
+          ]),
           _route('/due', RouteNames.due),
           _route('/tools', RouteNames.tools, routes: [
             for (final name in [
@@ -166,19 +176,27 @@ List<RouteBase> buildRoutes() => [
               RouteNames.local,
               RouteNames.cloud,
               RouteNames.palette,
-              RouteNames.resources,
               RouteNames.notes,
               RouteNames.importTx,
               RouteNames.support,
-              RouteNames.assets,
               RouteNames.currency,
               RouteNames.contacts,
-              RouteNames.debt,
               RouteNames.guides,
               RouteNames.passcode,
-              RouteNames.check,
             ])
               _route(name, name),
+            _route('resources', RouteNames.resources, routes: [
+              _route(':id', RouteNames.resourceDetail),
+            ]),
+            _route('assets', RouteNames.assets, routes: [
+              _route(':key', RouteNames.assetDetail),
+            ]),
+            _route('debt', RouteNames.debt, routes: [
+              _route(':id', RouteNames.debtContact),
+            ]),
+            _route('check', RouteNames.check, routes: [
+              _route(':id', RouteNames.checkDetail),
+            ]),
             _route('goals', RouteNames.goals, routes: [
               _route(':id', RouteNames.goalDetails),
             ]),

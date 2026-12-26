@@ -14,6 +14,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../composables/use_main_currency.dart';
 import '../../../../plugins/toast/toast.dart';
 import '../../../../stores/resource/resource_notifier.dart';
 import '../../../../stores/shared/shared_notifier.dart';
@@ -48,10 +49,18 @@ Future<void> showEditTransaction(BuildContext context, Map<String, dynamic> tran
 }
 
 class EditTransactionController extends TransactionFormModel {
-  EditTransactionController(Rec transaction, {required String commissionType, this.forceCurrency})
+  EditTransactionController(Rec transaction,
+      {required String commissionType, this.forceCurrency, MainCurrency? currencies})
       : _model = {...transaction},
         // ignore: prefer_initializing_formals
-        _commissionType = commissionType {
+        _commissionType = commissionType,
+        _currencies = currencies ?? const MainCurrency(mainCurrency: null) {
+    // stored in its wallet's unit (balances add it as it is), shown and
+    // typed in the main one when that's the other one of toman and rial
+    final unit = _model['currency'];
+    final shown = _currencies.shownUnitOf(unit);
+    _model['amount'] = _currencies.convertTypedAmount(_model['amount'], unit, shown);
+    _model['commissionAmount'] = _currencies.convertTypedAmount(_model['commissionAmount'], unit, shown);
     // the amount watcher (immediate): shown with commas
     _model['amount'] = formatNumberWithCommas(_model['amount']);
     _typeChanged(null);
@@ -60,6 +69,7 @@ class EditTransactionController extends TransactionFormModel {
 
   final Rec _model;
   String _commissionType;
+  final MainCurrency _currencies;
 
   /// The only currency the transaction may have; null allows any.
   final String? forceCurrency;
@@ -68,8 +78,27 @@ class EditTransactionController extends TransactionFormModel {
   bool removeLoading = false;
   bool isLoadingComplete = false;
 
-  /// The edited transaction, as the store gets it.
+  /// The edited transaction as it's shown (amounts in the shown unit).
   Rec get model => _model;
+
+  /// The edited transaction as the store gets it: back in the unit of the
+  /// wallet it now belongs to (toStored).
+  Rec get storedModel {
+    Object? unit;
+    for (final v in [resource?['currency'], destination?['currency'], _model['currency']]) {
+      if (jsTruthy(v)) {
+        unit = v;
+        break;
+      }
+    }
+    final shown = _currencies.shownUnitOf(unit);
+    return {
+      ..._model,
+      'currency': unit,
+      'amount': _currencies.convertTypedAmount(_model['amount'], shown, unit),
+      'commissionAmount': _currencies.convertTypedAmount(_model['commissionAmount'], shown, unit),
+    };
+  }
 
   @override
   String get type => '${_model['type']}';
@@ -109,12 +138,28 @@ class EditTransactionController extends TransactionFormModel {
   /// A wallet side's currency (contacts have none), else the transaction's
   /// own, picked when it was added (a transfer between two contacts).
   @override
-  String get currency {
-    for (final v in [forceCurrency, resource?['currency'], destination?['currency'], _model['currency']]) {
+  // a forced toman or rial follows the picked wallet's unit (it's saved in
+  // it), the main one of the two before one is picked
+  String get _storedCurrency {
+    if (jsTruthy(forceCurrency)) {
+      final res = resource;
+      return getShownForcedCurrency(
+            forceCurrency,
+            jsTruthy(res?['currency']) ? res : destination,
+            _currencies.mainCurrency?['name'],
+          ) ??
+          '';
+    }
+    for (final v in [resource?['currency'], destination?['currency'], _model['currency']]) {
       if (jsTruthy(v)) return '$v';
     }
     return '';
   }
+
+  // shown (and typed) in the main unit when it's the other one of toman and
+  // rial: the sheet converts it back to the stored unit on save
+  @override
+  String get currency => _currencies.shownUnitOf(_storedCurrency);
 
   @override
   String get debtHint {
@@ -291,6 +336,7 @@ class _EditTransactionState extends ConsumerState<EditTransaction> {
     widget.transaction,
     commissionType: ref.read(sharedProvider).commissionType,
     forceCurrency: widget.forceCurrency,
+    currencies: ref.read(mainCurrencyProvider),
   );
 
   @override
@@ -328,11 +374,11 @@ class _EditTransactionState extends ConsumerState<EditTransaction> {
     final transfer = c.type == 'transfer';
     try {
       if (remove) {
-        await (transfer ? store.deleteTransfer(c.model) : store.deleteTransaction(c.model));
+        await (transfer ? store.deleteTransfer(c.storedModel) : store.deleteTransaction(c.storedModel));
       } else if (transfer) {
-        await store.editTransfer(c.model, widget.transaction);
+        await store.editTransfer(c.storedModel, widget.transaction);
       } else {
-        await store.editTransaction(c.model, widget.transaction);
+        await store.editTransaction(c.storedModel, widget.transaction);
       }
       c.setLoading(complete: true);
       await ref.read(resourceProvider.notifier).getResourceList();

@@ -473,7 +473,7 @@ class _AddBankResourceState extends ConsumerState<AddBankResource> {
               backgroundColor: p['badge-background'],
               onTap: () => setState(() => _state.isCurrencyInfoVisible = !_state.isCurrencyInfoVisible),
               child: Text(
-                _form.currency,
+                _form.shownCurrency,
                 style: PoolatoTypography.bodyMedium.copyWith(fontSize: 12, color: p.onSurfaceVariant),
               ),
             ),

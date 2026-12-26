@@ -58,7 +58,8 @@ final totalBalanceProvider =
 
 /// getters.js `currencyGroups`.
 final currencyGroupsProvider = Provider<List<({Object? currency, int count})>>(
-    (ref) => ResourceState.currencyGroupsOf(ref.watch(sortedResourcesProvider)));
+    (ref) => ResourceState.currencyGroupsOf(
+        ref.watch(sortedResourcesProvider), ref.watch(mainCurrencyProvider).mainUnitOf));
 
 // getters.js `selectedResourceTransactions` is
 // `selectedResourceTransactionsProvider` in the transaction store.

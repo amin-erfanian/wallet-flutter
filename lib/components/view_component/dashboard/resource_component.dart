@@ -1,13 +1,16 @@
 // Port of components/view-component/dashboard/resource.component.vue: a small
 // wallet card (icon on its colour, name, balance + currency).
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../composables/use_main_currency.dart';
 
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
 import '../../common/base/base_icon.dart';
 
-class ResourceCard extends StatelessWidget {
+class ResourceCard extends ConsumerWidget {
   const ResourceCard({
     super.key,
     required this.name,
@@ -24,8 +27,10 @@ class ResourceCard extends StatelessWidget {
   final String icon;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
+    // a toman wallet shows rial when rial is the main currency, and back
+    final shownBalance = ref.watch(mainCurrencyProvider).toMainUnit(currentBalance, currency);
     return Container(
       constraints: const BoxConstraints(minWidth: 120, minHeight: 84),
       padding: EdgeInsets.symmetric(vertical: space(3), horizontal: space(5)),
@@ -68,7 +73,7 @@ class ResourceCard extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  formatNumberWithCommas(currentBalance),
+                  formatNumberWithCommas(shownBalance.amount),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: PoolatoTypography.bodyLarge.copyWith(color: p.textOnMain10),
@@ -77,7 +82,7 @@ class ResourceCard extends StatelessWidget {
               SizedBox(width: space(1)),
               Opacity(
                 opacity: 0.65,
-                child: Text(currency, style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
+                child: Text('${shownBalance.currency ?? ''}', style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
               ),
             ],
           ),

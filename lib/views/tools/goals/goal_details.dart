@@ -15,6 +15,7 @@ import '../../../components/common/base/base_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_sheet_header.dart';
 import '../../../composables/use_goal_savings.dart';
+import '../../../composables/use_main_currency.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/goal/goal_notifier.dart';
 import '../../../theme/palette_tokens.dart' show iconColors;
@@ -189,7 +190,9 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
 
   // saved so far, the target, and the time left
   Widget _summary(PoolatoColors p, Rec goal, GoalSavings savings, Color color) {
-    final currency = '${goal['currency'] ?? ''}';
+    // a toman goal shows rial when rial is the main currency, and back
+    final main = ref.watch(mainCurrencyProvider);
+    final currency = '${main.mainUnitOf(goal['currency']) ?? ''}';
     return Container(
       padding: EdgeInsets.all(space(4)),
       decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(Radii.r4x)),
@@ -208,7 +211,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
                       children: [
                         Flexible(
                           child: Text(
-                            formatGoalAmount(savings.goalSavedAmount(goal)),
+                            formatGoalAmount(savings.goalSavedAmount(goal), main, goal['currency']),
                             key: const ValueKey('goal-saved'),
                             style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface),
                           ),
@@ -219,7 +222,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
                     ),
                     SizedBox(height: space(1)),
                     Text(
-                      'از هدف ${formatGoalAmount(goal['targetAmount'])} $currency',
+                      'از هدف ${formatGoalAmount(goal['targetAmount'], main, goal['currency'])} $currency',
                       style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant),
                     ),
                   ],
@@ -265,7 +268,8 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
   // the wallets and assets holding part of the goal
   Widget _shares(PoolatoColors p, Rec goal, GoalSavings savings) {
     final sources = savings.goalSources(goal);
-    final currency = '${goal['currency'] ?? ''}';
+    final main = ref.watch(mainCurrencyProvider);
+    final currency = '${main.mainUnitOf(goal['currency']) ?? ''}';
     return _card(
       p,
       title: Text.rich(
@@ -301,12 +305,12 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
                 ),
               ),
               // the card's gap (5) is also the list's
-              for (final share in sources) _shareRow(p, share, currency),
+              for (final share in sources) _shareRow(p, share, currency, main, goal['currency']),
             ],
     );
   }
 
-  Widget _shareRow(PoolatoColors p, GoalSource share, String currency) {
+  Widget _shareRow(PoolatoColors p, GoalSource share, String currency, MainCurrency main, Object? goalCurrency) {
     return Row(
       key: ValueKey('goal-share-${share.key}'),
       children: [
@@ -325,7 +329,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
                         overflow: TextOverflow.ellipsis,
                         style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurface)),
                     SizedBox(height: space(1)),
-                    Text('${formatAssetSize(share.amount)} ${share.unit}',
+                    Text('${formatAssetSize(main.toMainUnit(share.amount, share.unit).amount)} ${main.mainUnitOf(share.unit) ?? ''}',
                         softWrap: false, style: PoolatoTypography.vLabelSmall.copyWith(color: p.onSurfaceVariantLow)),
                   ],
                 ),
@@ -335,7 +339,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
         ),
         SizedBox(width: space(2)),
         Text(
-          share.value == null ? 'بدون قیمت' : '${formatGoalAmount(share.value)} $currency',
+          share.value == null ? 'بدون قیمت' : '${formatGoalAmount(share.value, main, goalCurrency)} $currency',
           softWrap: false,
           style: PoolatoTypography.vLabelSmall.copyWith(color: p.onSurfaceVariantLow),
         ),
@@ -413,7 +417,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
             ),
             SizedBox(width: space(2)),
             Text(
-              '${isUnset ? '-' : '+'}${formatAssetSize(entry['amount'])} ${details.unit}',
+              '${isUnset ? '-' : '+'}${formatAssetSize(ref.watch(mainCurrencyProvider).toMainUnit(entry['amount'], details.unit).amount)} ${ref.watch(mainCurrencyProvider).mainUnitOf(details.unit) ?? ''}',
               textDirection: TextDirection.ltr,
               softWrap: false,
               style: PoolatoTypography.vBodySmall.copyWith(color: isUnset ? p.onSurfaceVariant : p.onSurface),

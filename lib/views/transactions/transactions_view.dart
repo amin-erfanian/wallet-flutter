@@ -20,7 +20,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../components/common/base/base_bottom_sheet.dart';
 import '../../components/common/base/base_expansion.dart';
 import '../../components/common/base/base_icon.dart';
 import '../../components/common/base/base_select.dart';
@@ -28,7 +27,8 @@ import '../../components/common/base/base_skeleton.dart';
 import '../../components/common/base/base_text_input.dart';
 import '../../components/general/options.dart';
 import '../../components/general/swipe_action.dart';
-import '../../components/shared/titled_transaction_list.dart' show AllCurrenciesBalances, paletteColor;
+import '../../components/shared/day_currencies_sheet.dart';
+import '../../components/shared/titled_transaction_list.dart' show paletteColor;
 import '../../components/view_component/dashboard/widgets/most_spent_categories.dart' show CategoryTransactionsPage;
 import '../../components/view_component/transactions/edit_transaction/edit_transaction.dart';
 import '../../components/view_component/transactions/filter/periodic_filter_component.dart';
@@ -97,25 +97,32 @@ Object? transactionCurrency(_Rec transaction) {
 }
 
 /// getCurrencyBalances: income, expense and balance per currency (transfers
-/// by their balance change), the most spent first.
-List<({String currency, num income, num expense, num balance})> currencyBalancesOf(List<_Rec> transactions) {
+/// by their balance change), the most spent first. Toman and rial count as
+/// the main one of the two, in its unit ([main] null: as stored).
+List<CurrencyBalance> currencyBalancesOf(List<_Rec> transactions, [MainCurrency? main]) {
+  num shownAmount(Object? amount, Object? storedCurrency) {
+    final n = main == null ? jsNumber(amount) : jsNumber(main.toMainUnit(amount, storedCurrency).amount);
+    return n.isNaN ? 0 : n;
+  }
+
   final income = <String, num>{};
   final expense = <String, num>{};
   final order = <String>[];
   for (final t in transactions) {
-    final currency = '${transactionCurrency(t)}';
+    final storedCurrency = transactionCurrency(t);
+    final currency = '${main == null ? storedCurrency : main.mainUnitOf(storedCurrency)}';
     if (!income.containsKey(currency)) {
       order.add(currency);
       income[currency] = 0;
       expense[currency] = 0;
     }
-    final amount = jsNumber(t['amount']);
+    final amount = shownAmount(t['amount'], storedCurrency);
     if (t['type'] == 'income') {
       income[currency] = income[currency]! + amount;
     } else if (t['type'] == 'expense') {
       expense[currency] = expense[currency]! + amount;
     } else if (t['type'] == 'transfer') {
-      final change = transferBalanceChange(t);
+      final change = shownAmount(transferBalanceChange(t), storedCurrency);
       if (change > 0) income[currency] = income[currency]! + change;
       if (change < 0) expense[currency] = expense[currency]! - change;
     }
@@ -300,7 +307,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
         : [for (final t in filtered) if ('${t['description'] ?? ''}'.toLowerCase().contains(query)) t];
 
     final menuOptions = [
-      const OptionItem(key: 'filter', text: 'فیلترها', icon: 'filter'),
+      const OptionItem(key: 'filter', text: 'فیلترها', icon: 'filter.outline'),
       const OptionItem(key: 'export', text: 'خروجی لیست تراکنش‌ها', icon: 'export'),
       if (_displayType != 'statistics') const OptionItem(key: 'search', text: 'جستجو', icon: 'search'),
     ];
@@ -419,7 +426,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
               key: const ValueKey('filters-active'),
               width: 12,
               height: 12,
-              child: OverflowBox(maxWidth: 16, maxHeight: 16, child: BaseIcon('filter', size: 16, color: p.error)),
+              child: OverflowBox(maxWidth: 16, maxHeight: 16, child: BaseIcon('filter.outline', size: 16, color: p.error)),
             ),
           ],
         ],
@@ -525,7 +532,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     final balance = _balanceInMainCurrency(main, group.transactions);
     final balanceColor = balance >= 0 ? p.success : p.error;
     final balanceStyle = TextStyle(fontFamily: kFontFamily, fontSize: 13, fontWeight: FontWeight.w600, color: balanceColor);
-    final hasManyCurrencies = currencyBalancesOf(group.transactions).length > 1;
+    final hasManyCurrencies = currencyBalancesOf(group.transactions, main).length > 1;
     return Container(
       key: ValueKey('day-${group.date}'),
       decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(space(3))),
@@ -555,11 +562,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                   const SizedBox(width: 2),
                   GestureDetector(
                     key: ValueKey('day-details-${group.date}'),
-                    onTap: () => showPoolatoSheet<void>(
-                      context,
-                      title: 'تمام ارزها',
-                      builder: (_) => AllCurrenciesBalances(balances: currencyBalancesOf(group.transactions)),
-                    ),
+                    onTap: () => showDayCurrenciesSheet(context, currencyBalancesOf(group.transactions, main)),
                     child: Text(
                       '(جزییات)',
                       style: TextStyle(

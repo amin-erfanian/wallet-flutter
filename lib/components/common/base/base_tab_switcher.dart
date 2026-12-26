@@ -11,7 +11,10 @@ typedef TabItem = ({String key, String label});
 const Curve _ease = Cubic(0.25, 0.1, 0.25, 1.0);
 
 class BaseTabSwitcher extends StatelessWidget {
-  const BaseTabSwitcher({super.key, required this.tabs, required this.value, required this.onChanged, this.tabHeight});
+  const BaseTabSwitcher({super.key, required this.tabs, required this.value, required this.onChanged, this.tabHeight, this.backgroundColor});
+
+  /// Overrides the track colour (surface-container-lowest).
+  final Color? backgroundColor;
 
   final List<TabItem> tabs;
   final String value;
@@ -30,7 +33,7 @@ class BaseTabSwitcher extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: p.surfaceContainerLowest,
+        color: backgroundColor ?? p.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(Radii.r3x),
       ),
       child: LayoutBuilder(builder: (context, constraints) {

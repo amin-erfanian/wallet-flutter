@@ -6,15 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../components/common/base/base_icon.dart';
 import '../../../composables/use_goal_savings.dart';
+import '../../../composables/use_main_currency.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
 import '../../../utilities/goal_utilities.dart';
 import '../../../utilities/js_values.dart';
 
-/// formatNumberWithCommas(String(Math.round(Number(amount) || 0)))
-String formatGoalAmount(Object? amount) {
-  final n = jsNumber(amount);
+/// formatNumberWithCommas(String(Math.round(Number(amount) || 0))); with
+/// [main], a toman goal's amount shows in rial when rial is the main
+/// currency, and back (toMainUnit(amount, [currency])).
+String formatGoalAmount(Object? amount, [MainCurrency? main, Object? currency]) {
+  final n = main == null ? jsNumber(amount) : main.mainUnitAmount(amount, currency);
   return formatNumberWithCommas('${jsRound(n.isNaN ? 0 : n).toInt()}');
 }
 
@@ -37,6 +40,9 @@ class GoalItem extends ConsumerWidget {
     final savings = ref.watch(goalSavingsProvider);
     final savedAmount = savings.goalSavedAmount(goal);
     final progress = savings.goalProgress(goal);
+    // a toman goal shows rial when rial is the main currency, and back
+    final main = ref.watch(mainCurrencyProvider);
+    final shownCurrency = '${main.mainUnitOf(goal['currency']) ?? ''}';
     final color = p.icon('${goal['color']}');
     // the goal's color at a tenth, for the icon and badge backgrounds
     final tint = color.withValues(alpha: 0.1);
@@ -125,10 +131,10 @@ class GoalItem extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${formatGoalAmount(savedAmount)} ${goal['currency'] ?? ''}',
+                  Text('${formatGoalAmount(savedAmount, main, goal['currency'])} $shownCurrency',
                       softWrap: false, style: TextStyle(color: p.onSurface)),
                   SizedBox(width: space(2)),
-                  Text('${formatGoalAmount(goal['targetAmount'])} ${goal['currency'] ?? ''}',
+                  Text('${formatGoalAmount(goal['targetAmount'], main, goal['currency'])} $shownCurrency',
                       softWrap: false, style: TextStyle(color: p.onSurfaceVariantLow)),
                 ],
               ),

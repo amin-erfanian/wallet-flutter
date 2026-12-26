@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../composables/use_main_currency.dart';
 import '../../../../libs/jalaali.dart' as jalaali;
 import '../../../../stores/budget_filter/budget_filter_notifier.dart';
 import '../../../../stores/budgets/budget_notifier.dart';
@@ -158,7 +159,7 @@ class MyBudgetsWidget extends ConsumerWidget {
         SizedBox(width: space(2)),
         Flexible(
           child: Text(
-            budgetSpendExpression(budget),
+            budgetSpendExpression(budget, ref.watch(mainCurrencyProvider)),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.left,

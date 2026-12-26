@@ -19,6 +19,7 @@ import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/confirmation_modal.dart';
 import '../../../components/general/loading_circle_tick.dart';
+import '../../../composables/use_main_currency.dart';
 import '../../../constants/currencies.dart';
 import '../../../index_db/simple_stores.dart';
 import '../../../modules/balance_ledger/balance_ledger.dart' show roundBalance, sortNewestFirst;
@@ -30,6 +31,7 @@ import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
 import '../../../utilities/js_values.dart';
+import '../../../utilities/transaction_currency_utilities.dart' show isRialOrToman;
 import 'tx_bottom_sheet.dart';
 
 typedef _Rec = Map<String, dynamic>;
@@ -84,7 +86,8 @@ String _str(Object? v) => '${v ?? ''}'.trim();
 
 /// readTransactions: each raw row checked and resolved against the
 /// categories, wallets and contacts; `cause` lists what's wrong.
-List<_Rec> checkImportRows(List<_Rec> rawTransactions, {required List<_Rec> resources, required List<_Rec> contacts}) {
+List<_Rec> checkImportRows(List<_Rec> rawTransactions,
+    {required List<_Rec> resources, required List<_Rec> contacts, MainCurrency? main}) {
   final resourceMapper = {for (final r in resources) if (r['isDeleted'] != true) _normalizeName(r['name']): r};
   final contactMapper = {for (final c in contacts) if (c['isDeleted'] != true) _normalizeName(c['name']): c};
 
@@ -193,14 +196,26 @@ List<_Rec> checkImportRows(List<_Rec> rawTransactions, {required List<_Rec> reso
                 ? matchedDestinationWallet['currency']
                 : currency;
 
+        // toman and rial are one money: an amount written in the other unit than
+        // its wallet's (exports are in the main one, also with no currency) is
+        // saved converted into the wallet's
+        final writtenUnit = currency.isNotEmpty ? currency : main?.mainCurrency?['name'];
+        Object? toWalletUnit(Object? value) => value is! num ||
+                main == null ||
+                writtenUnit == transactionCurrency ||
+                !isRialOrToman(writtenUnit) ||
+                !isRialOrToman(transactionCurrency)
+            ? value
+            : roundBalance(main.convertToCurrency(value, writtenUnit, transactionCurrency));
+
         return <String, dynamic>{
           ...tx,
-          'amount': amount,
+          'amount': toWalletUnit(amount),
           'currency': transactionCurrency,
           'type': transactionType,
           'date': dateRaw,
           'destination': destination,
-          'commissionAmount': commissionAmount,
+          'commissionAmount': toWalletUnit(commissionAmount),
           'remainingResourceBalance': remainingResourceBalance,
           'description': description,
           'category': category,
@@ -250,7 +265,8 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
     });
   }
 
-  List<_Rec> get _readTransactions => checkImportRows(_rawTransactions, resources: _resources, contacts: _contacts);
+  List<_Rec> get _readTransactions => checkImportRows(_rawTransactions,
+      resources: _resources, contacts: _contacts, main: ref.read(mainCurrencyProvider));
 
   Future<void> _downloadTemplate() async {
     const fileName = 'قالب بازیابی تراکنش.xlsx';

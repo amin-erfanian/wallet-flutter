@@ -1,5 +1,5 @@
 // Port of components/common/base/base-return-header.vue (1.25 redesign).
-// RTL row: [round back button] [title, ellipsised] [append-corner actions].
+// RTL row: [round back button] [title-start] [title, ellipsised] [append-corner actions].
 // With a returnPath: go back if possible, else replace with returnPath.
 // Without one (custom pages), [onReturn] is called (emit('return')).
 import 'package:flutter/material.dart';
@@ -19,6 +19,7 @@ class BaseReturnHeader extends StatelessWidget {
     this.appendCorner,
     this.contentBelow,
     this.onReturn,
+    this.titleStart,
   });
 
   final String title;
@@ -35,6 +36,9 @@ class BaseReturnHeader extends StatelessWidget {
   final Widget? appendCorner;
   final Widget? contentBelow;
   final VoidCallback? onReturn;
+
+  /// The title-start slot, e.g. a contact's avatar before their name.
+  final Widget? titleStart;
 
   void _returnTo(BuildContext context) {
     if (returnPath.isEmpty) {
@@ -77,6 +81,7 @@ class BaseReturnHeader extends StatelessWidget {
                     onPressed: () => _returnTo(context),
                   ),
                   SizedBox(width: space(3)),
+                  if (titleStart != null) ...[titleStart!, SizedBox(width: space(3))],
                   Expanded(
                     child: Text(
                       title,

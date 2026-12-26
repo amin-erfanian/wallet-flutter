@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../composables/use_goal_savings.dart';
+import '../../../../composables/use_main_currency.dart';
 import '../../../../router/config/route_names.dart';
 import '../../../../stores/goal/goal_notifier.dart';
 import '../../../../theme/poolato_colors.dart';
@@ -35,16 +36,19 @@ class GoalsWidget extends ConsumerWidget {
           : Column(
               children: [
                 for (var i = 0; i < activeGoals.length; i++)
-                  _goal(context, p, activeGoals[i], savings, last: i == activeGoals.length - 1),
+                  _goal(context, p, activeGoals[i], savings, ref.watch(mainCurrencyProvider),
+                      last: i == activeGoals.length - 1),
               ],
             ),
     );
   }
 
-  Widget _goal(BuildContext context, PoolatoColors p, Map<String, dynamic> goal, GoalSavings savings, {required bool last}) {
+  Widget _goal(BuildContext context, PoolatoColors p, Map<String, dynamic> goal, GoalSavings savings, MainCurrency main,
+      {required bool last}) {
     final color = p.icon('${goal['color']}');
     final progress = savings.goalProgress(goal);
-    final currency = '${goal['currency'] ?? ''}';
+    // a toman goal shows rial when rial is the main currency, and back
+    final currency = '${main.mainUnitOf(goal['currency']) ?? ''}';
     return GestureDetector(
       key: ValueKey('dashboard-goal-${goal['id']}'),
       behavior: HitTestBehavior.opaque,
@@ -86,10 +90,10 @@ class GoalsWidget extends ConsumerWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('${formatGoalAmount(savings.goalSavedAmount(goal))} $currency',
+                  Text('${formatGoalAmount(savings.goalSavedAmount(goal), main, goal['currency'])} $currency',
                       softWrap: false, style: TextStyle(color: p.textOnMain20)),
                   SizedBox(width: space(2)),
-                  Text('${formatGoalAmount(goal['targetAmount'])} $currency',
+                  Text('${formatGoalAmount(goal['targetAmount'], main, goal['currency'])} $currency',
                       softWrap: false, style: TextStyle(color: p.textOnMain40)),
                 ],
               ),

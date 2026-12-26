@@ -12,9 +12,11 @@ import '../../views/tools/passcode/set_passcode.dart';
 import '../../views/tools/passcode/verify_passcode.dart';
 import '../../views/tools/premium/premium.dart';
 import '../../views/auth/forget_password/forget_password_view.dart';
+import '../../views/budget/budget_detail.dart';
 import '../../views/budget/budget_view.dart';
 import '../../views/dashboard/dashboard_settings_view.dart';
 import '../../views/dashboard/dashboard_view.dart';
+import '../../views/dashboard/widget_settings/quick_access_settings.dart';
 import '../../views/auth/forget_password/reset_password_view.dart';
 import '../../views/auth/login_view.dart';
 import '../../views/auth/signup/otp_confirm_view.dart';
@@ -28,6 +30,7 @@ import '../../views/tools/goals/goals.dart';
 import '../../views/tools/import_tx/import_tx.dart';
 import '../../views/transactions/transactions_view.dart';
 import '../../views/tools/palette/palette.dart';
+import '../../views/tools/resources/resource_detail.dart';
 import '../../views/tools/resources/resources.dart';
 import '../../views/tools/settings/settings.dart';
 import '../../views/tools/tools_view.dart';
@@ -51,6 +54,9 @@ void registerViews() {
     RouteNames.dashboardSettings: (state) => const DashboardSettingsView(),
     RouteNames.transactions: transactionsViewFor,
     RouteNames.budget: (state) => const BudgetView(),
+    RouteNames.budgetDetail: (state) => BudgetDetailView(budgetId: state.pathParameters['id'] ?? ''),
+    RouteNames.quickAccessSettings: (state) => const QuickAccessSettings(),
+    RouteNames.resourceDetail: (state) => ResourceDetailView(resourceId: state.pathParameters['id'] ?? ''),
     RouteNames.importTx: (state) => const ImportTxView(),
     RouteNames.palette: (state) => const PaletteView(),
     RouteNames.settings: (state) => const SettingsView(),

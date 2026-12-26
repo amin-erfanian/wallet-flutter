@@ -14,8 +14,26 @@ class PoolatoColors extends ThemeExtension<PoolatoColors> {
     final base = isDark ? darkThemeTokens : lightThemeTokens;
     final overrides =
         seasonalPalettes[palette]?[mode] ?? seasonalPalettes[defaultPalette]![mode]!;
+    final merged = {...base, ...overrides};
+    // A tint and a shade of the palette's primary, like the Vue theme's
+    // color-mix: a fixed green would stay green on every palette
+    final primary = merged['primary']!;
+    final containers = isDark
+        ? {
+            'primary-container':
+                Color.lerp(const Color(0xFF2B3132), primary, 0.25)!,
+            'on-primary-container': Color.lerp(Colors.white, primary, 0.45)!,
+          }
+        : {
+            'primary-container': Color.lerp(Colors.white, primary, 0.16)!,
+            'on-primary-container': Color.lerp(Colors.black, primary, 0.45)!,
+          };
     return PoolatoColors(
-      {...base, ...overrides, 'bank': base['bank-icon-background']!},
+      {
+        ...merged,
+        ...containers,
+        'bank': base['bank-icon-background']!,
+      },
       isDark: isDark,
       toast: isDark ? toastDark : toastLight,
     );
@@ -37,6 +55,11 @@ class PoolatoColors extends ThemeExtension<PoolatoColors> {
   Color notePriority(String? name) =>
       (isDark ? notePriorityDark : notePriorityLight)[name] ??
       (isDark ? notePriorityDark : notePriorityLight)['none']!;
+
+  /// `--check-badge-<name>` (e.g. `bounced-bg`, `income-fg`).
+  Color checkBadge(String name) =>
+      (isDark ? checkBadgeDark : checkBadgeLight)[name] ??
+      (isDark ? checkBadgeDark : checkBadgeLight)['returned-fg']!;
 
   Color get onSurface => this['on-surface'];
   Color get onSurfaceVariant => this['on-surface-variant'];

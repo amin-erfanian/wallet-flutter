@@ -42,6 +42,10 @@ abstract class TransactionFormModel extends ChangeNotifier {
   String get description;
   String get date;
   String get currency;
+
+  /// The currency the amount is shown and typed in: the main one of toman
+  /// and rial for a wallet in the other (converted back on save).
+  String get shownCurrency => currency;
   bool get canPickCurrency;
   bool get canHaveCommission;
   bool get hasCommission;
@@ -372,7 +376,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
 
   Widget _currencyBox(PoolatoColors p) {
     final m = _m;
-    final currency = m.currency;
+    final currency = m.shownCurrency;
     String? flag;
     for (final item in currencies) {
       if (item['name'] == currency) flag = '${item['icon']}';
@@ -510,7 +514,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             value: m.commissionAmount,
             onChanged: m.setCommissionAmount,
-            append: Text(m.currency, style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
+            append: Text(m.shownCurrency, style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
           ),
         ),
         SizedBox(width: space(3)),

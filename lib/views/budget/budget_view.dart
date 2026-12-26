@@ -1,12 +1,14 @@
-// Port of views/budget/budget-view.vue (client 1.25.2): the budget page.
+// Port of views/budget/budget-view.vue (client 2.0): the budget page.
 // Header: add and the menu (sort by spent share or by hand, budget
 // settings). A summary card (the month's total in the most budgeted
 // currency, spent and remaining or over; (سایر ارزها) per currency), the
 // month strip, the budgets (swipe right: edit, left: delete; the arrow opens
 // a note; the dots: edit / delete; dragged by the handle in custom order),
 // an add card, and, without budgets, copying last month's.
-// A budget's icon or name shows its category's transactions of its month
-// (every expense budget: the transactions page).
+// A budget's icon or name opens its own page (route budget-detail).
+// Toman and rial budgets count as the main one of the two, in its unit. The
+// summary's numbers count to the new ones, and a month change slides the old
+// month's budgets out the way the month moved and the new ones in.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -25,17 +27,17 @@ import '../../components/general/confirmation_modal.dart';
 import '../../components/general/options.dart';
 import '../../components/general/progress.dart';
 import '../../components/general/swipe_action.dart';
-import '../../components/shared/titled_transaction_list.dart';
 import '../../components/view_component/budget/add_budget.dart';
 import '../../components/view_component/budget/budget_settings_component.dart';
 import '../../components/view_component/budget/edit_budget_amount.dart';
 import '../../components/view_component/transactions/filter/periodic_filter_component.dart';
+import '../../composables/use_main_currency.dart';
+import '../../composables/use_tweened_number.dart';
 import '../../constants/budget_sort.dart';
 import '../../router/config/route_names.dart';
 import '../../stores/budget_filter/budget_filter_notifier.dart';
 import '../../stores/budgets/budget_notifier.dart';
 import '../../stores/category/category_notifier.dart';
-import '../../stores/transaction/transaction_notifier.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
 import '../../utilities/compare_jalaali_date_utilities.dart';
@@ -55,8 +57,18 @@ double budgetProgress(_Rec budget) {
   return progress.isNaN ? 0 : progress.toDouble();
 }
 
-/// budgetSpendExpression: "1,000 از 5,000 تومان".
-String budgetSpendExpression(_Rec budget) => '${budget['spent']} از ${budget['amount']} ${budget['currency']}';
+/// An amount of [budget] in the main one of toman and rial (inMainUnit).
+num budgetInMainUnit(Object? amount, _Rec budget, MainCurrency main) =>
+    main.mainUnitAmount(_amountOf(amount), budget['currency']);
+
+/// budgetSpendExpression: "1,000 از 5,000 تومان"; with [main], in the main
+/// one of toman and rial.
+String budgetSpendExpression(_Rec budget, [MainCurrency? main]) {
+  if (main == null) return '${budget['spent']} از ${budget['amount']} ${budget['currency']}';
+  return '${formatNumberWithCommas(jsNum(budgetInMainUnit(budget['spent'], budget, main)))} از '
+      '${formatNumberWithCommas(jsNum(budgetInMainUnit(budget['amount'], budget, main)))} '
+      '${main.mainUnitOf(budget['currency']) ?? ''}';
+}
 
 /// getCategoryColor: a sub category's inherited colour is its parent's.
 String budgetCategoryColor(Map? category, Map<String, _Rec> categoryMap) {
@@ -66,15 +78,20 @@ String budgetCategoryColor(Map? category, Map<String, _Rec> categoryMap) {
   return '${category?['color'] ?? 'primary'}';
 }
 
-/// The month's budgets per currency, the largest total first (totalMonthBudget).
-List<({String currency, num totalAmount, List<_Rec> budgets})> budgetTotalsByCurrency(List<_Rec> budgets) {
+/// The month's budgets per currency, the largest total first
+/// (totalMonthBudget); with [main], toman and rial budgets count as the main
+/// one of the two, in its unit.
+List<({String currency, num totalAmount, List<_Rec> budgets})> budgetTotalsByCurrency(List<_Rec> budgets,
+    [MainCurrency? main]) {
   final groups = <String, List<_Rec>>{};
   for (final budget in budgets) {
-    groups.putIfAbsent(jsTruthy(budget['currency']) ? '${budget['currency']}' : 'unknown', () => []).add(budget);
+    final currency = main == null ? budget['currency'] : main.mainUnitOf(budget['currency']);
+    groups.putIfAbsent(jsTruthy(currency) ? '$currency' : 'unknown', () => []).add(budget);
   }
+  num amountOf(_Rec b) => main == null ? _amountOf(b['amount']) : budgetInMainUnit(b['amount'], b, main);
   final list = [
     for (final e in groups.entries)
-      (currency: e.key, totalAmount: e.value.fold<num>(0, (s, b) => s + _amountOf(b['amount'])), budgets: e.value),
+      (currency: e.key, totalAmount: e.value.fold<num>(0, (s, b) => s + amountOf(b)), budgets: e.value),
   ];
   final indexed = [for (var i = 0; i < list.length; i++) (i, list[i])]
     ..sort((a, b) {
@@ -212,42 +229,26 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
     if (action == 'delete') _handleDeleteBudget(budget);
   }
 
-  void _showCategoryTransactions(_Rec budget) {
-    final category = budget['category'] as Map? ?? const {};
-    if (category['id'] == 'all') {
-      context.goNamed(RouteNames.transactions, queryParameters: const {'displayType': 'list'});
-      return;
+  // a budget's own page: what it's made of, and its transactions
+  void _showCategoryTransactions(_Rec budget) =>
+      context.pushNamed(RouteNames.budgetDetail, pathParameters: {'id': '${budget['id']}'});
+
+  // ------------------------------------------------------------ month changes
+  // the shown month's budgets are one block, swapped as the month changes;
+  // 1 when a later month comes in, -1 for an earlier one
+  String _monthKey = '';
+  int _monthDirection = 1;
+
+  void _trackMonth(Object? from) {
+    final next = '${from ?? ''}';
+    if (next != _monthKey) {
+      if (next.isNotEmpty && _monthKey.isNotEmpty) {
+        try {
+          _monthDirection = compareJalaaliDates(next, _monthKey) >= 0 ? 1 : -1;
+        } catch (_) {}
+      }
+      _monthKey = next;
     }
-    final ranged = ref.read(transactionProvider.notifier).getTransactionsInRange(
-          Map<String, dynamic>.from(budget['date'] as Map),
-          raw: false,
-        );
-    // a head category's budget takes its sub categories in too
-    final isHead = !jsTruthy(category['parentId']);
-    final transactions = [
-      for (final t in ranged)
-        if ((t['category'] as Map?)?['id'] == category['id'] ||
-            (isHead && (t['category'] as Map?)?['parentId'] == category['id']))
-          t,
-    ];
-    final date = budget['date'] as Map;
-    Navigator.of(context).push(PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 400),
-      reverseTransitionDuration: const Duration(milliseconds: 400),
-      pageBuilder: (routeContext, _, _) => Material(
-        child: TitledTransactionList(
-          transactions: transactions,
-          title: '${category['name']}',
-          filter: '${date['from']} - ${date['to']}',
-          onClose: () => Navigator.of(routeContext).pop(),
-        ),
-      ),
-      transitionsBuilder: (_, animation, _, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: animation, curve: const Cubic(0.54, 0.35, 0.29, 0.99))),
-        child: child,
-      ),
-    ));
   }
 
   @override
@@ -273,12 +274,14 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
       }
     }
 
+    final main = ref.watch(mainCurrencyProvider);
+    _trackMonth(filterDate['from']);
     final currentMonthBudgets = _draggedList ?? [for (final b in ref.watch(currentMonthBudgetsProvider)) if (inside(b)) b];
-    final totals = budgetTotalsByCurrency(currentMonthBudgets);
+    final totals = budgetTotalsByCurrency(currentMonthBudgets, main);
     final most = totals.isEmpty ? null : totals.first;
     num spentFor(String currency) => currentMonthBudgets
-        .where((b) => b['currency'] == currency)
-        .fold<num>(0, (s, b) => s + _amountOf(b['spent']));
+        .where((b) => '${main.mainUnitOf(b['currency'])}' == currency)
+        .fold<num>(0, (s, b) => s + budgetInMainUnit(b['spent'], b, main));
     num remainingFor(String currency) {
       num total = 0;
       for (final g in totals) {
@@ -341,6 +344,34 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
                       hasShadow: false,
                     ),
                     SizedBox(height: space(4)),
+                    // a month's budgets as one block: the old month's slide out the
+                    // way the month moved, the new month's come in after
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 380),
+                      reverseDuration: const Duration(milliseconds: 200),
+                      switchInCurve: const Cubic(0.2, 0.8, 0.3, 1),
+                      switchOutCurve: Curves.easeIn,
+                      layoutBuilder: (current, previous) => Stack(
+                        alignment: Alignment.topCenter,
+                        children: [...previous, ?current],
+                      ),
+                      transitionBuilder: (child, animation) {
+                        final isIncoming = child.key == ValueKey('budget-month-$_monthKey');
+                        final dx = isIncoming ? -32.0 * _monthDirection : 28.0 * _monthDirection;
+                        return FadeTransition(
+                          opacity: animation,
+                          child: AnimatedBuilder(
+                            animation: animation,
+                            builder: (_, inner) =>
+                                Transform.translate(offset: Offset(dx * (1 - animation.value), 0), child: inner),
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Column(
+                        key: ValueKey('budget-month-$_monthKey'),
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     AnimatedBuilder(
                       animation: _flip,
                       builder: (context, _) => ReorderableListView.builder(
@@ -363,7 +394,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
                               offset: Offset(0, _flip.isAnimating ? offset : 0),
                               child: KeyedSubtree(
                                 key: _cardKey(id),
-                                child: _budgetCard(p, budget, index, categoryMap, isReorderActive),
+                                child: _budgetCard(p, budget, index, categoryMap, isReorderActive, main),
                               ),
                             ),
                           );
@@ -372,6 +403,9 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
                     ),
                     _addCard(p, filterDate),
                     if (currentMonthBudgets.isEmpty) _noContent(p),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -398,7 +432,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
           ? (key: 'over', title: 'بیش از بودجه', amount: -remaining, dot: p.error)
           : (key: 'remaining', title: 'باقی‌مانده', amount: remaining, dot: p.success),
     ];
-    final totalText = most == null ? '0' : formatNumberWithCommas(most.totalAmount);
+
     return Container(
       padding: EdgeInsets.all(space(4)),
       decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(space(4))),
@@ -415,33 +449,42 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('کل بودجه‌ی این ماه', style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant)),
-                        if (totals.length > 1) ...[
-                          SizedBox(width: space(1)),
-                          GestureDetector(
-                            key: const ValueKey('budget-other-currencies'),
-                            onTap: () => _showAllCurrencies(totals, spentFor, remainingFor),
-                            child: Text(
-                              '(سایر ارزها)',
-                              style: PoolatoTypography.vBodySmall.copyWith(
-                                color: p.primary,
-                                decoration: TextDecoration.underline,
-                                decorationColor: p.primary,
-                              ),
-                            ),
-                          ),
-                        ],
+                        SizedBox(width: space(1)),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 250),
+                          child: totals.length > 1
+                              ? GestureDetector(
+                                  key: const ValueKey('budget-other-currencies'),
+                                  onTap: () => _showAllCurrencies(totals, spentFor, remainingFor),
+                                  child: Text(
+                                    '(سایر ارزها)',
+                                    style: PoolatoTypography.vBodySmall.copyWith(
+                                      color: p.primary,
+                                      decoration: TextDecoration.underline,
+                                      decorationColor: p.primary,
+                                    ),
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
                       ],
                     ),
                     SizedBox(height: space(1)),
                     Row(
                       children: [
                         Flexible(
-                          child: Text(totalText.isEmpty ? '0' : totalText,
-                              key: const ValueKey('budget-total'),
-                              maxLines: 1,
-                              softWrap: false,
-                              overflow: TextOverflow.ellipsis,
-                              style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
+                          child: TweenedNumber(
+                            value: most?.totalAmount ?? 0,
+                            builder: (_, total) {
+                              final totalText = formatNumberWithCommas(jsNum(total));
+                              return Text(totalText.isEmpty ? '0' : totalText,
+                                  key: const ValueKey('budget-total'),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface));
+                            },
+                          ),
                         ),
                         SizedBox(width: space(1)),
                         Text(currency ?? '', style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant)),
@@ -464,6 +507,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // the second tile keeps its place, its key only changes its colours
               for (var i = 0; i < tiles.length; i++) ...[
                 if (i > 0) SizedBox(width: space(2)),
                 Expanded(
@@ -487,8 +531,12 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
                           crossAxisAlignment: WrapCrossAlignment.end,
                           spacing: space(2),
                           children: [
-                            Text(formatNumberWithCommas(tiles[i].amount),
-                                style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
+                            TweenedNumber(
+                              key: ValueKey('budget-tile-amount-$i'),
+                              value: tiles[i].amount,
+                              builder: (_, amount) => Text(formatNumberWithCommas(jsNum(amount)),
+                                  style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
+                            ),
                             Text(currency ?? '',
                                 style: TextStyle(fontFamily: kFontFamily, fontSize: 11, height: 16 / 11, color: p.onSurfaceVariant)),
                           ],
@@ -569,7 +617,8 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
     );
   }
 
-  Widget _budgetCard(PoolatoColors p, _Rec budget, int index, Map<String, _Rec> categoryMap, bool isReorderActive) {
+  Widget _budgetCard(
+      PoolatoColors p, _Rec budget, int index, Map<String, _Rec> categoryMap, bool isReorderActive, MainCurrency main) {
     final id = budget['id'];
     final expanded = _expanded.contains(id);
     final category = budget['category'] as Map? ?? const {};
@@ -646,7 +695,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
                             ),
                           ),
                           Text(
-                            budgetSpendExpression(budget),
+                            budgetSpendExpression(budget, main),
                             key: ValueKey('budget-spend-$id'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

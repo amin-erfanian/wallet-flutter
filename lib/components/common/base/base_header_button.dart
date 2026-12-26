@@ -1,6 +1,7 @@
 // Port of components/common/base/base-header-button.vue (1.25): the round
 // 40px button of page headers (back, settings, add, ...). [active] is for
-// toggle buttons: green while on; null for plain buttons.
+// toggle buttons: the theme's primary while on; null for plain buttons.
+// [dot]: a small primary dot on the corner (e.g. while filters are applied).
 import 'package:flutter/material.dart';
 
 import '../../../theme/poolato_colors.dart';
@@ -15,6 +16,7 @@ class BaseHeaderButton extends StatefulWidget {
     this.onPressed,
     this.iconQuarterTurns = 0,
     this.hasShadow = true,
+    this.dot = false,
   });
 
   final String icon;
@@ -29,6 +31,9 @@ class BaseHeaderButton extends StatefulWidget {
 
   /// false on pages where nothing has a shadow (the wallets page).
   final bool hasShadow;
+
+  /// a small primary dot on the corner, e.g. while filters are applied
+  final bool dot;
 
   @override
   State<BaseHeaderButton> createState() => _BaseHeaderButtonState();
@@ -68,14 +73,39 @@ class _BaseHeaderButtonState extends State<BaseHeaderButton> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: active ? p.success : p.surfaceContainer,
+              color: active ? p.primary : p.surfaceContainer,
               boxShadow: widget.hasShadow
                   ? const [BoxShadow(color: Color(0x0D000000), offset: Offset(0, 4), blurRadius: 20)]
                   : null,
             ),
-            child: RotatedBox(
-              quarterTurns: widget.iconQuarterTurns,
-              child: BaseIcon(widget.icon, size: 20, color: color),
+            child: Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.expand,
+              children: [
+                Center(
+                  child: RotatedBox(
+                    quarterTurns: widget.iconQuarterTurns,
+                    child: BaseIcon(widget.icon, size: 20, color: color),
+                  ),
+                ),
+                // top right, ringed in the button's colour so it reads on any page
+                if (widget.dot)
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: IgnorePointer(
+                      child: Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: p.primary,
+                          border: Border.all(color: p.surfaceContainer, width: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

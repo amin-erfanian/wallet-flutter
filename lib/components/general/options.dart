@@ -10,12 +10,15 @@ import '../../theme/typography.dart';
 import '../common/base/base_icon.dart';
 
 class OptionItem {
-  const OptionItem({required this.key, required this.text, this.icon, this.children});
+  const OptionItem({required this.key, required this.text, this.icon, this.children, this.disabled = false});
 
   final String key;
   final String text;
   final String? icon;
   final List<OptionItem>? children;
+
+  /// shown but not available yet (dimmed, does nothing)
+  final bool disabled;
 }
 
 class Options extends StatelessWidget {
@@ -146,6 +149,8 @@ class _OptionsMenuState extends State<_OptionsMenu> {
   String? _expandedKey;
 
   void _handleOptionClick(OptionItem option) {
+    // shown but not available yet
+    if (option.disabled) return;
     if (option.children != null) {
       setState(() => _expandedKey = _expandedKey == option.key ? null : option.key);
       return;
@@ -160,7 +165,9 @@ class _OptionsMenuState extends State<_OptionsMenu> {
       key: ValueKey('option-${option.key}'),
       behavior: HitTestBehavior.opaque,
       onTap: () => _handleOptionClick(option),
-      child: Container(
+      child: Opacity(
+        opacity: option.disabled ? 0.4 : 1,
+        child: Container(
         color: isChild ? p.surfaceContainer : (expanded ? p['surface-container-high'] : null),
         padding: EdgeInsetsDirectional.fromSTEB(isChild ? space(8) : space(5), space(4), space(5), space(4)),
         child: Row(
@@ -170,6 +177,7 @@ class _OptionsMenuState extends State<_OptionsMenu> {
             if (option.icon != null) BaseIcon(option.icon!, size: 18, color: p.textOnMain10),
           ],
         ),
+      ),
       ),
     );
   }

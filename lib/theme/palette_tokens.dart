@@ -22,6 +22,7 @@ const Map<String, Color> lightThemeTokens = {
   'primary-container': Color(0xFFEBFFEB),
   // tinted blocks, e.g. the add-transaction amount per transaction type
   'success-container': Color(0xFFDAFFEE),
+  'on-success-container': Color(0xFF075107),
   'error-container': Color(0xFFFFDBDD),
   'info-container': Color(0xFFDDF2FF),
   'on-info-container': Color(0xFF00538A),
@@ -78,6 +79,7 @@ const Map<String, Color> darkThemeTokens = {
   'primary-container': Color(0xFF1F3A24),
   // tinted blocks, e.g. the add-transaction amount per transaction type
   'success-container': Color(0xFF003B1F),
+  'on-success-container': Color(0xFFB8EFB8),
   'error-container': Color(0xFF550005),
   'info-container': Color(0xFF003152),
   'on-info-container': Color(0xFFA8D8FF),
@@ -259,6 +261,45 @@ const Map<String, Color> notePriorityDark = {
 };
 
 /// $toast-light / $toast-dark
+/// $check-badge-light / $check-badge-dark (`--check-badge-<name>`): checks' status and type badges
+const Map<String, Color> checkBadgeLight = {
+  'in_progress-bg': Color(0xFFE3EEFC),
+  'in_progress-fg': Color(0xFF1A5BAD),
+  'deposited-bg': Color(0xFFFFF1D6),
+  'deposited-fg': Color(0xFF8A5A00),
+  'collected-bg': Color(0xFFE6F4E6),
+  'collected-fg': Color(0xFF2F7A33),
+  'entrusted-bg': Color(0xFFEEE7F8),
+  'entrusted-fg': Color(0xFF6A3FB5),
+  'returned-bg': Color(0xFFEEEEEE),
+  'returned-fg': Color(0xFF616161),
+  'bounced-bg': Color(0xFFFFDBDD),
+  'bounced-fg': Color(0xFFB3261E),
+  'expense-bg': Color(0xFFFDECEC),
+  'expense-fg': Color(0xFFC62828),
+  'income-bg': Color(0xFFE6F4E6),
+  'income-fg': Color(0xFF2F7A33),
+};
+
+const Map<String, Color> checkBadgeDark = {
+  'in_progress-bg': Color(0xFF1C2C44),
+  'in_progress-fg': Color(0xFF8FB8F2),
+  'deposited-bg': Color(0xFF3A2C0E),
+  'deposited-fg': Color(0xFFF0C46A),
+  'collected-bg': Color(0xFF1F3A24),
+  'collected-fg': Color(0xFF8FD48F),
+  'entrusted-bg': Color(0xFF2E2443),
+  'entrusted-fg': Color(0xFFC3A6F0),
+  'returned-bg': Color(0xFF353C3D),
+  'returned-fg': Color(0xFFC2C2C2),
+  'bounced-bg': Color(0xFF550005),
+  'bounced-fg': Color(0xFFFFB4B0),
+  'expense-bg': Color(0xFF4A1515),
+  'expense-fg': Color(0xFFFF8A80),
+  'income-bg': Color(0xFF1F3A24),
+  'income-fg': Color(0xFF8FD48F),
+};
+
 const Map<String, Color> toastLight = {
   'info': Color(0xFF53C5D5),
   'success': Color(0xFF7FC97F),

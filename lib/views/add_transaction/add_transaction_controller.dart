@@ -384,10 +384,19 @@ class AddTransactionController extends TransactionFormModel {
   /// The displayed/used currency.
   @override
   String get currency {
-    // Rule 0: a forced currency, also before a wallet is picked
-    if (_isForced) return forceCurrency!;
     final res = resource;
     final dest = destination;
+    // Rule 0: a forced currency, also before a wallet is picked. Toman or
+    // rial shows as the main one until a wallet is picked, then as its unit
+    if (_isForced) {
+      final wallet = res != null && !isContactParty(res) ? res : dest;
+      return getShownForcedCurrency(
+            forceCurrency,
+            wallet != null && !isContactParty(wallet) ? wallet : null,
+            _defaults.mainCurrency.mainCurrency?['name'],
+          ) ??
+          '';
+    }
     // Rule 1: wallet resource → use its currency
     if (res != null && !isContactParty(res)) return '${res['currency'] ?? ''}';
     // Rule 2: contact resource + wallet destination → use destination currency
@@ -396,6 +405,12 @@ class AddTransactionController extends TransactionFormModel {
     if (isContactParty(res)) return _userSelectedCurrency;
     return '';
   }
+
+  /// The currency the amount is typed in: the main one of toman and rial for
+  /// a wallet in the other (buildPayload converts it to the wallet's unit);
+  /// the model keeps the wallet's own currency.
+  @override
+  String get shownCurrency => _defaults.mainCurrency.shownUnitOf(currency);
 
   @override
   bool get canHaveCommission =>
@@ -439,12 +454,13 @@ class AddTransactionController extends TransactionFormModel {
   void _setDefaultCommission() {
     final value = jsNumber(removeCommas(amount));
     if (!(value > 0)) return;
-    final fee = calculateTransferFee(commissionType, value, currency);
+    final fee = calculateTransferFee(commissionType, value, shownCurrency);
     if (fee > 0) _commissionAmount = formatNumberWithCommas('$fee');
   }
 
   /// Keeps transaction.currency on the computed one; a change converts a
-  /// settlement's amount (a toman debt paid from a rial wallet is ten times it).
+  /// settlement's amount. A settlement shows in the unit the amount is typed
+  /// in: a rial one is a tenth in toman.
   void _syncCurrency() {
     final next = currency;
     if (next == _transaction['currency']) return;
@@ -455,7 +471,7 @@ class AddTransactionController extends TransactionFormModel {
     final converted = (_defaults.mainCurrency.convertToCurrency(
                   jsNumber(settlement['amount']),
                   settlement['currency'],
-                  next,
+                  _defaults.mainCurrency.shownUnitOf(next),
                 ) *
                 100)
             .round() /
@@ -474,7 +490,7 @@ class AddTransactionController extends TransactionFormModel {
     final dest = destination;
     bool isWallet(Rec? e) => e != null && !isContactParty(e);
     if (!isWallet(res) && !isWallet(dest)) {
-      _settlement = {'amount': convertedText, 'currency': next};
+      _settlement = {'amount': convertedText, 'currency': _defaults.mainCurrency.shownUnitOf(next)};
     }
   }
 
@@ -483,8 +499,15 @@ class AddTransactionController extends TransactionFormModel {
   /// The payload the store gets.
   Rec buildPayload() {
     String? infer(Rec? selection) => selection == null ? null : (isContactParty(selection) ? 'contact' : 'wallet');
+    // typed in the main one of toman and rial, saved in the wallet's own unit
+    final main = _defaults.mainCurrency;
+    final walletUnit = _transaction['currency'];
+    final typedUnit = main.shownUnitOf(walletUnit);
+    Object? toWalletUnit(Object? value) => main.convertTypedAmount(value, typedUnit, walletUnit);
     return {
       ..._transaction,
+      'amount': toWalletUnit(_transaction['amount']),
+      'commissionAmount': toWalletUnit(_transaction['commissionAmount']),
       'resourceType': infer(resource) ?? 'wallet',
       'destinationType': infer(destination),
     };

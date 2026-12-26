@@ -18,7 +18,6 @@ import '../../components/common/base/base_icon.dart';
 import '../../components/general/action_bottom_sheet.dart';
 import '../../components/view_component/dashboard/banners/premium_finishing.dart';
 import '../../components/view_component/dashboard/resource_carousel_component.dart';
-import '../../components/view_component/dashboard/widgets/setting/quick_access.dart';
 import '../../composables/use_main_currency.dart';
 import '../../router/config/route_names.dart';
 import '../../stores/resource/resource_notifier.dart';
@@ -28,24 +27,14 @@ import '../../theme/typography.dart';
 import '../../utilities/data_convertor_utilities.dart';
 import '../add_resource/add_resource_view.dart';
 import '../tools/resources/currencies_breakdown.dart';
-import '../tools/resources/resources.dart' show ResourcePage;
+import '../tools/resources/resource_detail.dart' show openResourceDetail;
 import 'dashboard_widgets.dart';
 
 const List<String> _rialToman = ['ریال', 'تومان'];
 
-const _slideCurve = Cubic(0.54, 0.35, 0.29, 0.99);
-
-/// The page slides in from the right over the dashboard (0.3s).
-Route<void> _slideRoute(Widget page) => PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 300),
-      reverseTransitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (_, _, _) => page,
-      transitionsBuilder: (_, animation, _, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: animation, curve: _slideCurve)),
-        child: child,
-      ),
-    );
+const Map<String, String> _widgetSettingsRoutes = {
+  'quick-access': RouteNames.quickAccessSettings,
+};
 
 class DashboardView extends ConsumerStatefulWidget {
   const DashboardView({super.key});
@@ -75,11 +64,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   void _setActiveWidgets(List<Map<String, dynamic>> widgets) =>
       ref.read(userProvider.notifier).patch({'widgets': widgets});
 
-  Future<void> _showResourceTransactions(Map<String, dynamic> resource) async {
-    _resourceStore.selectResourceById('${resource['id']}');
-    await Navigator.of(context).push(_slideRoute(const ResourcePage()));
-    if (mounted) _resourceStore.selectResourceById('');
-  }
+  // a wallet's own page, with its transactions
+  void _showResourceTransactions(Map<String, dynamic> resource) => openResourceDetail(context, resource['id']);
 
   void _goToSettings() => context.pushNamed(RouteNames.dashboardSettings);
 
@@ -98,10 +84,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       case 'delete':
         _setActiveWidgets([for (final w in _activeWidgets) if (w['key'] != widgetKey) w]);
       case 'setting':
-        if (widgetKey == 'quick-access') {
-          final navigator = Navigator.of(context);
-          navigator.push(_slideRoute(QuickAccessSettings(onClose: () => navigator.pop())));
-        }
+        // each widget with settings has its own page under /widget-settings
+        final routeName = _widgetSettingsRoutes[widgetKey];
+        if (routeName != null) context.pushNamed(routeName);
     }
   }
 

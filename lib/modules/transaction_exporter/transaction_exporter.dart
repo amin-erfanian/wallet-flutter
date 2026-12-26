@@ -58,6 +58,8 @@ class TransactionExporter {
   final MainCurrency mainCurrency;
 
   String transactionCurrencyName(_Rec tx) {
+    // the unit it's stored in, the same as its wallet's
+    if (jsTruthy(tx['currency'])) return '${tx['currency']}';
     final resource = tx['resource'] as Map?;
     final destination = tx['destination'] as Map?;
     final isContactSourceTransfer =
