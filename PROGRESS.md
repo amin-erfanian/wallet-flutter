@@ -209,7 +209,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] stores: `stores/contacts/contacts_notifier.dart` (`sortedContactsProvider`, sort mode, dues, `deleteContactDue`), `stores/debt/debt_notifier.dart` (`groupedDebtsProvider`, `payDebt`).
 - [x] `utilities/contact_balances.dart` (consolidated balances, total in main currency, dues, next due), `utilities/debt_utilities.dart`.
 - [x] screens: contacts page + add/edit contact, debts page (`views/tools/debt/debt.dart`), a contact's page (`single_debt.dart`, route `debt-contact`), add/edit debt, settle sheet (with money → transfer with a settlement; without → an offsetting record), due date sheet (with reminders), history row, debt exporter (`views/tools/debt/exporter.dart` + `modules/debt_exporter/`), `components/general/contact_selection.dart` + `contact_chip.dart`, dashboard `debts` widget.
-- Kept from upstream: the export summary counts every debt record as debt (claims too); contact-selection's header add button (it calls a missing function) is left out.
+- Fixed here and in the client (session 7): the export summary counted every debt record as debt, claims too. Kept from upstream: contact-selection's header add button (it calls a missing function) is left out.
 - [x] tests: `test/utilities/debt_logic_test.dart` (balances, totals, next due, export rows and summary). Resource tests moved to the wallet detail page.
 - [ ] user test + APK
 

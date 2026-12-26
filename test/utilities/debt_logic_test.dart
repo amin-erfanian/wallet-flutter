@@ -140,12 +140,20 @@ void main() {
     test('the summary, type and amount texts', () {
       final items = debtExportItems(contacts: contacts, debts: debts, transactionList: transactions);
       final exporter = DebtExporter(_toman);
-      // upstream counts every debt record as debt, claims too
+      // the claim record and the transfer to the contact are both claims
       final summary = exporter.getSummary(items);
-      expect(summary.totalDebt, 1000);
-      expect(summary.totalClaim, 300);
-      expect(summary.balance, 700);
-      expect(summary.status, 'بدهکار');
+      expect(summary.totalDebt, 0);
+      expect(summary.totalClaim, 1300);
+      expect(summary.balance, 1300);
+      expect(summary.status, 'طلبکار');
+      // a debt record counts as debt
+      final withDebt = debtExportItems(
+        contacts: contacts,
+        debts: [...debts, {'id': 'd3', 'type': 'debt', 'amount': 2000, 'currency': 'تومان', 'contact': 'c1', 'due': '1405/9/3'}],
+        transactionList: transactions,
+      );
+      expect(exporter.getSummary(withDebt).totalDebt, 2000);
+      expect(exporter.getSummary(withDebt).status, 'بدهکار');
       expect(exporter.getTypeExpression(items.first), 'پرداختی به علی - طلب');
       expect(exporter.getDateExpression(items.last), 'سررسید در 1405/9/1');
       // a toman row shows in rial once rial is the main currency

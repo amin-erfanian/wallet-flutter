@@ -88,7 +88,8 @@ class DebtExporter {
       ];
 
   String? getItemDirection(_Rec item) {
-    if (item['itemType'] == 'debt') return 'debt';
+    // a debt record is a debt or a claim by its own type
+    if (item['itemType'] == 'debt') return item['type'] == 'claim' ? 'claim' : 'debt';
     if (item['itemType'] == 'transaction') {
       if (item['type'] == 'expense') return 'debt';
       if (item['type'] == 'income') return 'claim';
@@ -127,8 +128,6 @@ class DebtExporter {
     return first([item['currency']]);
   }
 
-  // Upstream, getItemDirection returns the item's own itemType ('debt') for
-  // every debt record, so claims count as debt too; kept as it is.
   DebtExportSummary getSummary(List<_Rec> items) {
     num totalDebt = 0;
     num totalClaim = 0;
