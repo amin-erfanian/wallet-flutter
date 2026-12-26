@@ -1,11 +1,11 @@
 // The dashboard's widgetMap (dashboard-view.vue): which component each widget
 // key shows, and the actions its dots open. Widgets whose feature isn't
 // ported yet show [PendingDashboardWidget]; each phase adds its widget to
-// [dashboardWidgetBuilders] (debts 10, notes and
-// due 11, assets and favorite currencies 12, tx-messages 13).
+// [dashboardWidgetBuilders] (notes and due 11, assets and favorite currencies 12, tx-messages 13).
 import 'package:flutter/material.dart';
 
 import '../../components/general/action_bottom_sheet.dart';
+import '../../components/view_component/dashboard/widgets/debts.dart';
 import '../../components/view_component/dashboard/widgets/goals.dart';
 import '../../components/view_component/dashboard/widgets/latest_transactions.dart';
 import '../../components/view_component/dashboard/widgets/most_spent_categories.dart';
@@ -25,6 +25,7 @@ final Map<String, DashboardWidgetBuilder> dashboardWidgetBuilders = {
   'my-budgets': (onOpenActions) => MyBudgetsWidget(onOpenActions: onOpenActions),
   'my-installments': (onOpenActions) => MyInstallmentsWidget(onOpenActions: onOpenActions),
   'quick-access': (onOpenActions) => QuickAccessWidget(onOpenActions: onOpenActions),
+  'debts': (onOpenActions) => DebtsWidget(onOpenActions: onOpenActions),
 };
 
 const List<ActionSheetItem> _baseActions = [

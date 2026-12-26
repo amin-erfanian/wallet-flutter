@@ -3,20 +3,49 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:poolato/index_db/database_provider.dart';
 import 'package:poolato/index_db/index_db.dart';
 import 'package:poolato/modules/storage_manager/local_storage.dart';
+import 'package:poolato/router/config/route_names.dart';
 import 'package:poolato/stores/category/category_notifier.dart';
 import 'package:poolato/stores/resource/resource_notifier.dart';
 import 'package:poolato/theme/app_theme.dart';
 import 'package:poolato/views/tools/category/category_list.dart';
+import 'package:poolato/views/tools/resources/resource_detail.dart';
 import 'package:poolato/views/tools/resources/resources.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:toastification/toastification.dart';
 
 bool _fontsLoaded = false;
 
-Future<ProviderContainer> _mount(WidgetTester tester, Widget view) async {
+// A wallet opens its own page (route resource-detail), so the wallets page
+// is mounted under a router with that route.
+GoRouter _resourcesRouter() => GoRouter(
+      initialLocation: '/tools/resources',
+      routes: [
+        GoRoute(
+          path: '/tools/resources',
+          name: RouteNames.resources,
+          builder: (_, _) => const Directionality(
+            textDirection: TextDirection.rtl,
+            child: Scaffold(body: ResourcesView()),
+          ),
+          routes: [
+            GoRoute(
+              path: ':id',
+              name: RouteNames.resourceDetail,
+              builder: (_, state) => Directionality(
+                textDirection: TextDirection.rtl,
+                child: Scaffold(body: ResourceDetailView(resourceId: state.pathParameters['id'] ?? '')),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+
+Future<ProviderContainer> _mount(WidgetTester tester, Widget view, {GoRouter? router}) async {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
     (call) async => null,
@@ -43,10 +72,15 @@ Future<ProviderContainer> _mount(WidgetTester tester, Widget view) async {
   await tester.pumpWidget(UncontrolledProviderScope(
     container: container,
     child: ToastificationWrapper(
-      child: MaterialApp(
-        theme: buildPoolatoTheme(isDark: false, palette: 'spring'),
-        home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: view)),
-      ),
+      child: router != null
+          ? MaterialApp.router(
+              theme: buildPoolatoTheme(isDark: false, palette: 'spring'),
+              routerConfig: router,
+            )
+          : MaterialApp(
+              theme: buildPoolatoTheme(isDark: false, palette: 'spring'),
+              home: Directionality(textDirection: TextDirection.rtl, child: Scaffold(body: view)),
+            ),
     ),
   ));
   await tester.pumpAndSettle();
@@ -62,7 +96,7 @@ Finder _input(String name) => find.byKey(ValueKey('input-$name'));
 
 void main() {
   testWidgets('wallets: add a non-bank wallet through the type sheet, then edit it', (tester) async {
-    final container = await _mount(tester, const ResourcesView());
+    final container = await _mount(tester, const SizedBox(), router: _resourcesRouter());
 
     await tester.tap(find.byKey(const ValueKey('resources-add')));
     await tester.pumpAndSettle();
@@ -115,7 +149,8 @@ void main() {
     // a wallet opens its page (its transactions), with its edit button
     await tester.tap(find.byKey(ValueKey('resource-${list.single['id']}')));
     await tester.pumpAndSettle();
-    expect(find.text('آخرین تراکنش‌ها'), findsOneWidget);
+    final detail = find.byKey(ValueKey('resource-detail-${list.single['id']}'));
+    expect(detail, findsOneWidget);
     expect(find.text('هیچ تراکنشی ندارید..'), findsOneWidget);
     expect(container.read(resourceProvider).selectedResourceId, list.single['id']);
     // without the transaction store's hook (set in app.dart) the balance stays read-only
@@ -133,10 +168,11 @@ void main() {
     expect(container.read(resourceProvider).resourceList.single['currentBalance'], 1200);
     expect(find.text('کیف'), findsWidgets);
 
-    // back closes the page and clears the selection
-    await tester.tap(find.byKey(const ValueKey('titled-list-back')));
+    // back returns to the wallets and clears the selection
+    await tester.tap(find.byKey(const ValueKey('return-header-back')));
     await tester.pumpAndSettle();
-    expect(find.text('آخرین تراکنش‌ها'), findsNothing);
+    expect(detail, findsNothing);
+    expect(find.byKey(const ValueKey('resources-add')), findsOneWidget);
     expect(container.read(resourceProvider).selectedResourceId, '');
     await _drainToasts(tester);
   });

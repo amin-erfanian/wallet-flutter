@@ -24,6 +24,13 @@ import 'sync_service/budgets.dart';
 import 'sync_service/categories.dart';
 import 'sync_service/goals.dart';
 import 'sync_service/loans.dart';
+import 'sync_service/contacts.dart';
+import 'stores/contacts/contacts_notifier.dart';
+import 'stores/debt/debt_notifier.dart';
+import 'index_db/contacts.dart' show idbRepointContactReferences;
+import 'components/shared/resource_bottom_sheet_component.dart' show ResourceSheetHooks;
+import 'components/view_component/tools/contacts/add_contact.dart' show showAddContact;
+import 'modules/contact_redirects/contact_redirects.dart' show isReplacedContact;
 import 'services/notification_service.dart';
 import 'services/reminder_scheduler.dart';
 import 'stores/loan/loan_notifier.dart';
@@ -36,9 +43,9 @@ import 'stores/transaction/transaction_notifier.dart';
 import 'composables/use_resource_form.dart' show ResourceFormHooks;
 import 'utilities/error_reporter.dart';
 import 'stores/resource/resource_notifier.dart';
-import 'index_db/simple_stores.dart' show idbGetResources;
+import 'index_db/simple_stores.dart' show idbGetContacts, idbGetResources;
 import 'index_db/transactions.dart';
-import 'modules/balance_ledger/balance_ledger.dart' show isWalletResource, hasOpeningBalance;
+import 'modules/balance_ledger/balance_ledger.dart' show isWalletResource, hasOpeningBalance, hasContactOpeningBalance;
 import 'sync_service/sync_service.dart';
 import 'theme/app_theme.dart';
 import 'utilities/biometric_utilities.dart';
@@ -86,9 +93,15 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group1['reminders'] = () => remindersInitialSync(widget.container);
     SyncRegistry.reloads['loans'] = () => widget.container.read(loanProvider.notifier).getLoans();
     SyncRegistry.reloads['reminders'] = () => widget.container.read(reminderProvider.notifier).loadReminders();
+    // group 1: contactsSync(); group 2: debtsSync() (weight 3) (Phase 10)
+    SyncRegistry.group1['contacts'] = () => contactsInitialSync(widget.container);
+    SyncRegistry.group2['debts'] = () => debtsInitialSync(widget.container);
+    SyncRegistry.reloads['contacts'] = () => widget.container.read(contactsProvider.notifier).getContacts();
+    SyncRegistry.reloads['debts'] = () => widget.container.read(debtProvider.notifier).getDebts();
     _registerBalanceHooks();
     _registerTransactionHooks();
     _registerReminderHooks();
+    _registerContactHooks();
     // App.vue: eventBus.subscribeOn('PREMIUM_PURCHASE', messageTitle => open the paywall)
     _premiumSubscription = eventBus.subscribeOn(AppEvents.premiumPurchase, (messageTitle) {
       _router.pushNamed(
@@ -99,6 +112,22 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   }
 
   EventSubscription? _premiumSubscription;
+
+  /// Phase 10: what earlier phases' screens and stores need of the contacts.
+  void _registerContactHooks() {
+    // the resource sheet's contact tab and the add-contact button
+    ResourceSheetHooks.sortedContacts = sortedContactsProvider;
+    ResourceSheetHooks.openAddContact = (context) => showAddContact(context);
+    // a transfer with a contact moves its balance
+    TransactionNotifier.refreshContacts = (ref) => ref.read(contactsProvider.notifier).getContacts();
+    // contactsStore.reloadContactReferences: the stores showing what moved
+    ContactsNotifier.reloadReferencingStores = () async {
+      await Future.wait([
+        widget.container.read(debtProvider.notifier).getDebts(),
+        widget.container.read(transactionProvider.notifier).getTransactionList(),
+      ]);
+    };
+  }
 
   /// Phase 9: notifications and reminders (App.vue's
   /// notificationsStore.initialize() + reminderStore.initialize(), and
@@ -162,6 +191,15 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   /// contact check of prepareBalances) join with contacts in Phase 10.
   void _registerBalanceHooks() {
     SyncRegistry.rebuildBalances = ({required bool allowMigration}) async {
+      // What still references a replaced contact (also records just pulled,
+      // made on a device that didn't know yet) moves to the contact that
+      // replaced it first, so its balance is derived with them. The next
+      // sync pushes them.
+      try {
+        await idbRepointContactReferences();
+      } catch (error, stack) {
+        reportError(error, stackTrace: stack, context: {'where': 'Failed to move references to replaced contacts'});
+      }
       var wallets = 0;
       try {
         wallets = (await idbRebuildWalletBalances(allowMigration: allowMigration)).migrated;
@@ -169,11 +207,19 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
       } catch (error, stack) {
         reportError(error, stackTrace: stack, context: {'where': 'Failed to rebuild balances'});
       }
-      return (wallets: wallets, contacts: 0);
+      var contacts = 0;
+      try {
+        contacts = (await idbRebuildContactBalances(allowMigration: allowMigration)).migrated;
+        await widget.container.read(contactsProvider.notifier).getContacts();
+      } catch (error, stack) {
+        reportError(error, stackTrace: stack, context: {'where': 'Failed to rebuild contact balances'});
+      }
+      return (wallets: wallets, contacts: contacts);
     };
     SyncRegistry.needsBalanceMigration = () async {
-      final resources = await idbGetResources();
-      return resources.any((r) => isWalletResource(r) && !hasOpeningBalance(r));
+      final (resources, contacts) = await (idbGetResources(), idbGetContacts()).wait;
+      return resources.any((r) => isWalletResource(r) && !hasOpeningBalance(r)) ||
+          contacts.any((c) => !isReplacedContact(c) && !hasContactOpeningBalance(c));
     };
   }
 

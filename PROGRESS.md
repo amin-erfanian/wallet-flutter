@@ -169,7 +169,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] `views/dashboard/dashboard_settings_view.dart` (registered): active widgets (drag handle, minus) and the library (plus, appended).
 - [x] components: `common/base/base_carousel.dart` (Flutter scroll physics instead of the hand-written momentum), `dashboard/resource_carousel_component.dart`, `dashboard/transaction_component.dart` (`DashboardTransaction`), `dashboard/banners/premium_finishing.dart` (+ `BannerCard`; `banners.premiumFinishingDismissed` in the user store), `dashboard/widgets/` `widget_card.dart` (+ `WidgetNoContent`), `quick_access.dart` (`quickAccessItems`, `openToolTile`), `latest_transactions.dart`, `most_spent_categories.dart` (`groupExpensesByHeadCategory`, `CategoryTransactionsPage`), `goals.dart`, `setting/layout.dart`, `setting/quick_access.dart`; `transactions/subcategories_bottom_sheet.dart`. `TitledTransactionList.header` (the default slot) added; `GoalProgressBar.height`.
 - Not ported: the notifications panel of dashboard-view.vue (nothing opens it since its header button was removed upstream), the commented-out iphone-support banner and no-resource hint.
-- Waiting on later phases (add to `dashboardWidgetBuilders`): my-budgets (8), my-installments (9), debts (10), notes + due (11), my-assets + favorite-currencies (12), tx-messages (13).
+- Waiting on later phases (add to `dashboardWidgetBuilders`; 8, 9 and 10 are done): notes + due (11), my-assets + favorite-currencies (12), tx-messages (13).
 - [x] tests: `test/views/dashboard_test.dart` (most-spent grouping, quick-access items, dashboard total/carousel/default + pending widgets/remove via the action sheet, latest + most-spent from the store, dashboard settings remove/add, quick-access settings toggles + the limit toast). check-fa clean.
 - [ ] user test + APK
 - Still open from Phase 3: pull-to-refresh in the main layout.
@@ -194,7 +194,26 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] tests: `test/views/budgets_test.dart` (spent rules, range/sort/totals/texts, the widget month, the budget filter, the store's add/duplicate/limit/delete + the warning, the page and the widget). check-fa clean.
 - [ ] user test + APK
 
-## Phases 9–15
+## Phase 9: loans, installments, reminders (written in session 7, client 2.0.0; not yet tested)
+- [x] data: `constants/loan.dart`, `constants/reminder.dart`, `schemas/loan_schema.dart`, `services/loan_service.dart` + `reminder_service.dart`, `index_db/loans.dart` + `reminders.dart`, `sync_service/loans.dart` (`loansInitialSync`, `remindersInitialSync`; group 1 + reloads in app.dart).
+- [x] utilities: `loan_schedule_utilities.dart`, `loan_installments_utilities.dart`, `loan_overview_utilities.dart` (`summarizeLoan`, `daysFromToday`), `reminder_utilities.dart` (labels, sort, fire dates, loan/note/check/due occurrences, `toNotificationId`).
+- [x] stores: `stores/loan/loan_notifier.dart` (`loanPaymentsByMonth`, `DuplicateLoanError`), `stores/reminder/reminder_notifier.dart` (`setTargetReminders`, permission state, `onAppResume`), `stores/notifications/notifications_notifier.dart` (budget warnings, daily transaction reminder).
+- [x] `services/notification_service.dart` (flutter_local_notifications 23 + flutter_timezone + timezone; `onRoute` opens the tapped item) and `services/reminder_scheduler.dart` (single-flight `rescheduleReminders`, `ReminderSchedulerHooks`).
+- [x] UI: loans page (`views/tools/loan/loan.dart`, installments month + loans tabs), `loan_detail.dart`, `components/view_component/tools/loan/*` (timeline, card, list, month, installment sheet, form sheet, repeat unit sheet), reminders (`reminder_widgets.dart`, `reminders_sheet.dart`, `reminders_field.dart`), `components/shared/summary_ring.dart`, `ProgressPie`; dashboard `my_installments` widget; the intro reminder step; settings daily reminder; `BudgetNotifier.createNotification` wired.
+- [x] Android: POST_NOTIFICATIONS, exact alarms, boot receiver + scheduled notification receiver.
+- [ ] user test + APK. Check on a device: notification permission flow, exact alarms on Android 12+, a reminder firing after reboot, tapping a notification opens its item.
+
+## Phase 10: contacts and debts (written in session 7, client 2.0.0; not yet tested)
+- [x] data: `constants/contact_sort.dart`, `constants/debt_sort.dart`, `services/contacts_service.dart` + `debt_service.dart`, `schemas/debt_schema.dart`, `index_db/contacts.dart` (`idbRepointContactReferences`), `sync_service/contacts.dart` (contacts group 1, debts group 2, + reloads).
+- [x] `modules/contact_redirects/contact_redirects.dart` (complete), the contact half of the balance hooks in app.dart (repoint + `idbRebuildContactBalances`, contacts in `needsBalanceMigration`), `ResourceSheetHooks.sortedContacts` / `openAddContact` (the contact tab of the wallet sheet), `TransactionNotifier.refreshContacts`.
+- [x] stores: `stores/contacts/contacts_notifier.dart` (`sortedContactsProvider`, sort mode, dues, `deleteContactDue`), `stores/debt/debt_notifier.dart` (`groupedDebtsProvider`, `payDebt`).
+- [x] `utilities/contact_balances.dart` (consolidated balances, total in main currency, dues, next due), `utilities/debt_utilities.dart`.
+- [x] screens: contacts page + add/edit contact, debts page (`views/tools/debt/debt.dart`), a contact's page (`single_debt.dart`, route `debt-contact`), add/edit debt, settle sheet (with money → transfer with a settlement; without → an offsetting record), due date sheet (with reminders), history row, debt exporter (`views/tools/debt/exporter.dart` + `modules/debt_exporter/`), `components/general/contact_selection.dart` + `contact_chip.dart`, dashboard `debts` widget.
+- Kept from upstream: the export summary counts every debt record as debt (claims too); contact-selection's header add button (it calls a missing function) is left out.
+- [x] tests: `test/utilities/debt_logic_test.dart` (balances, totals, next due, export rows and summary). Resource tests moved to the wallet detail page.
+- [ ] user test + APK
+
+## Phases 11–15
 Not started. See MIGRATION_PLAN.md.
 
 Upstream changes from the 1.25.2 pull (session 6) that land in them (port the new versions directly):
@@ -213,7 +232,8 @@ Upstream changes from the 1.24.3 pull that land in them (port the new versions d
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **ef255972** (v1.25.2, versionCode 71; Flutter is 1.25.2+72). After the next pull, diff from there: `git -C <client> diff --stat ef255972 HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **76cc5cbb** (v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat 76cc5cbb HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-26 (session 7, written without the SDK, not yet tested): pulled ef255972..76cc5cbb (1.25.2 → 2.0.0). Applied to ported code: toman/rial shown, typed and summed in the main one of the two (`MainCurrency.toMainUnit` and friends, wallets / transactions / budgets / goals / dashboard / import / export), the budget detail page and full-page budget form (+ budget source sheet; multi-resource selection removed), the wallet detail page (route `resource-detail`; `ResourcePage` removed), quick-access settings page (route), the restyled bank selection, currencies sheet (main-unit badge), day currencies sheet, header button dot, `titleStart` on the return header, `OptionItem.disabled`, the category sheet's "all" option, `useTweenedNumber`. New phases written straight from 2.0: Phase 9 and Phase 10 (see above). Deviations: dashed borders drawn solid; the month-change card stagger is one block slide; a denied permission shows a toast instead of window.alert.
 - 2026-12-23 (session 6, machine B, written without the SDK; **tested by the user: OK**): pulled 14670b38..ef255972 (23 commits, 156 files, 1.24.7 → 1.25.2). Applied to ported code:
   - version 1.25.2+72
   - **headers**: new `components/common/base/base_header_button.dart` (round 40px, `active` = success green, `hasShadow`); `BaseReturnHeader` rewritten (surface background, no shadow, back button on the right, ellipsised v-title-medium title, actions slot). Every page using it changes look automatically.

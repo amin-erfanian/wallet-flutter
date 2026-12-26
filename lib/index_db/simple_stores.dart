@@ -65,8 +65,12 @@ Future<void> idbDeleteContact(String contactId) => dbPromise.deleteRecord('conta
 // ---------- debts.js ----------
 Future<Rec?> idbGetDebtById(String? debtId) => dbPromise.getRecord('debts', debtId);
 Future<List<Rec>> idbGetDebts() => dbPromise.getAllRecords('debts');
+/// Adds the debt only when its id isn't stored yet (like debts.js).
 Future<Rec> idbStoreDebt(Rec debt) async {
-  await dbPromise.putRecord('debts', debt);
+  await dbPromise.transaction(() async {
+    final existing = await dbPromise.getRecord('debts', debt['id']);
+    if (existing == null) await dbPromise.putRecord('debts', debt);
+  });
   return debt;
 }
 Future<Rec> idbUpdateDebt(Rec debt) async {

@@ -25,6 +25,9 @@ import '../../views/intro/intro_view.dart';
 import '../../views/lock_view.dart';
 import '../../views/payment/payment_result_view.dart';
 import '../../views/tools/category/category_list.dart';
+import '../../views/tools/contacts/contacts.dart';
+import '../../views/tools/debt/debt.dart';
+import '../../views/tools/debt/single_debt.dart';
 import '../../views/tools/goals/goal_details.dart';
 import '../../views/tools/goals/goals.dart';
 import '../../views/tools/import_tx/import_tx.dart';
@@ -80,6 +83,9 @@ void registerViews() {
     RouteNames.passcode: (state) => const PasscodeView(),
     RouteNames.loan: (state) => LoanView(displayType: state.uri.queryParameters['displayType']),
     RouteNames.loanDetail: (state) => LoanDetailView(loanId: state.pathParameters['id'] ?? ''),
+    RouteNames.contacts: (state) => const ContactsView(),
+    RouteNames.debt: (state) => const DebtView(),
+    RouteNames.debtContact: (state) => SingleDebtView(contactId: state.pathParameters['id'] ?? ''),
     RouteNames.paymentSuccess: (state) => const PaymentResultView(success: true),
     RouteNames.paymentFailed: (state) => const PaymentResultView(success: false),
   });

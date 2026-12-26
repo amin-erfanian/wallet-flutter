@@ -74,6 +74,7 @@ class BaseReturnHeader extends StatelessWidget {
               Row(
                 children: [
                   BaseHeaderButton(
+                    key: const ValueKey('return-header-back'),
                     icon: 'arrow-right',
                     label: 'بازگشت',
                     // rotate(90deg): the arrow points down

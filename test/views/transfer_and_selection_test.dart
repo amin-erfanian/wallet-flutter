@@ -10,6 +10,7 @@ import 'package:poolato/stores/category/category_notifier.dart';
 import 'package:poolato/stores/resource/resource_notifier.dart';
 import 'package:poolato/stores/transaction/transaction_notifier.dart';
 import 'package:poolato/theme/app_theme.dart';
+import 'package:poolato/views/tools/resources/resource_detail.dart';
 import 'package:poolato/views/tools/resources/resources.dart';
 import 'package:poolato/components/view_component/add_transaction/category_selection.dart';
 import 'package:poolato/components/view_component/add_transaction/resource_selection.dart';
@@ -183,7 +184,7 @@ void main() {
   testWidgets('a wallet page groups its transactions by day', (tester) async {
     final container = await _mount(
       tester,
-      (context, container) => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const ResourcePage())),
+      (context, container) => Navigator.of(context).push<void>(MaterialPageRoute<void>(builder: (_) => const ResourceDetailView(resourceId: 'a'))),
       setup: (container) async {
         final store = container.read(transactionProvider.notifier);
         Map<String, dynamic> tx(String type, String amount, String category, String date) => {
@@ -203,7 +204,7 @@ void main() {
     );
     // the title, and the wallet in each of its three rows
     expect(find.text('wa'), findsNWidgets(4));
-    expect(find.text('آخرین تراکنش‌ها'), findsOneWidget);
+    expect(find.byKey(const ValueKey('resource-detail-a')), findsOneWidget);
     expect(find.text('5,003,700'), findsOneWidget);
     // newest day first; a day shows its balance
     final days = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('day-1405'));
