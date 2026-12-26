@@ -232,7 +232,8 @@ Upstream changes from the 1.24.3 pull that land in them (port the new versions d
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **76cc5cbb** (v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat 76cc5cbb HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **390bca90** (v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat 390bca90 HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-27 (session 7): client `390bca90` (made here, on develop): the debt export summary counted claim records as debt; fixed in both.
 - 2026-12-26 (session 7, written without the SDK, not yet tested): pulled ef255972..76cc5cbb (1.25.2 → 2.0.0). Applied to ported code: toman/rial shown, typed and summed in the main one of the two (`MainCurrency.toMainUnit` and friends, wallets / transactions / budgets / goals / dashboard / import / export), the budget detail page and full-page budget form (+ budget source sheet; multi-resource selection removed), the wallet detail page (route `resource-detail`; `ResourcePage` removed), quick-access settings page (route), the restyled bank selection, currencies sheet (main-unit badge), day currencies sheet, header button dot, `titleStart` on the return header, `OptionItem.disabled`, the category sheet's "all" option, `useTweenedNumber`. New phases written straight from 2.0: Phase 9 and Phase 10 (see above). Deviations: dashed borders drawn solid; the month-change card stagger is one block slide; a denied permission shows a toast instead of window.alert.
 - 2026-12-23 (session 6, machine B, written without the SDK; **tested by the user: OK**): pulled 14670b38..ef255972 (23 commits, 156 files, 1.24.7 → 1.25.2). Applied to ported code:
   - version 1.25.2+72
