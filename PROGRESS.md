@@ -158,7 +158,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] `utilities/goal_utilities.dart` (progress, remaining days, deadline texts, entry titles, `formatEntryTime`; `goalEntrySet` / `goalEntryUnset` = GOAL_ENTRY_TYPES), `composables/use_goal_savings.dart` (`goalSavingsProvider` → `GoalSavings`: sourceDetails, valueInCurrency, goalSources (stable sort, legend colours), goalSavedAmount, goalProgress, setAsideFrom, freeAmount). `goalDateComparable` in goal_state = jalaaliDateToComparable that returns null where JS gets NaN.
 - [x] screens (`views/tools/goals/`): `goals.dart` (summary: total in main currency, active count, average progress; sort menu + FLIP; drag in custom mode; هدف جدید), `goal_item.dart` (+ `GoalProgressBar`, `formatGoalAmount`), `goal_progress_ring.dart` (CustomPaint), `add_goal.dart` (`showAddGoal` → `AddGoalResult`; `padGoalDate`), `goal_details.dart` (`GoalDetailsView(goalId)`; keeps showing the goal while its edit sheet deletes it, leaves when a sync deletes it), `goal_entry_form.dart` (`showGoalEntryForm`; limit frozen while the button animates), `goal_source_sheet.dart` (`showGoalSourceSheet`), `goal_delete_button.dart`. Routes `goals` and `goal-details` registered in views.dart.
 - Waiting on later phases:
-  - **Phase 12 (assets)**: `goalAssetsProvider` (= assetsStore.myAssets, give it the sorted assets for the sheet) and `goalAssetsEnabledProvider` (true) in `use_goal_savings.dart`; until then only wallets can be set aside.
+  - Phase 12 (assets): done, see there.
   - **Phase 6 (dashboard)**: the `goals` widget (`components/view-component/dashboard/widgets/goals.vue`).
 - [x] tests: `test/views/goals_test.dart` (utilities, schema messages, store sort/reorder/edit, savings maths + delete cascade, goals page add flow, entry form limit + save). check-fa clean.
 - [ ] user test + APK
@@ -169,7 +169,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] `views/dashboard/dashboard_settings_view.dart` (registered): active widgets (drag handle, minus) and the library (plus, appended).
 - [x] components: `common/base/base_carousel.dart` (Flutter scroll physics instead of the hand-written momentum), `dashboard/resource_carousel_component.dart`, `dashboard/transaction_component.dart` (`DashboardTransaction`), `dashboard/banners/premium_finishing.dart` (+ `BannerCard`; `banners.premiumFinishingDismissed` in the user store), `dashboard/widgets/` `widget_card.dart` (+ `WidgetNoContent`), `quick_access.dart` (`quickAccessItems`, `openToolTile`), `latest_transactions.dart`, `most_spent_categories.dart` (`groupExpensesByHeadCategory`, `CategoryTransactionsPage`), `goals.dart`, `setting/layout.dart`, `setting/quick_access.dart`; `transactions/subcategories_bottom_sheet.dart`. `TitledTransactionList.header` (the default slot) added; `GoalProgressBar.height`.
 - Not ported: the notifications panel of dashboard-view.vue (nothing opens it since its header button was removed upstream), the commented-out iphone-support banner and no-resource hint.
-- Waiting on later phases (add to `dashboardWidgetBuilders`; 8, 9 and 10 are done): notes + due (11), my-assets + favorite-currencies (12), tx-messages (13).
+- Waiting on later phases (add to `dashboardWidgetBuilders`; 8, 9 and 10 are done): notes + due (11), my-assets + favorite-currencies (12, done), tx-messages (13).
 - [x] tests: `test/views/dashboard_test.dart` (most-spent grouping, quick-access items, dashboard total/carousel/default + pending widgets/remove via the action sheet, latest + most-spent from the store, dashboard settings remove/add, quick-access settings toggles + the limit toast). check-fa clean.
 - [ ] user test + APK
 - Still open from Phase 3: pull-to-refresh in the main layout.
@@ -229,7 +229,30 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - Different on purpose: a dragged order shows at once and the store catches up; the due page keeps scrolling as a whole until the calendar finished closing (300 ms).
 - Tests: `test/stores/note_check_store_test.dart`, `test/views/notes_checks_due_test.dart` (both phone sizes); the app harness moved to `test/support/app_harness.dart`.
 
-## Phases 12–15
+## Phase 12: assets and exchange rates (DONE, session 8, client 2.0.0; device test pending)
+- [x] Data: `constants/asset_sort`, `schemas/asset_schema`, `services/assets_service`, `index_db/assets` (assets + asset transactions; the rates were in `simple_stores` already), `sync_service/assets` (assets and custom rates in group 1, asset transactions in group 2), `stores/assets`.
+- [x] Assets: `views/tools/assets/`: page (total, price refresh, order by value or by hand), the asset's page (`single_asset.dart`), one buy/sell form for adding and editing (`asset_transaction_form.dart`), unit price sheet, asset picker, custom rate form, choosing the two active assets once premium ended.
+- [x] Rates: `views/tools/currency/`: `currency.dart` (favorites with their orders and dragging, all by category, search, refresh), `rate_lists.dart` (what the page and the asset picker share), `rate_row.dart`.
+- [x] Dashboard widgets `my-assets` and `favorite-currencies`. Still `PendingDashboardWidget`: tx-messages (13).
+- [x] Goals can set assets aside: the source sheet's asset tab is on, values come from the assets store (`goalAssetsProvider` and `goalAssetsEnabledProvider` are gone).
+- [x] `layout/main_layout.dart` loads the rates and **the currencies' live rates** at start. The second was missing since Phase 1: wallets in foreign currencies were converted with the built-in rates.
+- [x] Shared: `components/general/change_badge.dart`, `components/general/price_refresh.dart` (updatePrices and its button colour), `ReorderableCards` in `flip_reorder.dart`. `BaseButton`'s text now shrinks instead of overflowing.
+- Dead upstream, not ported: the store's `updateAsset` and `groupedAssetsByKey`.
+- Upstream bugs kept as they are:
+  - Selling more than there is, in the add form, does nothing and shows nothing (editing does show the error).
+  - Deleting an asset marks its buys and sells deleted without a new `lastModified`, so their deletion doesn't sync.
+  - Deleting a buy whose amount was sold already leaves a negative amount.
+  - The picked asset's unit doesn't reach the add form (it shows «واحد»), and the button is enabled before an asset is picked (saving then says it's missing).
+  - Editing a custom rate with a dollar-like main currency rounds its price, even when only the name changed.
+  - On an asset's own page, the form's asset box does nothing when tapped.
+- Different on purpose:
+  - A sync that changed the custom rates reloads the local ones; Vue fetches the server's list again and drops it.
+  - A failed save of the active assets gives the button back; in Vue it loads forever.
+  - Rate categories open at once, without the height animation (their rows are built lazily).
+  - A custom rate's options sheet closes before the delete question opens.
+- Tests: `test/stores/assets_store_test.dart`, `test/views/assets_test.dart` (both phone sizes). Adding and editing a custom rate needs premium, so only the refusal is tested automatically.
+
+## Phases 13–15
 Not started. See MIGRATION_PLAN.md.
 
 Upstream changes from the 1.25.2 pull (session 6) that land in them (port the new versions directly):

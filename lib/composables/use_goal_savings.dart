@@ -5,11 +5,9 @@
 // Every unit converts through Toman (wallets by their currency's rate, assets
 // by priceInIRT), so valueInCurrency is the one place a new kind of unit
 // would need to be taught.
-//
-// Assets come with Phase 12: until then [goalAssetsProvider] is empty and
-// [goalAssetsEnabledProvider] false, so the source sheet offers wallets only.
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../stores/assets/assets_notifier.dart' show assetsProvider;
 import '../stores/goal/goal_notifier.dart';
 import '../stores/resource/resource_notifier.dart';
 import '../utilities/data_convertor_utilities.dart';
@@ -21,12 +19,6 @@ class GoalSourceTypes {
   static const resource = 'resource';
   static const asset = 'asset';
 }
-
-/// assetsStore.myAssets. Phase 12: return the assets store's list here.
-final goalAssetsProvider = Provider<List<Rec>>((ref) => const []);
-
-/// Whether assets can be picked as a goal's source. Phase 12: true.
-final goalAssetsEnabledProvider = Provider<bool>((ref) => false);
 
 // legend colors for the sources, in order (--icon-color-*)
 const List<String> _shareColors = [
@@ -253,6 +245,6 @@ class GoalSavings {
 final goalSavingsProvider = Provider<GoalSavings>((ref) => GoalSavings(
       goalState: ref.watch(goalProvider),
       resourceList: ref.watch(resourceProvider.select((s) => s.resourceList)),
-      myAssets: ref.watch(goalAssetsProvider),
+      myAssets: ref.watch(assetsProvider.select((s) => s.myAssets)),
       mainCurrency: ref.watch(mainCurrencyProvider),
     ));

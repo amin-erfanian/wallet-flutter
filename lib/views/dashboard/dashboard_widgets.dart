@@ -1,15 +1,17 @@
 // The dashboard's widgetMap (dashboard-view.vue): which component each widget
 // key shows, and the actions its dots open. Widgets whose feature isn't
 // ported yet show [PendingDashboardWidget]; each phase adds its widget to
-// [dashboardWidgetBuilders] (assets and favorite currencies 12, tx-messages 13).
+// [dashboardWidgetBuilders] (tx-messages 13).
 import 'package:flutter/material.dart';
 
 import '../../components/general/action_bottom_sheet.dart';
 import '../../components/view_component/dashboard/widgets/debts.dart';
 import '../../components/view_component/dashboard/widgets/due.dart';
+import '../../components/view_component/dashboard/widgets/favorite_currencies.dart';
 import '../../components/view_component/dashboard/widgets/goals.dart';
 import '../../components/view_component/dashboard/widgets/latest_transactions.dart';
 import '../../components/view_component/dashboard/widgets/most_spent_categories.dart';
+import '../../components/view_component/dashboard/widgets/my_assets.dart';
 import '../../components/view_component/dashboard/widgets/my_budgets.dart';
 import '../../components/view_component/dashboard/widgets/my_installments.dart';
 import '../../components/view_component/dashboard/widgets/notes.dart';
@@ -30,6 +32,8 @@ final Map<String, DashboardWidgetBuilder> dashboardWidgetBuilders = {
   'debts': (onOpenActions) => DebtsWidget(onOpenActions: onOpenActions),
   'notes': (onOpenActions) => NotesWidget(onOpenActions: onOpenActions),
   'due': (onOpenActions) => DueWidget(onOpenActions: onOpenActions),
+  'my-assets': (onOpenActions) => MyAssetsWidget(onOpenActions: onOpenActions),
+  'favorite-currencies': (onOpenActions) => FavoriteCurrenciesWidget(onOpenActions: onOpenActions),
 };
 
 const List<ActionSheetItem> _baseActions = [

@@ -2,8 +2,6 @@
 // of a goal entry. set: every wallet and asset, with what's still free in it;
 // unset: only those the goal holds part of. Opens on the tab of the current
 // pick. Completes with {sourceType, source}.
-// Until Phase 12 ports the assets store, the asset tab is hidden
-// ([goalAssetsEnabledProvider]).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +9,7 @@ import '../../../components/common/base/base_bottom_sheet.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_tab_switcher.dart';
 import '../../../composables/use_goal_savings.dart';
+import '../../../stores/assets/assets_notifier.dart' show assetsProvider;
 import '../../../stores/resource/resource_notifier.dart';
 import '../../../theme/palette_tokens.dart' show iconColors;
 import '../../../theme/poolato_colors.dart';
@@ -79,12 +78,11 @@ class _GoalSourceSheetState extends ConsumerState<GoalSourceSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final savings = ref.watch(goalSavingsProvider);
-    final assetsEnabled = ref.watch(goalAssetsEnabledProvider);
-    final sourceType = assetsEnabled ? _selectedType : GoalSourceTypes.resource;
+    final sourceType = _selectedType;
     final isAsset = sourceType == GoalSourceTypes.asset;
 
     final ids = isAsset
-        ? [for (final asset in ref.watch(goalAssetsProvider)) '${asset['id']}']
+        ? [for (final asset in ref.watch(assetsProvider.select((s) => s.sortedAssets))) '${asset['id']}']
         : [for (final resource in ref.watch(sortedResourcesProvider)) '${resource['id']}'];
 
     final items = [
@@ -114,10 +112,8 @@ class _GoalSourceSheetState extends ConsumerState<GoalSourceSheet> {
             textAlign: TextAlign.center,
             style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface),
           ),
-          if (assetsEnabled) ...[
-            SizedBox(height: space(4)),
-            BaseTabSwitcher(tabs: _typeTabs, value: _selectedType, onChanged: (v) => setState(() => _selectedType = v)),
-          ],
+          SizedBox(height: space(4)),
+          BaseTabSwitcher(tabs: _typeTabs, value: _selectedType, onChanged: (v) => setState(() => _selectedType = v)),
           SizedBox(height: space(4)),
           if (items.isEmpty)
             Padding(

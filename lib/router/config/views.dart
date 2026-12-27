@@ -26,8 +26,11 @@ import '../../views/intro/intro_view.dart';
 import '../../views/lock_view.dart';
 import '../../views/payment/payment_result_view.dart';
 import '../../views/tools/category/category_list.dart';
+import '../../views/tools/assets/assets.dart';
+import '../../views/tools/assets/single_asset.dart';
 import '../../views/tools/check/check.dart';
 import '../../views/tools/check/check_detail.dart';
+import '../../views/tools/currency/currency.dart';
 import '../../views/tools/contacts/contacts.dart';
 import '../../views/tools/debt/debt.dart';
 import '../../views/tools/debt/single_debt.dart';
@@ -90,6 +93,9 @@ void registerViews() {
     RouteNames.notes: (state) => const NotesView(),
     RouteNames.check: (state) => const CheckView(),
     RouteNames.checkDetail: (state) => CheckDetailView(checkId: state.pathParameters['id'] ?? ''),
+    RouteNames.assets: (state) => const AssetsView(),
+    RouteNames.assetDetail: (state) => SingleAssetView(assetKey: state.pathParameters['key'] ?? ''),
+    RouteNames.currency: (state) => const CurrencyView(),
     RouteNames.due: (state) => const DueView(),
     RouteNames.contacts: (state) => const ContactsView(),
     RouteNames.debt: (state) => const DebtView(),

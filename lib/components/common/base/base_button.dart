@@ -104,7 +104,9 @@ class _BaseButtonState extends State<BaseButton> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (w.prependIcon != null) ...[BaseIcon(w.prependIcon!, size: iconSize, color: foreground), SizedBox(width: space(2))],
-          if (w.child != null) DefaultTextStyle.merge(style: textStyle.copyWith(color: foreground), child: w.child!),
+          // Flexible: a long text wraps or is cut instead of running out
+          if (w.child != null)
+            Flexible(child: DefaultTextStyle.merge(style: textStyle.copyWith(color: foreground), child: w.child!)),
           if (w.appendIcon != null) ...[SizedBox(width: space(2)), BaseIcon(w.appendIcon!, size: iconSize, color: foreground)],
         ],
       );

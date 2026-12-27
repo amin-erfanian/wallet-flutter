@@ -11,6 +11,8 @@ import '../components/single_instance/the_footer.dart';
 import '../modules/storage_manager/local_storage.dart';
 import '../router/config/route_names.dart';
 import '../services/payment_service.dart' as payment_service;
+import '../stores/application/application_notifier.dart';
+import '../stores/assets/assets_notifier.dart';
 import '../stores/category/category_notifier.dart';
 import '../stores/filter/filter_notifier.dart';
 import '../stores/resource/resource_notifier.dart';
@@ -39,6 +41,13 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     // state synchronously (transactionStore's isLoading) can't do it while
     // the tree is building.
     Future.microtask(reloadAppData);
+    // main.layout.vue setup: the rates of the assets and of the currencies,
+    // the stored ones when offline
+    Future.microtask(() {
+      if (!mounted) return;
+      ref.read(assetsProvider.notifier).getAssetsValue(showErrorNotification: false);
+      ref.read(applicationProvider.notifier).getUpdatedCurrencies(showErrorNotification: false);
+    });
     // main.layout.vue watchers (immediate): new wallets and categories get
     // checked in the transactions filter
     ref.listenManual(resourceProvider.select((s) => s.allResources), (_, resources) {

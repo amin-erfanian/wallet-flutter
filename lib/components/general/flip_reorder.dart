@@ -27,9 +27,9 @@ mixin FlipReorder<T extends StatefulWidget> on State<T>, TickerProviderStateMixi
   bool showDragHandle = false;
   Timer? _dragHandleTimer;
 
-  void showDragHandleLater(bool active) {
+  void showDragHandleLater(bool active, [int delayMs = kHandleDelayMs]) {
     _dragHandleTimer?.cancel();
-    _dragHandleTimer = Timer(const Duration(milliseconds: kHandleDelayMs), () {
+    _dragHandleTimer = Timer(Duration(milliseconds: delayMs), () {
       if (mounted) setState(() => showDragHandle = active);
     });
   }
@@ -87,7 +87,26 @@ mixin FlipReorder<T extends StatefulWidget> on State<T>, TickerProviderStateMixi
     required void Function(int oldIndex, int newIndex) onReorder,
     required Widget Function(int index, Widget Function(Widget handle) dragHandle) itemBuilder,
   }) =>
-      ReorderableListView.builder(
+      ReorderableCards(itemCount: itemCount, keyOf: keyOf, onReorder: onReorder, itemBuilder: itemBuilder);
+}
+
+/// Cards dragged into an order by the handle [itemBuilder] gets.
+class ReorderableCards extends StatelessWidget {
+  const ReorderableCards({
+    super.key,
+    required this.itemCount,
+    required this.keyOf,
+    required this.onReorder,
+    required this.itemBuilder,
+  });
+
+  final int itemCount;
+  final Key Function(int index) keyOf;
+  final void Function(int oldIndex, int newIndex) onReorder;
+  final Widget Function(int index, Widget Function(Widget handle) dragHandle) itemBuilder;
+
+  @override
+  Widget build(BuildContext context) => ReorderableListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
@@ -106,12 +125,15 @@ mixin FlipReorder<T extends StatefulWidget> on State<T>, TickerProviderStateMixi
       );
 }
 
-/// A card's 22px drag handle and the space(3) gap after it; collapsed, so
+/// A card's 22px drag handle and the gap after it; collapsed, so
 /// showing/hiding it slides the content instead of jumping.
 class CardDragHandle extends StatelessWidget {
-  const CardDragHandle({super.key, required this.shown, this.wrap});
+  const CardDragHandle({super.key, required this.shown, this.wrap, this.gap = 3});
 
   final bool shown;
+
+  /// in space() units
+  final double gap;
 
   /// wraps the icon in its drag listener
   final Widget Function(Widget handle)? wrap;
@@ -123,7 +145,7 @@ class CardDragHandle extends StatelessWidget {
     return AnimatedContainer(
       duration: duration,
       curve: Curves.ease,
-      width: shown ? 22 + space(3) : 0,
+      width: shown ? 22 + space(gap) : 0,
       child: AnimatedOpacity(
         duration: duration,
         curve: Curves.ease,
@@ -133,7 +155,7 @@ class CardDragHandle extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           clipBehavior: Clip.hardEdge,
           child: Padding(
-            padding: EdgeInsetsDirectional.only(end: space(3)),
+            padding: EdgeInsetsDirectional.only(end: space(gap)),
             child: shown && wrap != null ? wrap!(icon) : icon,
           ),
         ),

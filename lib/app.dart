@@ -20,6 +20,7 @@ import 'stores/user/user_notifier.dart';
 import 'stores/category/category_notifier.dart';
 import 'stores/budgets/budget_notifier.dart';
 import 'stores/goal/goal_notifier.dart';
+import 'sync_service/assets.dart';
 import 'sync_service/budgets.dart';
 import 'sync_service/categories.dart';
 import 'sync_service/goals.dart';
@@ -29,6 +30,7 @@ import 'sync_service/notes.dart';
 import 'stores/contacts/contacts_notifier.dart';
 import 'stores/debt/debt_notifier.dart';
 import 'index_db/checks.dart' show idbGetPopulatedChecks;
+import 'stores/assets/assets_notifier.dart';
 import 'stores/check/check_notifier.dart';
 import 'stores/note/note_notifier.dart';
 import 'index_db/contacts.dart' show idbRepointContactReferences;
@@ -107,6 +109,12 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group2['checks'] = () => checksInitialSync(widget.container);
     SyncRegistry.reloads['notes'] = () => widget.container.read(noteProvider.notifier).loadNotes();
     SyncRegistry.reloads['checks'] = () => widget.container.read(checkProvider.notifier).loadChecks();
+    // group 1: assetSync(), customAssetValueSync(); group 2:
+    // assetTransactionSync() (weight 4) (Phase 12)
+    SyncRegistry.group1['assets'] = () => assetsInitialSync(widget.container);
+    SyncRegistry.group1['customAssetValues'] = () => customAssetsValueInitialSync(widget.container);
+    SyncRegistry.group2['assetTransactions'] = () => assetTransactionsInitialSync(widget.container);
+    SyncRegistry.reloads['assets'] = () => widget.container.read(assetsProvider.notifier).getAssets();
     _registerBalanceHooks();
     _registerTransactionHooks();
     _registerReminderHooks();

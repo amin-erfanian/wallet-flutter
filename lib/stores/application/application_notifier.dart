@@ -77,7 +77,7 @@ class ApplicationNotifier extends Notifier<ApplicationState> {
     } catch (_) {
       updated = await idbGetCurrenciesList();
     } finally {
-      state = state.copyWith(currencies: updated);
+      if (ref.mounted) state = state.copyWith(currencies: updated);
     }
   }
 }

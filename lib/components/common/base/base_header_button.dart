@@ -17,6 +17,7 @@ class BaseHeaderButton extends StatefulWidget {
     this.iconQuarterTurns = 0,
     this.hasShadow = true,
     this.dot = false,
+    this.iconTurns,
   });
 
   final String icon;
@@ -34,6 +35,9 @@ class BaseHeaderButton extends StatefulWidget {
 
   /// a small primary dot on the corner, e.g. while filters are applied
   final bool dot;
+
+  /// spins the icon, e.g. while refreshing
+  final Animation<double>? iconTurns;
 
   @override
   State<BaseHeaderButton> createState() => _BaseHeaderButtonState();
@@ -85,7 +89,10 @@ class _BaseHeaderButtonState extends State<BaseHeaderButton> {
                 Center(
                   child: RotatedBox(
                     quarterTurns: widget.iconQuarterTurns,
-                    child: BaseIcon(widget.icon, size: 20, color: color),
+                    child: RotationTransition(
+                      turns: widget.iconTurns ?? const AlwaysStoppedAnimation(0),
+                      child: BaseIcon(widget.icon, size: 20, color: color),
+                    ),
                   ),
                 ),
                 // top right, ringed in the button's colour so it reads on any page

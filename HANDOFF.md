@@ -127,7 +127,7 @@ Last updated: 2026-12-27 (session 8)
 
 **Session 6 (2026-12-23, machine B, no Flutter SDK): applied the client pull 1.24.7 → 1.25.2** (`14670b38..ef255972`, 23 commits, 156 files) to the ported code. Full list in PROGRESS.md "Client sync log". Highlights: round-button page headers, redesigned tools / settings pages, profile → account / edit-profile / change-password pages, Plus card, transfer now = add transaction on its transfer tab (`transfer.dart` deleted), wallets summary card, `forceCurrency`, DB v16 `reminders` table, 27 new icons, time picker `minuteStep`, Paya fee cap 12,000. Version 1.25.2+72. Tests were updated and added, **but nothing was compiled or run** (no SDK; Google storage / pub.dev / GitHub were blocked from that network, so it could not be installed either). No phase was started.
 
-**Session 6, part 2 (2026-12-23): the financial goals feature** (queued after Phase 5), from the 1.25.2 source: data layer (`constants/goal_sort`, `services/goal_service`, `schemas/goal_schema` (goal + entry), `index_db/goals`, `stores/goal`, `sync_service/goals` registered as group 1 `goals` / `goalEntries` + reloads, `utilities/goal_utilities`, `composables/use_goal_savings`) and screens (`views/tools/goals/`: goals page with summary, sort menu + FLIP + drag reorder, goal card, progress ring, add/edit sheet, details page, entry form, source sheet, delete button), routes `goals` / `goal-details` registered. **Assets wait for Phase 12**: `goalAssetsProvider` returns `[]` and `goalAssetsEnabledProvider` false (the asset tab of the source sheet is hidden). The dashboard goals widget waits for Phase 6. Written without the SDK; **not yet tested by the user**.
+**Session 6, part 2 (2026-12-23): the financial goals feature** (queued after Phase 5), from the 1.25.2 source: data layer (`constants/goal_sort`, `services/goal_service`, `schemas/goal_schema` (goal + entry), `index_db/goals`, `stores/goal`, `sync_service/goals` registered as group 1 `goals` / `goalEntries` + reloads, `utilities/goal_utilities`, `composables/use_goal_savings`) and screens (`views/tools/goals/`: goals page with summary, sort menu + FLIP + drag reorder, goal card, progress ring, add/edit sheet, details page, entry form, source sheet, delete button), routes `goals` / `goal-details` registered. Assets as a source came with Phase 12. The dashboard goals widget waits for Phase 6. Written without the SDK; **not yet tested by the user**.
 
 **Session 6, part 3 (2026-12-23): Phase 6 (dashboard)** from the 1.25.2 source: the dashboard page (total + breakdown, round settings/account buttons, wallet carousel, premium banner, widgets in the user's order with their action sheet), dashboard settings (reorder / remove / add widgets), quick-access settings, and the widgets latest transactions, most-spent categories (+ the category transactions page and `subcategories_bottom_sheet`), goals and quick access. **The other widgets wait for their phases** through `dashboardWidgetBuilders` in `views/dashboard/dashboard_widgets.dart`; until then they show `PendingDashboardWidget` (their name + the coming-soon line) so they can still be moved or removed. Written without the SDK; **not yet tested by the user**.
 
@@ -141,11 +141,13 @@ Last updated: 2026-12-27 (session 8)
 
 **Session 8, part 2 (2026-12-27): Phase 11 DONE** (notes, checks, the due page with its calendar and search, the notes and due dashboard widgets), from client 2.0.0. Upstream bugs found and kept are in PROGRESS.md (Phase 11); the check currency bug is fixed here and in the client. Screens were also rendered to images and looked at. **Analyze clean, 165 tests pass, debug APK built. Not checked on a device yet.**
 
-**Phase status:** 0–11 and goals: code done, automated tests pass; 6–11, goals and the 2.0.0 sync still need the user's device test; 12–15 not started.
+**Session 8, part 3 (2026-12-27): Phase 12 DONE** (assets, their buys and sells, exchange rates with favorites and custom ones, the my-assets and favorite-currencies widgets, assets as a goal's source), from client 2.0.0. The app now also loads the live currency rates at start, which was missing until now. Upstream bugs found and kept are in PROGRESS.md (Phase 12). Screens were also rendered to images and looked at. **Analyze clean, 179 tests pass, debug APK built. Not checked on a device yet.**
+
+**Phase status:** 0–12 and goals: code done, automated tests pass; 6–12, goals and the 2.0.0 sync still need the user's device test; 13–15 not started.
 
 ## 5. Next steps, in order
 
-0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages; Phase 11: ticking and dragging notes, dragging checks, a check's transaction, the due calendar's scroll to a day, note and check notifications. Fix what comes back, then go on with **Phase 12** (assets and rates).
+0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages; Phase 11: ticking and dragging notes, dragging checks, a check's transaction, the due calendar's scroll to a day, note and check notifications; Phase 12: the price refresh against the real server, dragging assets and favorites, a premium account's custom rates. Fix what comes back, then go on with **Phase 13** (bank SMS: tx-messages, `BankSmsHooks`).
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
 
@@ -234,6 +236,7 @@ Also open:
 
 ## 9. Last build
 
+- 2026-12-27 (session 8, Phase 12): debug APK OK (zarinpal env), same output path. Analyze clean, 179 tests pass.
 - 2026-12-27 (session 8, Phase 11): debug APK OK (zarinpal env), same output path. Analyze clean, 165 tests pass.
 - 2026-12-27 (session 8): debug APK OK (zarinpal env). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 150 tests pass. This machine has 8 GB of RAM: don't run the tests while Gradle runs, and stop its daemon after a build.
 
