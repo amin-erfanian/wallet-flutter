@@ -96,7 +96,8 @@ class MainCurrency {
   /// cents and typed back with commas; empty or same-unit values as they are
   /// (the forms' convertAmount / toWalletUnit).
   Object? convertTypedAmount(Object? value, Object? from, Object? to) {
-    if (!jsTruthy(value) || from == to) return value;
+    // a transaction without a currency has nothing to convert (it isn't 0)
+    if (!jsTruthy(value) || !jsTruthy(from) || !jsTruthy(to) || from == to) return value;
     final n = jsNumber(removeCommas('$value'));
     final converted = convertToCurrency(n.isNaN ? 0 : n, from, to);
     return formatNumberWithCommas(jsNumberToString(jsNum(jsRound(converted * 100) / 100)));

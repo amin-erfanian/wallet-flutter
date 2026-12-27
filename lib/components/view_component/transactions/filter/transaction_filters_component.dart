@@ -27,8 +27,6 @@ import '../../../common/custom_picker.dart';
 import '../../../general/date_picker.dart';
 import 'periodic_filter_component.dart';
 
-typedef _Rec = Map<String, dynamic>;
-
 Future<void> showTransactionFilters(BuildContext context) => showPoolatoSheet<void>(
       context,
       size: const SheetSize.full(),
@@ -37,7 +35,7 @@ Future<void> showTransactionFilters(BuildContext context) => showPoolatoSheet<vo
     );
 
 /// The period types of the sheet, in order.
-List<_Rec> transactionPeriodTypes() => [
+List<Rec> transactionPeriodTypes() => [
       monthlyPeriodType(),
       {'key': 'weekly', 'title': 'هفتگی', 'startDay': {'label': '', 'value': 0}, 'canMoveSelection': true},
       {'key': 'yearly', 'title': 'سالانه', 'startDay': {'label': '', 'value': 0}, 'canMoveSelection': true},
@@ -114,7 +112,7 @@ class _TransactionFiltersState extends ConsumerState<TransactionFilters> {
     });
   }
 
-  Future<void> _handlePeriodTypeClick(_Rec periodType) async {
+  Future<void> _handlePeriodTypeClick(Rec periodType) async {
     if (periodType['key'] == ref.read(filterProvider).periodType['key']) return;
     final isPremium = await isPremiumUser();
     // only monthly for free users
@@ -329,7 +327,7 @@ class _TransactionFiltersState extends ConsumerState<TransactionFilters> {
 
     // In the user's chosen wallet order, deleted wallets last
     final order = {for (var i = 0; i < sortedResources.length; i++) sortedResources[i]['id']: i};
-    int rank(_Rec r) => r['isDeleted'] == true ? order.length + 1 : (order[r['id']] ?? order.length);
+    int rank(Rec r) => r['isDeleted'] == true ? order.length + 1 : (order[r['id']] ?? order.length);
     final resourceList = [...resourceState.allResources];
     final indexed = [for (var i = 0; i < resourceList.length; i++) (i, resourceList[i])]
       ..sort((a, b) {
@@ -339,7 +337,7 @@ class _TransactionFiltersState extends ConsumerState<TransactionFilters> {
     final sortedResourceList = [for (final e in indexed) e.$2];
     final resourceIds = [for (final r in sortedResourceList) r['id']];
 
-    List<_Rec> sortDeletedLast(Iterable<_Rec> items) {
+    List<Rec> sortDeletedLast(Iterable<Rec> items) {
       final list = [...items];
       final ix = [for (var i = 0; i < list.length; i++) (i, list[i])]
         ..sort((a, b) {
@@ -352,11 +350,11 @@ class _TransactionFiltersState extends ConsumerState<TransactionFilters> {
     final expenseHeads = [for (final c in categoryTree) if (c['type'] == 'expense') c];
     final incomeHeads = [for (final c in categoryTree) if (c['type'] == 'income') c];
 
-    List<Object?> groupIds(_Rec head) => [head['id'], for (final child in head['subCategories'] as List? ?? const []) (child as Map)['id']];
+    List<Object?> groupIds(Rec head) => [head['id'], for (final child in head['subCategories'] as List? ?? const []) (child as Map)['id']];
     final selectedCategories = state.categoryIds.toSet();
-    bool isHeadSelected(_Rec head) => groupIds(head).every(selectedCategories.contains);
+    bool isHeadSelected(Rec head) => groupIds(head).every(selectedCategories.contains);
 
-    void setHeadSelected(_Rec head, bool checked) {
+    void setHeadSelected(Rec head, bool checked) {
       final current = [...state.categoryIds];
       for (final id in groupIds(head)) {
         if (checked) {
@@ -368,7 +366,7 @@ class _TransactionFiltersState extends ConsumerState<TransactionFilters> {
       _store.patchFilter({'categoryIds': current});
     }
 
-    void toggleAllCategories(List<_Rec> heads) {
+    void toggleAllCategories(List<Rec> heads) {
       final allSelected = heads.every(isHeadSelected);
       final ids = {for (final h in heads) ...groupIds(h)};
       if (allSelected) {
@@ -405,7 +403,7 @@ class _TransactionFiltersState extends ConsumerState<TransactionFilters> {
           ],
         );
 
-    Widget headCheckbox(_Rec head) => item(BaseCheckbox<Object?>(
+    Widget headCheckbox(Rec head) => item(BaseCheckbox<Object?>(
           key: ValueKey('filter-category-${head['id']}'),
           value: head['id'],
           selected: isHeadSelected(head) ? [head['id']] : const [],

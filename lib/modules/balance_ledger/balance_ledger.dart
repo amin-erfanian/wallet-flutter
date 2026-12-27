@@ -15,8 +15,9 @@ import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/get_formatted_date.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
+import '../../utilities/rec.dart';
 
-typedef Rec = Map<String, dynamic>;
+export '../../utilities/rec.dart';
 
 /// `value?.id ?? value ?? null`
 Object? _idOf(Object? value) {

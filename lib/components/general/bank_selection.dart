@@ -132,7 +132,7 @@ class _BankSelectionState extends State<BankSelection> {
                 // a few banks have no logo file yet: show a card instead
                 child: Builder(builder: (_) {
                   final logo = getBankLogoIcon(bank);
-                  return logo != null && logo.isNotEmpty
+                  return logo.isNotEmpty
                       ? BaseIcon(logo, size: 26)
                       : BaseIcon('credit-card', size: 26, color: p.onSurface);
                 }),

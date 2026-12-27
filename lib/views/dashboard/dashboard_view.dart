@@ -45,7 +45,13 @@ class DashboardView extends ConsumerStatefulWidget {
 
 class _DashboardViewState extends ConsumerState<DashboardView> {
   // read once: dispose() must not use ref
-  late final ResourceNotifier _resourceStore = ref.read(resourceProvider.notifier);
+  late final ResourceNotifier _resourceStore;
+
+  @override
+  void initState() {
+    super.initState();
+    _resourceStore = ref.read(resourceProvider.notifier);
+  }
 
   @override
   void dispose() {

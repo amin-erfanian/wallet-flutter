@@ -78,8 +78,6 @@ class _InstallmentSheetState extends ConsumerState<InstallmentSheet> {
         _isEditingAmount = false;
       });
 
-  Rec? get _loan => ref.read(loanProvider).loanById(widget.loanId);
-
   MainCurrency get _main => ref.read(mainCurrencyProvider);
 
   // shown: a toman loan's installment in rial when rial is the main

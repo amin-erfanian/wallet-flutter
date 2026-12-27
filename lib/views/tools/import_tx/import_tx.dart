@@ -34,9 +34,7 @@ import '../../../utilities/js_values.dart';
 import '../../../utilities/transaction_currency_utilities.dart' show isRialOrToman;
 import 'tx_bottom_sheet.dart';
 
-typedef _Rec = Map<String, dynamic>;
-
-const _Rec _transferCategory = {'name': 'انتقال', 'icon': 'transfer', 'color': 'basil', 'id': 'transfer', 'type': 'transfer'};
+const Rec _transferCategory = {'name': 'انتقال', 'icon': 'transfer', 'color': 'basil', 'id': 'transfer', 'type': 'transfer'};
 
 String _normalizeName(Object? value) => TransactionExporter.normalizeName(value);
 
@@ -86,8 +84,8 @@ String _str(Object? v) => '${v ?? ''}'.trim();
 
 /// readTransactions: each raw row checked and resolved against the
 /// categories, wallets and contacts; `cause` lists what's wrong.
-List<_Rec> checkImportRows(List<_Rec> rawTransactions,
-    {required List<_Rec> resources, required List<_Rec> contacts, MainCurrency? main}) {
+List<Rec> checkImportRows(List<Rec> rawTransactions,
+    {required List<Rec> resources, required List<Rec> contacts, MainCurrency? main}) {
   final resourceMapper = {for (final r in resources) if (r['isDeleted'] != true) _normalizeName(r['name']): r};
   final contactMapper = {for (final c in contacts) if (c['isDeleted'] != true) _normalizeName(c['name']): c};
 
@@ -177,10 +175,10 @@ List<_Rec> checkImportRows(List<_Rec> rawTransactions,
         final subCategory =
             subCategoryRaw.isNotEmpty ? {'name': subCategoryRaw, 'icon': 'miscellaneous', 'color': 'silver'} : null;
 
-        final _Rec resource = matchedResourceContact != null
+        final Rec resource = matchedResourceContact != null
             ? {...matchedResourceContact, 'type': 'contact'}
             : matchedResourceWallet ?? {'name': resourceRaw.isNotEmpty ? resourceRaw : '-'};
-        final _Rec? destination = transactionType != 'transfer'
+        final Rec? destination = transactionType != 'transfer'
             ? null
             : matchedDestinationContact != null
                 ? {...matchedDestinationContact, 'type': 'contact'}
@@ -235,14 +233,14 @@ class ImportTxView extends ConsumerStatefulWidget {
 }
 
 class _ImportTxViewState extends ConsumerState<ImportTxView> {
-  List<_Rec> _resources = const [];
-  List<_Rec> _contacts = const [];
-  List<_Rec> _rawTransactions = const [];
+  List<Rec> _resources = const [];
+  List<Rec> _contacts = const [];
+  List<Rec> _rawTransactions = const [];
   bool _isLoading = false;
   bool _isLoadingComplete = false;
 
   // name-parentId → category, grown as missing ones are created
-  final Map<String, _Rec> _categoryMapper = {};
+  final Map<String, Rec> _categoryMapper = {};
 
   @override
   void initState() {
@@ -265,7 +263,7 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
     });
   }
 
-  List<_Rec> get _readTransactions => checkImportRows(_rawTransactions,
+  List<Rec> get _readTransactions => checkImportRows(_rawTransactions,
       resources: _resources, contacts: _contacts, main: ref.read(mainCurrencyProvider));
 
   Future<void> _downloadTemplate() async {
@@ -289,14 +287,14 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
   }
 
   Future<void> _openRestoreFilePicker() async {
-    final result = await FilePicker.platform.pickFiles(
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['xlsx', 'xls'],
-      withData: true,
     );
-    final bytes = result?.files.firstOrNull?.bytes;
-    if (bytes == null) return;
+    if (picked == null) return;
     try {
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       final parsed = TransactionExporter.restoreFromXLSX(bytes, contacts: _contacts, resources: _resources);
       setState(() => _rawTransactions = parsed);
       toast.success('تراکنش ها از فایل خوانده شدند');
@@ -305,7 +303,7 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
     }
   }
 
-  void _openBottomSheet(String sheetType, List<_Rec> read, List<_Rec> accepted, List<_Rec> problematic) {
+  void _openBottomSheet(String sheetType, List<Rec> read, List<Rec> accepted, List<Rec> problematic) {
     const titles = {
       'read': 'تراکنش‌های خوانده شده',
       'accepted': 'تراکنش‌های قابل ثبت',
@@ -321,7 +319,7 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
   }
 
   /// getCategoryId: the matching head (and sub) category, created when missing.
-  Future<String> _getCategoryId(_Rec transaction) async {
+  Future<String> _getCategoryId(Rec transaction) async {
     final category = transaction['category'] as Map;
     final subCategory = transaction['subCategory'] as Map?;
     final type = transaction['type'];
@@ -349,11 +347,11 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
     return '${sub['id']}';
   }
 
-  Future<void> _confirmImport(List<_Rec> accepted) async {
+  Future<void> _confirmImport(List<Rec> accepted) async {
     if (accepted.isEmpty || _isLoading) return;
     setState(() => _isLoading = true);
 
-    final transactionsToImport = <_Rec>[];
+    final transactionsToImport = <Rec>[];
     try {
       for (final tx in accepted) {
         final categoryId = await _getCategoryId(tx);
@@ -380,7 +378,7 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
       final store = ref.read(transactionProvider.notifier);
       final nonTransfer = [for (final t in transactionsToImport) if (t['type'] != 'transfer') t];
       final transfers = [for (final t in transactionsToImport) if (t['type'] == 'transfer') t];
-      final imported = <({_Rec? transaction, Object? statementBalance})>[];
+      final imported = <({Rec? transaction, Object? statementBalance})>[];
       if (nonTransfer.isNotEmpty) {
         final saved = await store.importTransactions(nonTransfer);
         for (var i = 0; i < saved.length; i++) {
@@ -416,7 +414,7 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
   // the derived balance matches the bank; a مغایرت‌گیری on its date fixes it
   // from there on, without touching earlier rows.
   List<({Object? walletId, Object? walletName, Object? currency, Object? date, num difference})> _getStatementAdjustments(
-    List<({_Rec? transaction, Object? statementBalance})> imported,
+    List<({Rec? transaction, Object? statementBalance})> imported,
   ) {
     final statementBalances = <Object?, num>{};
     for (final entry in imported) {
@@ -429,7 +427,7 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
       for (final e in imported)
         if (e.transaction != null && statementBalances.containsKey(e.transaction!['id'])) e.transaction!,
     ];
-    final newestPerWallet = <Object?, _Rec>{};
+    final newestPerWallet = <Object?, Rec>{};
     for (final transaction in sortNewestFirst(withBalance)) {
       final walletId = (transaction['resource'] as Map?)?['id'];
       if (walletId != null && !newestPerWallet.containsKey(walletId)) newestPerWallet[walletId] = transaction;

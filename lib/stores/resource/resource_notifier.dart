@@ -323,6 +323,8 @@ class ResourceNotifier extends Notifier<ResourceState> {
   }
 
   void selectResourceById(String resourceId) {
+    // pages clear the pick just after they close, maybe with the whole app
+    if (!ref.mounted) return;
     state = state.copyWith(selectedResourceId: resourceId);
   }
 }

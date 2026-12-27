@@ -241,7 +241,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
           children: [
             for (var i = 0; i < kProfileGenders.length; i++) ...[
               if (i > 0) SizedBox(width: space(1)),
-              Expanded(child: _gender(p, kProfileGenders[i])),
+              Expanded(child: _genderOption(p, kProfileGenders[i])),
             ],
           ],
         ),
@@ -249,7 +249,7 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     );
   }
 
-  Widget _gender(PoolatoColors p, ({String value, String name}) option) {
+  Widget _genderOption(PoolatoColors p, ({String value, String name}) option) {
     final active = _gender == option.value;
     return Semantics(
       inMutuallyExclusiveGroup: true,

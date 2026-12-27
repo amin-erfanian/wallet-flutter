@@ -85,7 +85,7 @@ class _DebtSettleSheetState extends ConsumerState<DebtSettleSheet> {
 
   // a converted balance can have decimals, e.g. rials in toman
   void _validateNumberInput(String raw) {
-    final value = persianToEnglishDigits(removeCommas(raw));
+    final value = persianToEnglishDigits(removeCommas(raw) ?? '');
     final next = _amountPattern.hasMatch(value) && value.length <= 15 ? formatNumberWithCommas(value) : _lastAmount;
     _lastAmount = next;
     if (_amount.text != next) {

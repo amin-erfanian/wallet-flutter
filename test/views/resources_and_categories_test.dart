@@ -144,7 +144,9 @@ void main() {
     expect(list.single['openingBalance'], 1200);
     expect(list.single['type'], 'cash');
     expect(find.text('نقد'), findsOneWidget);
-    expect(find.text('1,200 تومان'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('resources-total'))).data, '1,200');
+    // the summary's total and the wallet's row
+    expect(find.text('1,200'), findsNWidgets(2));
 
     // a wallet opens its page (its transactions), with its edit button
     await tester.tap(find.byKey(ValueKey('resource-${list.single['id']}')));
@@ -172,7 +174,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('return-header-back')));
     await tester.pumpAndSettle();
     expect(detail, findsNothing);
-    expect(find.byKey(const ValueKey('resources-add')), findsOneWidget);
+    expect(find.byKey(const ValueKey('resources-header-add')), findsOneWidget);
     expect(container.read(resourceProvider).selectedResourceId, '');
     await _drainToasts(tester);
   });
@@ -226,7 +228,7 @@ void main() {
     await tester.pumpAndSettle();
     double top(String name) => tester.getTopLeft(find.text(name)).dy;
     expect(top('کم'), lessThan(top('زیاد')));
-    expect(find.text('910 تومان'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('resources-total'))).data, '910');
 
     await tester.tap(find.byKey(const ValueKey('options-trigger')));
     await tester.pumpAndSettle();
@@ -317,7 +319,7 @@ void main() {
     expect(find.text('5,000,000'), findsWidgets);
     // no foreign currency: no breakdown link
     expect(find.text('(سایر ارزها)'), findsNothing);
-    expect(find.text('انتقال بین حساب‌ها'), findsOneWidget); // the bottom button's label
+    expect(find.bySemanticsLabel('انتقال بین حساب‌ها'), findsOneWidget); // the header button's label
 
     await tester.tap(find.byKey(const ValueKey('resources-header-transfer')));
     await tester.pumpAndSettle();

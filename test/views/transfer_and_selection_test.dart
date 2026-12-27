@@ -11,7 +11,6 @@ import 'package:poolato/stores/resource/resource_notifier.dart';
 import 'package:poolato/stores/transaction/transaction_notifier.dart';
 import 'package:poolato/theme/app_theme.dart';
 import 'package:poolato/views/tools/resources/resource_detail.dart';
-import 'package:poolato/views/tools/resources/resources.dart';
 import 'package:poolato/components/view_component/add_transaction/category_selection.dart';
 import 'package:poolato/components/view_component/add_transaction/resource_selection.dart';
 import 'package:poolato/components/view_component/transactions/edit_transaction/edit_transaction.dart';
@@ -205,7 +204,7 @@ void main() {
     // the title, and the wallet in each of its three rows
     expect(find.text('wa'), findsNWidgets(4));
     expect(find.byKey(const ValueKey('resource-detail-a')), findsOneWidget);
-    expect(find.text('5,003,700'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('resource-detail-balance'))).textSpan!.toPlainText(), '5,003,700 تومان');
     // newest day first; a day shows its balance
     final days = find.byWidgetPredicate((w) => w.key is ValueKey && '${(w.key as ValueKey).value}'.startsWith('day-1405'));
     expect(days, findsNWidgets(2));

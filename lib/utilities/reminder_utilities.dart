@@ -11,8 +11,7 @@ import 'get_formatted_date.dart';
 import 'js_values.dart';
 import 'loan_installments_utilities.dart';
 import 'loan_schedule_utilities.dart';
-
-typedef _Rec = Map<String, dynamic>;
+import 'rec.dart';
 
 // "12,000,000 تومان"
 String _formatMoney(MainCurrency main, Object? amount, Object? currency) {
@@ -36,7 +35,7 @@ String getOffsetLabel(Object? offsetDays) {
 
 /// "2 روز قبل · 21:00", or "9 دی · 18:30" for one on a date of its own:
 /// one row of the reminders list.
-String getReminderLabel(_Rec reminder) {
+String getReminderLabel(Rec reminder) {
   final date = reminder['date'];
   final day = jsTruthy(date)
       ? formatJalaaliFullDate('$date', showDayName: false, showYear: false)
@@ -46,7 +45,7 @@ String getReminderLabel(_Rec reminder) {
 
 /// "1 روز قبل از هر قسط، ساعت 21:00" or "چهارشنبه 9 دی، ساعت 18:30", the
 /// line under the add form; with no [dueNoun], "1 روز قبل، ساعت 21:00".
-String getReminderSentence(_Rec reminder, [String? dueNoun]) {
+String getReminderSentence(Rec reminder, [String? dueNoun]) {
   final date = reminder['date'];
   final time = reminder['time'];
   if (jsTruthy(date)) return '${formatJalaaliFullDate('$date', showYear: false)}، ساعت $time';
@@ -58,21 +57,21 @@ String getReminderSentence(_Rec reminder, [String? dueNoun]) {
 }
 
 /// "تمدید بیمه ماشین · شنبه 12 دی 1405", under the reminder form's title.
-String getNoteReminderSubtitle(_Rec? note) {
+String getNoteReminderSubtitle(Rec? note) {
   final due = formatJalaaliFullDate(note?['due'] as String?);
   final text = _trimmed(note?['text']).split('\n').first;
   return text.isNotEmpty ? '$text · $due' : due;
 }
 
 /// "پرداختی · 458217 · سه‌شنبه 15 دی 1405", under the reminder form's title.
-String getCheckReminderSubtitle(_Rec? check) {
+String getCheckReminderSubtitle(Rec? check) {
   final due = formatJalaaliFullDate(check?['due'] as String?);
   final type = check?['type'] == 'income' ? 'دریافتی' : 'پرداختی';
   return [type, check?['idNumber'], due].where(jsTruthy).join(' · ');
 }
 
 /// "ماشین · موعد هر قسط، روز 10 ماه", under the reminder form's title.
-String getLoanReminderSubtitle(_Rec? loan) {
+String getLoanReminderSubtitle(Rec? loan) {
   if (loan == null || !jsTruthy(loan['firstPayDate'])) return '';
   final paymentPeriod = loan['paymentPeriod'] as Map?;
   final everyNumber = jsNumber(paymentPeriod?['every']);
@@ -128,14 +127,14 @@ int _toDayNumber(String jalaaliDate) {
 
 // days from the reminder to the due date; a dated one with no due date to
 // measure from counts as the furthest
-num _daysBefore(_Rec reminder, String? dueDate) {
+num _daysBefore(Rec reminder, String? dueDate) {
   if (!jsTruthy(reminder['date'])) return jsNumber(reminder['offsetDays']);
   if (dueDate == null || dueDate.isEmpty) return double.infinity;
   return _toDayNumber(dueDate) - _toDayNumber('${reminder['date']}');
 }
 
 /// Furthest before the due date first, then by time: the order they fire in.
-List<_Rec> sortReminders(List<_Rec> reminders, [String? dueDate]) {
+List<Rec> sortReminders(List<Rec> reminders, [String? dueDate]) {
   final indexed = [for (var i = 0; i < reminders.length; i++) (i, reminders[i])];
   indexed.sort((x, y) {
     final a = x.$2, b = y.$2;
@@ -151,14 +150,14 @@ List<_Rec> sortReminders(List<_Rec> reminders, [String? dueDate]) {
 }
 
 /// (a.date || null) === (b.date || null) && (a.date || a.offsetDays === b.offsetDays) && a.time === b.time
-bool isSameReminder(_Rec a, _Rec b) {
+bool isSameReminder(Rec a, Rec b) {
   final dateA = jsTruthy(a['date']) ? a['date'] : null;
   final dateB = jsTruthy(b['date']) ? b['date'] : null;
   return dateA == dateB && (jsTruthy(a['date']) || a['offsetDays'] == b['offsetDays']) && a['time'] == b['time'];
 }
 
 /// Another reminder of the list (not the one being edited) already fires then.
-bool hasDuplicateReminder(List<_Rec> reminders, _Rec candidate) =>
+bool hasDuplicateReminder(List<Rec> reminders, Rec candidate) =>
     reminders.any((r) => r['id'] != candidate['id'] && isSameReminder(r, candidate));
 
 bool canAddReminder(List<Object?> reminders) => reminders.length < MAX_REMINDERS;
@@ -176,14 +175,14 @@ DateTime getFireDate(String jalaaliDate, {required Object? offsetDays, required 
 
 /// When a one-time item's reminder fires: on its own date if it has one,
 /// else offsetDays before the due date.
-DateTime getReminderFireDate(String dueDate, _Rec reminder) {
+DateTime getReminderFireDate(String dueDate, Rec reminder) {
   final hasDate = jsTruthy(reminder['date']);
   return getFireDate(hasDate ? '${reminder['date']}' : dueDate,
       offsetDays: hasDate ? 0 : reminder['offsetDays'], time: reminder['time']);
 }
 
 /// A one-time item's reminder that already fired.
-bool isReminderPast(String? dueDate, _Rec reminder, {DateTime? now}) =>
+bool isReminderPast(String? dueDate, Rec reminder, {DateTime? now}) =>
     dueDate != null && dueDate.isNotEmpty && !getReminderFireDate(dueDate, reminder).isAfter(now ?? DateTime.now());
 
 typedef ReminderWindow = ({DateTime from, DateTime to});
@@ -191,7 +190,7 @@ typedef ReminderWindow = ({DateTime from, DateTime to});
 /// A reminder firing: for a loan with its installment [number] and [date].
 class ReminderOccurrence {
   const ReminderOccurrence({required this.reminder, required this.fireAt, this.number, this.date});
-  final _Rec reminder;
+  final Rec reminder;
   final DateTime fireAt;
   final int? number;
   final String? date;
@@ -201,7 +200,7 @@ bool _inWindow(DateTime fireAt, ReminderWindow window) => fireAt.isAfter(window.
 
 /// Every time the loan's reminders fire between from and to: one per
 /// reminder and unpaid installment.
-List<ReminderOccurrence> getLoanReminderOccurrences(_Rec? loan, List<_Rec> reminders, ReminderWindow window) {
+List<ReminderOccurrence> getLoanReminderOccurrences(Rec? loan, List<Rec> reminders, ReminderWindow window) {
   if (loan == null || loan['isDeleted'] == true || reminders.isEmpty) return const [];
 
   final totalNumber = jsNumber(loan['totalPaymentsCount']);
@@ -238,7 +237,7 @@ String _when(num days) => _whenText[days] ?? '${jsNum(days)} روز دیگه';
 
 typedef NotificationContent = ({String title, String body});
 
-NotificationContent getLoanReminderContent(_Rec loan, ReminderOccurrence occurrence, MainCurrency main) {
+NotificationContent getLoanReminderContent(Rec loan, ReminderOccurrence occurrence, MainCurrency main) {
   final number = occurrence.number!;
   final detailAmount = getInstallmentDetails(loan, number)['amount'];
   final money = _formatMoney(main, jsTruthy(detailAmount) ? detailAmount : loan['amount'], loan['currency']);
@@ -258,26 +257,26 @@ NotificationContent getLoanReminderContent(_Rec loan, ReminderOccurrence occurre
   );
 }
 
-List<ReminderOccurrence> _oneTime(String? due, List<_Rec> reminders, ReminderWindow window) => [
+List<ReminderOccurrence> _oneTime(String? due, List<Rec> reminders, ReminderWindow window) => [
       for (final reminder in reminders)
         if (_inWindow(getReminderFireDate(due!, reminder), window))
           ReminderOccurrence(reminder: reminder, fireAt: getReminderFireDate(due, reminder)),
     ];
 
-num _daysLeft(String due, _Rec reminder) => jsTruthy(reminder['date'])
+num _daysLeft(String due, Rec reminder) => jsTruthy(reminder['date'])
     ? _toDayNumber(due) - _toDayNumber('${reminder['date']}')
     : jsNumber(reminder['offsetDays']);
 
 /// The note's reminders that fire between from and to; a done note reminds
 /// of nothing.
-List<ReminderOccurrence> getNoteReminderOccurrences(_Rec? note, List<_Rec> reminders, ReminderWindow window) {
+List<ReminderOccurrence> getNoteReminderOccurrences(Rec? note, List<Rec> reminders, ReminderWindow window) {
   if (note == null || note['isDeleted'] == true || note['status'] == 'done' || !jsTruthy(note['due'])) {
     return const [];
   }
   return _oneTime('${note['due']}', reminders, window);
 }
 
-NotificationContent getNoteReminderContent(_Rec note, ReminderOccurrence occurrence) {
+NotificationContent getNoteReminderContent(Rec note, ReminderOccurrence occurrence) {
   final trimmed = _trimmed(note['text']);
   final text = trimmed.isNotEmpty ? trimmed : 'یادداشت';
   final due = '${note['due']}';
@@ -292,7 +291,7 @@ NotificationContent getNoteReminderContent(_Rec note, ReminderOccurrence occurre
 // A check that's settled one way or another has nothing left to remind of
 const List<String> _settledCheckStatuses = ['collected', 'returned', 'bounced'];
 
-List<ReminderOccurrence> getCheckReminderOccurrences(_Rec? check, List<_Rec> reminders, ReminderWindow window) {
+List<ReminderOccurrence> getCheckReminderOccurrences(Rec? check, List<Rec> reminders, ReminderWindow window) {
   if (check == null ||
       check['isDeleted'] == true ||
       jsTruthy(check['isArchived']) ||
@@ -304,7 +303,7 @@ List<ReminderOccurrence> getCheckReminderOccurrences(_Rec? check, List<_Rec> rem
 }
 
 /// "🧾 چک پرداختی فردا، 15 دی" / "12,000,000 تومان · رضا محمدی"
-NotificationContent getCheckReminderContent(_Rec check, ReminderOccurrence occurrence, MainCurrency main) {
+NotificationContent getCheckReminderContent(Rec check, ReminderOccurrence occurrence, MainCurrency main) {
   final type = check['type'] == 'income' ? 'دریافتی' : 'پرداختی';
   final due = '${check['due']}';
   final dateText = formatJalaaliFullDate(due, showYear: false);
@@ -321,13 +320,13 @@ NotificationContent getCheckReminderContent(_Rec check, ReminderOccurrence occur
 
 /// A contact's settlement due date reminds until its day; the due's own id
 /// is the reminders' target ({ type: 'debt' }).
-List<ReminderOccurrence> getDueReminderOccurrences(_Rec? due, List<_Rec> reminders, ReminderWindow window) {
+List<ReminderOccurrence> getDueReminderOccurrences(Rec? due, List<Rec> reminders, ReminderWindow window) {
   if (due == null || !jsTruthy(due['date'])) return const [];
   return _oneTime('${due['date']}', reminders, window);
 }
 
 /// "🤝 سررسید تسویه با احتشام فردا، 10 دی" / the due's note.
-NotificationContent getDueReminderContent(_Rec? contact, _Rec due, ReminderOccurrence occurrence, MainCurrency main) {
+NotificationContent getDueReminderContent(Rec? contact, Rec due, ReminderOccurrence occurrence, MainCurrency main) {
   final name = jsTruthy(contact?['name']) ? '${contact!['name']}' : 'مخاطب';
   final date = '${due['date']}';
   final dateText = formatJalaaliFullDate(date, showYear: false);
@@ -347,7 +346,7 @@ NotificationContent getDueReminderContent(_Rec? contact, _Rec due, ReminderOccur
 }
 
 /// "احتشام · چهارشنبه 10 دی 1405", under the reminder form's title.
-String getDueReminderSubtitle(_Rec? contact, _Rec? due) =>
+String getDueReminderSubtitle(Rec? contact, Rec? due) =>
     [contact?['name'], formatJalaaliFullDate(due?['date'] as String?)].where(jsTruthy).join(' · ');
 
 /// A 32-bit integer id; the same reminder and installment always get the

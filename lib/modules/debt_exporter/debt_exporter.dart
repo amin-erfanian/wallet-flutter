@@ -17,8 +17,7 @@ import '../../plugins/toast/toast.dart';
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/error_reporter.dart';
 import '../../utilities/js_values.dart';
-
-typedef _Rec = Map<String, dynamic>;
+import '../../utilities/rec.dart';
 
 const Map<String, String> _typeLabels = {
   'debt': 'بدهی',
@@ -44,9 +43,9 @@ class DebtExporter {
 
   String normalizeType(Object? type) => _typeLabels[type] ?? (jsTruthy(type) ? '$type' : '');
 
-  Map? _raw(_Rec item, String side) => (item['raw'] as Map?)?[side] as Map?;
+  Map? _raw(Rec item, String side) => (item['raw'] as Map?)?[side] as Map?;
 
-  String getTypeExpression(_Rec item) {
+  String getTypeExpression(Rec item) {
     if (item['itemType'] != 'transaction' || item['type'] != 'transfer') return normalizeType(item['type']);
     final resourceId = _raw(item, 'resource')?['id'];
     final destinationId = _raw(item, 'destination')?['id'];
@@ -57,7 +56,7 @@ class DebtExporter {
     return normalizeType(item['type']);
   }
 
-  String getDateExpression(_Rec item) {
+  String getDateExpression(Rec item) {
     final rawDate = '${item['dateLabel'] ?? ''}';
     if (rawDate.isEmpty) return '';
     if (item['itemType'] == 'debt') return 'سررسید در $rawDate';
@@ -65,13 +64,13 @@ class DebtExporter {
   }
 
   // toman and rial in the main unit of the two, like everywhere in the app
-  ({num amount, String currency}) getShownAmount(_Rec item) {
+  ({num amount, String currency}) getShownAmount(Rec item) {
     final shown = mainCurrency.toMainUnit(normalizeAmount(item['amount']).abs(), getSummaryCurrency(item));
     final amount = jsNumber(jsTruthy(shown.amount) ? shown.amount : 0);
     return (amount: jsNum(jsRound((amount.isNaN ? 0 : amount) * 100) / 100), currency: '${shown.currency ?? ''}');
   }
 
-  List<List<Object>> createRows(List<_Rec> items) => [
+  List<List<Object>> createRows(List<Rec> items) => [
         for (final (index, item) in items.indexed)
           () {
             final shown = getShownAmount(item);
@@ -87,7 +86,7 @@ class DebtExporter {
           }(),
       ];
 
-  String? getItemDirection(_Rec item) {
+  String? getItemDirection(Rec item) {
     // a debt record is a debt or a claim by its own type
     if (item['itemType'] == 'debt') return item['type'] == 'claim' ? 'claim' : 'debt';
     if (item['itemType'] == 'transaction') {
@@ -102,7 +101,7 @@ class DebtExporter {
     return null;
   }
 
-  String getSummaryCurrency(_Rec item) {
+  String getSummaryCurrency(Rec item) {
     String first(List<Object?> values) {
       for (final v in values) {
         if (jsTruthy(v)) return '$v';
@@ -128,7 +127,7 @@ class DebtExporter {
     return first([item['currency']]);
   }
 
-  DebtExportSummary getSummary(List<_Rec> items) {
+  DebtExportSummary getSummary(List<Rec> items) {
     num totalDebt = 0;
     num totalClaim = 0;
     for (final item in items) {
@@ -165,7 +164,7 @@ class DebtExporter {
         _ => TextCellValue('$value'),
       };
 
-  List<int> createWorkbook(List<_Rec> items) {
+  List<int> createWorkbook(List<Rec> items) {
     final summary = getSummary(items);
     final excel = Excel.createExcel();
     const sheetName = 'بدهی-طلب';
@@ -204,7 +203,7 @@ class DebtExporter {
         text: 'فایل گزارش: $fullFileName',
       ));
 
-  Future<void> exportToXLSX(List<_Rec> items, String filterDescription, {String fileName = 'گزارش-بدهی-طلب'}) async {
+  Future<void> exportToXLSX(List<Rec> items, String filterDescription, {String fileName = 'گزارش-بدهی-طلب'}) async {
     try {
       final fullFileName = '$fileName - $filterDescription.xlsx';
       final file = await _save(fullFileName, createWorkbook(items));
@@ -220,7 +219,7 @@ class DebtExporter {
   // column widths in mm, like the autotable columnStyles
   static const List<double> _pdfWidths = [75, 38, 22, 35, 35, 60, 12];
 
-  Future<List<int>> createPdf(List<_Rec> items) async {
+  Future<List<int>> createPdf(List<Rec> items) async {
     final summary = getSummary(items);
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/iran-yekan-regular.ttf'));
     final doc = pw.Document();
@@ -267,7 +266,7 @@ class DebtExporter {
     return doc.save();
   }
 
-  Future<void> exportToPDF(List<_Rec> items, String filterDescription, {String fileName = 'گزارش-بدهی-طلب'}) async {
+  Future<void> exportToPDF(List<Rec> items, String filterDescription, {String fileName = 'گزارش-بدهی-طلب'}) async {
     try {
       final fullFileName = '$fileName - $filterDescription.pdf';
       final file = await _save(fullFileName, await createPdf(items));

@@ -10,8 +10,6 @@ import '../../utilities/remove_date_padding_utilities.dart';
 import '../filter/filter_notifier.dart';
 import 'transaction_notifier.dart';
 
-typedef _Rec = Map<String, dynamic>;
-
 /// jalaaliDateToComparable, NaN-tolerant (JS comparisons with NaN are false).
 int? _comparable(Object? date) {
   try {
@@ -24,7 +22,7 @@ int? _comparable(Object? date) {
 /// filteredTransactions: the transactions of the checked wallets (contacts
 /// always pass), checked categories (and transfers), checked types, in the
 /// filter's date range (any date for fromStart). No date yet: nothing.
-List<_Rec> filterTransactions(List<_Rec> transactionList, FilterState filterState) {
+List<Rec> filterTransactions(List<Rec> transactionList, FilterState filterState) {
   final date = filterState.date;
   if (!jsTruthy(date['from'])) return const [];
   final isFromStartPeriod = filterState.periodType['key'] == 'fromStart';
@@ -57,18 +55,18 @@ List<_Rec> filterTransactions(List<_Rec> transactionList, FilterState filterStat
 }
 
 /// Within a day: the latest recorded first (b.createdAt?.localeCompare(a.createdAt)).
-int _byCreatedAtDesc(_Rec a, _Rec b) {
+int _byCreatedAtDesc(Rec a, Rec b) {
   final ac = a['createdAt'];
   final bc = b['createdAt'];
   if (bc is! String) return 0;
   return bc.compareTo(ac is String ? ac : 'undefined');
 }
 
-typedef DayGroup = ({String date, List<_Rec> transactions, num income, num expense});
+typedef DayGroup = ({String date, List<Rec> transactions, num income, num expense});
 
 /// groupedTransactionsByDate: by (unpadded) day, newest day first.
-List<DayGroup> groupTransactionsByDate(List<_Rec> transactions) {
-  final grouped = <String, List<_Rec>>{};
+List<DayGroup> groupTransactionsByDate(List<Rec> transactions) {
+  final grouped = <String, List<Rec>>{};
   final income = <String, num>{};
   final expense = <String, num>{};
   for (final transaction in transactions) {
@@ -94,11 +92,11 @@ List<DayGroup> groupTransactionsByDate(List<_Rec> transactions) {
   ];
 }
 
-typedef TypeReport = ({num amount, List<_Rec> transactions, int count});
+typedef TypeReport = ({num amount, List<Rec> transactions, int count});
 
 /// transactionTotalReport: per type, newest first.
-Map<String, TypeReport> transactionTotalReportOf(List<_Rec> filtered) {
-  final groups = <String, List<_Rec>>{};
+Map<String, TypeReport> transactionTotalReportOf(List<Rec> filtered) {
+  final groups = <String, List<Rec>>{};
   final amounts = <String, num>{};
   for (final transaction in filtered) {
     final type = '${transaction['type']}';
@@ -119,7 +117,7 @@ Map<String, TypeReport> transactionTotalReportOf(List<_Rec> filtered) {
   };
 }
 
-final filteredTransactionsProvider = Provider<List<_Rec>>((ref) => filterTransactions(
+final filteredTransactionsProvider = Provider<List<Rec>>((ref) => filterTransactions(
       ref.watch(transactionProvider.select((s) => s.transactionList)),
       ref.watch(filterProvider),
     ));
@@ -129,10 +127,10 @@ final transactionTotalReportProvider =
 
 /// lastSalaryTransaction: the newest transaction in the حقوق category, only
 /// while lastSalary is the period.
-final lastSalaryTransactionProvider = Provider<_Rec?>((ref) {
+final lastSalaryTransactionProvider = Provider<Rec?>((ref) {
   final periodKey = ref.watch(filterProvider.select((s) => s.periodType['key']));
   if (periodKey != 'lastSalary') return null;
-  _Rec? newest;
+  Rec? newest;
   for (final transaction in ref.watch(transactionProvider.select((s) => s.transactionList))) {
     if ((transaction['category'] as Map?)?['name'] != 'حقوق') continue;
     if (newest == null) {

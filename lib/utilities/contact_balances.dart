@@ -10,8 +10,7 @@ import '../stores/debt/debt_notifier.dart' show DebtGroup;
 import 'data_convertor_utilities.dart';
 import 'js_values.dart';
 import 'loan_overview_utilities.dart' show daysFromToday;
-
-typedef _Rec = Map<String, dynamic>;
+import 'rec.dart';
 
 /// One currency of a contact's balance: negative is what the user owes.
 typedef ConsolidatedBalance = ({
@@ -51,7 +50,7 @@ num _number(Object? v) {
 /// contact's page). [useMainConversion]: convertToMainCurrency (the contact
 /// page) instead of convertToCurrency to the main currency or تومان.
 List<ConsolidatedBalance> contactConsolidatedBalances(
-  _Rec? contact,
+  Rec? contact,
   Map<Object?, DebtGroup> groupedDebts,
   MainCurrency main, {
   String debtWord = 'بدهی',
@@ -120,7 +119,7 @@ List<ConsolidatedBalance> contactConsolidatedBalances(
 /// contactTotalBalanceMap[contact.id]: every balance in the main currency
 /// (or تومان), the old debts' by their currency name, the transfers' by
 /// their code (an unknown code is left out).
-num contactTotalInMain(_Rec contact, Map<Object?, DebtGroup> groupedDebts, MainCurrency main) {
+num contactTotalInMain(Rec contact, Map<Object?, DebtGroup> groupedDebts, MainCurrency main) {
   final mainName = main.mainCurrency?['name'];
   final target = jsTruthy(mainName) ? mainName : 'تومان';
   num total = 0;
@@ -139,7 +138,7 @@ num contactTotalInMain(_Rec contact, Map<Object?, DebtGroup> groupedDebts, MainC
 }
 
 /// A contact's dues: a list, or a single one from older versions.
-List<_Rec> normalizeDues(Object? dues) {
+List<Rec> normalizeDues(Object? dues) {
   if (dues is List) return [for (final d in dues) if (d is Map) Map<String, dynamic>.from(d)];
   if (dues is Map) return [Map<String, dynamic>.from(dues)];
   return const [];
@@ -147,7 +146,7 @@ List<_Rec> normalizeDues(Object? dues) {
 
 /// The nearest settlement due date still ahead, else the last one passed:
 /// "10 دی" with its days from today.
-({String text, int days, bool isLate})? nextDueOf(_Rec contact, {DateTime? now}) {
+({String text, int days, bool isLate})? nextDueOf(Rec contact, {DateTime? now}) {
   final dated = [
     for (final due in normalizeDues(contact['dues']))
       if (jsTruthy(due['date'])) (date: '${due['date']}', days: daysFromToday('${due['date']}', now: now)),

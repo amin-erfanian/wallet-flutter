@@ -36,18 +36,27 @@ class BaseTabSwitcher extends StatelessWidget {
         color: backgroundColor ?? p.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(Radii.r3x),
       ),
-      child: LayoutBuilder(builder: (context, constraints) {
-        // equal tabs (flex: 1) with gaps between them
-        final tabWidth = (constraints.maxWidth - gap * (tabs.length - 1)) / tabs.length;
-        final directional = Directionality.of(context);
-        final start = index < 0 ? 0.0 : index * (tabWidth + gap);
-        return Stack(
+      child: Stack(
           children: [
+            // only the indicator needs the width: a LayoutBuilder around the
+            // tabs has no intrinsic height, which SliverFillRemaining asks for
             if (index >= 0)
-              _Indicator(
-                left: directional == TextDirection.rtl ? constraints.maxWidth - start - tabWidth : start,
-                width: tabWidth,
-                color: p.surfaceContainer,
+              Positioned.fill(
+                child: LayoutBuilder(builder: (context, constraints) {
+                  // equal tabs (flex: 1) with gaps between them
+                  final tabWidth = (constraints.maxWidth - gap * (tabs.length - 1)) / tabs.length;
+                  final start = index * (tabWidth + gap);
+                  final isRtl = Directionality.of(context) == TextDirection.rtl;
+                  return Stack(
+                    children: [
+                      _Indicator(
+                        left: isRtl ? constraints.maxWidth - start - tabWidth : start,
+                        width: tabWidth,
+                        color: p.surfaceContainer,
+                      ),
+                    ],
+                  );
+                }),
               ),
             Row(
               children: [
@@ -82,8 +91,7 @@ class BaseTabSwitcher extends StatelessWidget {
               ],
             ),
           ],
-        );
-      }),
+        ),
     );
   }
 }

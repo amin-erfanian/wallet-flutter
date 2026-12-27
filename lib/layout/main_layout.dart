@@ -39,6 +39,19 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     // state synchronously (transactionStore's isLoading) can't do it while
     // the tree is building.
     Future.microtask(reloadAppData);
+    // main.layout.vue watchers (immediate): new wallets and categories get
+    // checked in the transactions filter
+    ref.listenManual(resourceProvider.select((s) => s.allResources), (_, resources) {
+      // not during build: the filter store would change while widgets build
+      Future.microtask(() {
+        if (mounted) ref.read(filterProvider.notifier).syncWithResources(resources);
+      });
+    }, fireImmediately: true);
+    ref.listenManual(categoryProvider.select((s) => s.categories), (_, categories) {
+      Future.microtask(() {
+        if (mounted) ref.read(filterProvider.notifier).syncWithCategories(categories);
+      });
+    }, fireImmediately: true);
     // Sync automatically when the app opens, once the balances are derived
     // from the local transactions (this also migrates older data)
     prepareBalances().whenComplete(_autoSync);
@@ -129,19 +142,6 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    // main.layout.vue watchers (immediate): new wallets and categories get
-    // checked in the transactions filter
-    ref.listen(resourceProvider.select((s) => s.allResources), (_, resources) {
-      // not during build: the filter store would change while widgets build
-      Future.microtask(() {
-        if (mounted) ref.read(filterProvider.notifier).syncWithResources(resources);
-      });
-    }, fireImmediately: true);
-    ref.listen(categoryProvider.select((s) => s.categories), (_, categories) {
-      Future.microtask(() {
-        if (mounted) ref.read(filterProvider.notifier).syncWithCategories(categories);
-      });
-    }, fireImmediately: true);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {

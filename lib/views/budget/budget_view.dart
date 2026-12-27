@@ -44,26 +44,24 @@ import '../../utilities/compare_jalaali_date_utilities.dart';
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/js_values.dart';
 
-typedef _Rec = Map<String, dynamic>;
-
 num _amountOf(Object? v) {
   final n = jsNumber(removeCommas(v));
   return n.isNaN ? 0 : n;
 }
 
 /// budgetProgress: spent / amount, in percent.
-double budgetProgress(_Rec budget) {
+double budgetProgress(Rec budget) {
   final progress = _amountOf(budget['spent']) / _amountOf(budget['amount']) * 100;
   return progress.isNaN ? 0 : progress.toDouble();
 }
 
 /// An amount of [budget] in the main one of toman and rial (inMainUnit).
-num budgetInMainUnit(Object? amount, _Rec budget, MainCurrency main) =>
+num budgetInMainUnit(Object? amount, Rec budget, MainCurrency main) =>
     main.mainUnitAmount(_amountOf(amount), budget['currency']);
 
 /// budgetSpendExpression: "1,000 از 5,000 تومان"; with [main], in the main
 /// one of toman and rial.
-String budgetSpendExpression(_Rec budget, [MainCurrency? main]) {
+String budgetSpendExpression(Rec budget, [MainCurrency? main]) {
   if (main == null) return '${budget['spent']} از ${budget['amount']} ${budget['currency']}';
   return '${formatNumberWithCommas(jsNum(budgetInMainUnit(budget['spent'], budget, main)))} از '
       '${formatNumberWithCommas(jsNum(budgetInMainUnit(budget['amount'], budget, main)))} '
@@ -71,7 +69,7 @@ String budgetSpendExpression(_Rec budget, [MainCurrency? main]) {
 }
 
 /// getCategoryColor: a sub category's inherited colour is its parent's.
-String budgetCategoryColor(Map? category, Map<String, _Rec> categoryMap) {
+String budgetCategoryColor(Map? category, Map<String, Rec> categoryMap) {
   if (category?['color'] == 'inherit' && jsTruthy(category?['parentId'])) {
     return '${categoryMap['${category!['parentId']}']?['color'] ?? 'primary'}';
   }
@@ -81,14 +79,14 @@ String budgetCategoryColor(Map? category, Map<String, _Rec> categoryMap) {
 /// The month's budgets per currency, the largest total first
 /// (totalMonthBudget); with [main], toman and rial budgets count as the main
 /// one of the two, in its unit.
-List<({String currency, num totalAmount, List<_Rec> budgets})> budgetTotalsByCurrency(List<_Rec> budgets,
+List<({String currency, num totalAmount, List<Rec> budgets})> budgetTotalsByCurrency(List<Rec> budgets,
     [MainCurrency? main]) {
-  final groups = <String, List<_Rec>>{};
+  final groups = <String, List<Rec>>{};
   for (final budget in budgets) {
     final currency = main == null ? budget['currency'] : main.mainUnitOf(budget['currency']);
     groups.putIfAbsent(jsTruthy(currency) ? '$currency' : 'unknown', () => []).add(budget);
   }
-  num amountOf(_Rec b) => main == null ? _amountOf(b['amount']) : budgetInMainUnit(b['amount'], b, main);
+  num amountOf(Rec b) => main == null ? _amountOf(b['amount']) : budgetInMainUnit(b['amount'], b, main);
   final list = [
     for (final e in groups.entries)
       (currency: e.key, totalAmount: e.value.fold<num>(0, (s, b) => s + amountOf(b)), budgets: e.value),
@@ -115,7 +113,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
   final Map<Object?, Timer> _descriptionTimers = {};
 
   /// The dragged order, shown until the store has the new indexes.
-  List<_Rec>? _draggedList;
+  List<Rec>? _draggedList;
 
   bool get _isReorderActive => ref.read(budgetProvider).sortMode == BUDGET_SORT_MODES['CUSTOM'];
   late bool _showDragHandle = _isReorderActive;
@@ -190,7 +188,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
 
   // Saves the dragged order as the budgets' indexes (synced to the server);
   // if it can't be saved, the list goes back to the saved order
-  Future<void> _updateOrder(List<_Rec> list, int oldIndex, int newIndex) async {
+  Future<void> _updateOrder(List<Rec> list, int oldIndex, int newIndex) async {
     final reordered = [...list];
     final moved = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, moved);
@@ -204,14 +202,14 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
     }
   }
 
-  void _performDescriptionInput(_Rec budget, String value) {
+  void _performDescriptionInput(Rec budget, String value) {
     _descriptionTimers[budget['id']]?.cancel();
     _descriptionTimers[budget['id']] = Timer(const Duration(milliseconds: 700), () {
       ref.read(budgetProvider.notifier).updateBudget({...budget, 'description': value}, updateStore: false).catchError((_) {});
     });
   }
 
-  Future<void> _handleDeleteBudget(_Rec budget) async {
+  Future<void> _handleDeleteBudget(Rec budget) async {
     await showConfirmationModal(
       context,
       variant: ConfirmationVariant.danger,
@@ -222,7 +220,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
     );
   }
 
-  Future<void> _handleAlterBottomSheet(_Rec budget) async {
+  Future<void> _handleAlterBottomSheet(Rec budget) async {
     final action = await showAlterBottomAction(context, title: 'عملیات');
     if (!mounted) return;
     if (action == 'edit') showEditBudgetAmount(context, budget: {...budget});
@@ -230,7 +228,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
   }
 
   // a budget's own page: what it's made of, and its transactions
-  void _showCategoryTransactions(_Rec budget) =>
+  void _showCategoryTransactions(Rec budget) =>
       context.pushNamed(RouteNames.budgetDetail, pathParameters: {'id': '${budget['id']}'});
 
   // ------------------------------------------------------------ month changes
@@ -261,7 +259,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
 
     // showStoreBudgets: the month's budgets lying inside the filter's dates
     final filterDate = filterState.date;
-    bool inside(_Rec budget) {
+    bool inside(Rec budget) {
       final date = budget['date'] as Map?;
       if (!jsTruthy(date?['from']) || !jsTruthy(filterDate['from']) || !jsTruthy(date?['to']) || !jsTruthy(filterDate['to'])) {
         return false;
@@ -418,8 +416,8 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
 
   Widget _summary(
     PoolatoColors p,
-    ({String currency, num totalAmount, List<_Rec> budgets})? most,
-    List<({String currency, num totalAmount, List<_Rec> budgets})> totals,
+    ({String currency, num totalAmount, List<Rec> budgets})? most,
+    List<({String currency, num totalAmount, List<Rec> budgets})> totals,
     num Function(String) spentFor,
     num Function(String) remainingFor,
   ) {
@@ -554,7 +552,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
   }
 
   Future<void> _showAllCurrencies(
-    List<({String currency, num totalAmount, List<_Rec> budgets})> totals,
+    List<({String currency, num totalAmount, List<Rec> budgets})> totals,
     num Function(String) spentFor,
     num Function(String) remainingFor,
   ) {
@@ -618,7 +616,7 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
   }
 
   Widget _budgetCard(
-      PoolatoColors p, _Rec budget, int index, Map<String, _Rec> categoryMap, bool isReorderActive, MainCurrency main) {
+      PoolatoColors p, Rec budget, int index, Map<String, Rec> categoryMap, bool isReorderActive, MainCurrency main) {
     final id = budget['id'];
     final expanded = _expanded.contains(id);
     final category = budget['category'] as Map? ?? const {};

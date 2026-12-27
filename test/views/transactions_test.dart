@@ -25,6 +25,11 @@ import 'package:toastification/toastification.dart';
 bool _fontsLoaded = false;
 
 Future<ProviderContainer> _container(WidgetTester? tester, [Map<String, Object> prefs = const {}]) async {
+  // without it the secure storage read never answers in a widget test
+  tester?.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+    (call) async => null,
+  );
   SharedPreferences.setMockInitialValues(prefs);
   LocalStorage.resetForTesting();
   await LocalStorage.init();

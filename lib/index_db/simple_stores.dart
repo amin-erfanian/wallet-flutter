@@ -3,8 +3,9 @@
 // currency.js, assets-value.js, custom-assets-value.js, draft-transactions.js,
 // processed-sms.js. Records are Maps exactly like the JS objects.
 import 'database_provider.dart';
+import '../utilities/rec.dart';
 
-typedef Rec = Map<String, dynamic>;
+export '../utilities/rec.dart';
 
 // ---------- index-db.js ----------
 /// Writes all the records in one transaction (much faster than one per record

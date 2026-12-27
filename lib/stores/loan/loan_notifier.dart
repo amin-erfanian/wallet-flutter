@@ -10,7 +10,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../constants/loan.dart';
 import '../../index_db/loans.dart';
-import '../../index_db/simple_stores.dart' show Rec;
 import '../../index_db/transactions.dart' show idbGetPopulatedTransaction, idbGetTransactionById;
 import '../../libs/object_id.dart';
 import '../../modules/event_bus/event_bus.dart';

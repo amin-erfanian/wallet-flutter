@@ -137,7 +137,6 @@ class EditTransactionController extends TransactionFormModel {
 
   /// A wallet side's currency (contacts have none), else the transaction's
   /// own, picked when it was added (a transfer between two contacts).
-  @override
   // a forced toman or rial follows the picked wallet's unit (it's saved in
   // it), the main one of the two before one is picked
   String get _storedCurrency {

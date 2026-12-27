@@ -96,7 +96,7 @@ class ToolsView extends StatelessWidget {
                           _ToolTile(
                             width: width,
                             tile: tile,
-                            onTap: () => _redirectTo(context, tile['redirectUrl'] as String?),
+                            onTap: () => _redirectTo(context, tile['redirectUrl']),
                           ),
                       ],
                     );

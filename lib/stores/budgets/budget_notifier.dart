@@ -15,7 +15,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../composables/use_main_currency.dart';
 import '../../constants/budget_sort.dart';
 import '../../index_db/budgets.dart';
-import '../../index_db/simple_stores.dart' show Rec;
 import '../../libs/object_id.dart';
 import '../../modules/event_bus/event_bus.dart';
 import '../../modules/storage_manager/local_storage.dart';

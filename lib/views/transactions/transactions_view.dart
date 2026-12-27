@@ -48,8 +48,6 @@ import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
 import 'exporter.dart';
 
-typedef _Rec = Map<String, dynamic>;
-
 const int _batchSize = 5;
 const Color _fallbackCategoryColor = Color(0xFFFF6F61);
 
@@ -57,7 +55,7 @@ Map<String, dynamic> _rec(Object? v) => v is Map ? Map<String, dynamic>.from(v) 
 
 /// getPartyType: the stored side type, else a contact by its phone / shared
 /// transactions.
-String? transactionPartyType(_Rec transaction, String endpoint) {
+String? transactionPartyType(Rec transaction, String endpoint) {
   final stored = transaction['${endpoint}Type'];
   if (jsTruthy(stored)) return '$stored';
   final party = transaction[endpoint];
@@ -70,7 +68,7 @@ String? transactionPartyType(_Rec transaction, String endpoint) {
 /// transaction's currency): wallet → wallet moves nothing, contact → wallet
 /// adds the amount, wallet → contact takes it away. A commission paid from a
 /// wallet is always taken away.
-num transferBalanceChange(_Rec transaction) {
+num transferBalanceChange(Rec transaction) {
   final sourceType = transactionPartyType(transaction, 'resource') ?? 'wallet';
   final destinationType = transactionPartyType(transaction, 'destination') ?? 'wallet';
   final amountValue = jsNumber(transaction['amount']);
@@ -85,7 +83,7 @@ num transferBalanceChange(_Rec transaction) {
   return change;
 }
 
-Object? transactionCurrency(_Rec transaction) {
+Object? transactionCurrency(Rec transaction) {
   for (final v in [
     transaction['currency'],
     (transaction['resource'] as Map?)?['currency'],
@@ -99,7 +97,7 @@ Object? transactionCurrency(_Rec transaction) {
 /// getCurrencyBalances: income, expense and balance per currency (transfers
 /// by their balance change), the most spent first. Toman and rial count as
 /// the main one of the two, in its unit ([main] null: as stored).
-List<CurrencyBalance> currencyBalancesOf(List<_Rec> transactions, [MainCurrency? main]) {
+List<CurrencyBalance> currencyBalancesOf(List<Rec> transactions, [MainCurrency? main]) {
   num shownAmount(Object? amount, Object? storedCurrency) {
     final n = main == null ? jsNumber(amount) : jsNumber(main.toMainUnit(amount, storedCurrency).amount);
     return n.isNaN ? 0 : n;
@@ -143,8 +141,8 @@ class StatCategory {
 
   /// the category's name (the JS map's key)
   final String key;
-  final _Rec category;
-  final List<_Rec> transactions = [];
+  final Rec category;
+  final List<Rec> transactions = [];
 
   /// in the main currency (named expense for both types, like the JS)
   num expense = 0;
@@ -153,9 +151,9 @@ class StatCategory {
 /// Groups the filtered transactions of [type] by head category name, in the
 /// main currency, most first.
 List<StatCategory> groupByCategory(
-  List<_Rec> filtered,
+  List<Rec> filtered,
   String type,
-  Map<String, _Rec> categoryMap,
+  Map<String, Rec> categoryMap,
   MainCurrency main,
 ) {
   final groups = <String, StatCategory>{};
@@ -202,7 +200,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   Timer? _searchDebounce;
 
   int _currentIndex = 0;
-  List<_Rec>? _lastFiltered;
+  List<Rec>? _lastFiltered;
 
   bool _isTotalChartExpanded = true;
   String _categoryChartType = 'expense';
@@ -220,6 +218,12 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
       // checkFilterType: free users only have the monthly period
       filterStore.resetToMonthlyIfNeeded(await isPremiumUser());
     });
+    // the lastSalaryTransaction watcher of the filters sheet
+    ref.listenManual(lastSalaryTransactionProvider, (_, salary) {
+      Future.microtask(() {
+        if (mounted) ref.read(filterProvider.notifier).lastSalaryChanged(salary?['date']);
+      });
+    }, fireImmediately: true);
   }
 
   @override
@@ -265,7 +269,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     });
   }
 
-  void _handleMenuAction(String key, List<_Rec> listSearched) {
+  void _handleMenuAction(String key, List<Rec> listSearched) {
     if (key == 'filter') showTransactionFilters(context);
     if (key == 'export') {
       showExporter(context, transactions: listSearched, dateRange: ref.read(filterProvider).date);
@@ -280,12 +284,6 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     final filtered = ref.watch(filteredTransactionsProvider);
     final transactionList = ref.watch(transactionProvider.select((s) => s.transactionList));
 
-    // the lastSalaryTransaction watcher of the filters sheet
-    ref.listen(lastSalaryTransactionProvider, (_, salary) {
-      Future.microtask(() {
-        if (mounted) ref.read(filterProvider.notifier).lastSalaryChanged(salary?['date']);
-      });
-    }, fireImmediately: true);
     // a changed filter starts the list over (resetPagination)
     if (!identical(filtered, _lastFiltered)) {
       _lastFiltered = filtered;
@@ -329,7 +327,6 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                         child: Column(
                           children: [
                             Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 Expanded(
                                   child: PeriodicFilter(
@@ -340,11 +337,9 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                                   ),
                                 ),
                                 SizedBox(width: space(2)),
-                                Center(
-                                  child: Options(
-                                    options: menuOptions,
-                                    onOptionClick: (key) => _handleMenuAction(key, listSearched),
-                                  ),
+                                Options(
+                                  options: menuOptions,
+                                  onOptionClick: (key) => _handleMenuAction(key, listSearched),
                                 ),
                               ],
                             ),
@@ -457,7 +452,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
 
   // ---------- list ----------
 
-  List<Widget> _listSlivers(PoolatoColors p, List<_Rec> listSearched) {
+  List<Widget> _listSlivers(PoolatoColors p, List<Rec> listSearched) {
     final isFetching = ref.watch(transactionProvider.select((s) => s.isLoading));
     final groups = groupTransactionsByDate(listSearched);
     final visible = groups.take(_currentIndex + _batchSize).toList();
@@ -513,7 +508,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   }
 
   // getBalanceInMainCurrency
-  num _balanceInMainCurrency(MainCurrency main, List<_Rec> transactions) {
+  num _balanceInMainCurrency(MainCurrency main, List<Rec> transactions) {
     num balance = 0;
     for (final t in transactions) {
       final currency = transactionCurrency(t);
@@ -608,7 +603,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
 
   // ---------- statistics ----------
 
-  num _sumInMain(MainCurrency main, List<_Rec> transactions) {
+  num _sumInMain(MainCurrency main, List<Rec> transactions) {
     num sum = 0;
     for (final t in transactions) {
       sum += main.convertToMainCurrency(jsNumber(t['amount']), transactionCurrency(t));
@@ -616,13 +611,13 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     return sum;
   }
 
-  Color _categoryColor(_Rec category, Map<String, _Rec> categoryMap) {
+  Color _categoryColor(Rec category, Map<String, Rec> categoryMap) {
     var name = category['color'];
     if (name == 'inherit' && jsTruthy(category['parentId'])) name = categoryMap['${category['parentId']}']?['color'];
     return paletteColor(name) ?? _fallbackCategoryColor;
   }
 
-  Widget _statistics(PoolatoColors p, List<_Rec> filtered, FilterState filterState) {
+  Widget _statistics(PoolatoColors p, List<Rec> filtered, FilterState filterState) {
     final main = ref.watch(mainCurrencyProvider);
     final mainName = '${main.mainCurrency?['name'] ?? ''}';
     final report = ref.watch(transactionTotalReportProvider);
@@ -632,7 +627,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     // Transfers with a contact (and commissions) move money in or out of the
     // wallets, so they count as income/expense like in the day totals
     final transferChanges = [
-      for (final t in report['transfer']?.transactions ?? const <_Rec>[])
+      for (final t in report['transfer']?.transactions ?? const <Rec>[])
         main.convertToMainCurrency(transferBalanceChange(t), transactionCurrency(t)),
     ];
     final totalIncome = _sumInMain(main, report['income']?.transactions ?? const []) +
@@ -815,7 +810,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     );
   }
 
-  Widget _doughnut(PoolatoColors p, List<StatCategory> shown, Map<String, _Rec> categoryMap, num totalSelected) {
+  Widget _doughnut(PoolatoColors p, List<StatCategory> shown, Map<String, Rec> categoryMap, num totalSelected) {
     final border = p.surfaceContainer;
     return LayoutBuilder(builder: (context, constraints) {
       final radius = constraints.biggest.shortestSide / 2;
@@ -866,7 +861,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   Widget _chartData(
     PoolatoColors p,
     StatCategory clicked,
-    Map<String, _Rec> categoryMap,
+    Map<String, Rec> categoryMap,
     MainCurrency main,
     String mainName,
     String percent,
@@ -908,7 +903,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   Widget _categoryRow(
     PoolatoColors p,
     StatCategory category,
-    Map<String, _Rec> categoryMap,
+    Map<String, Rec> categoryMap,
     String mainName,
     num totalSelected,
     FilterState filterState, {
@@ -980,7 +975,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   void _showCategoryTransactions(StatCategory category, FilterState filterState) {
     final main = ref.read(mainCurrencyProvider);
     final mainName = '${main.mainCurrency?['name'] ?? ''}';
-    _Rec? head;
+    Rec? head;
     for (final c in ref.read(categoryProvider).allCategoriesTree) {
       if (c['id'] == category.category['id']) head = c;
     }
@@ -1017,7 +1012,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
 
 /// transactionsInCurrentDateScope (not fromStart): every transaction in the
 /// filter's dates, whatever the other filters.
-List<_Rec> filterTransactionsByDateOnly(List<_Rec> transactions, Map<String, dynamic> date) {
+List<Rec> filterTransactionsByDateOnly(List<Rec> transactions, Map<String, dynamic> date) {
   int? comparable(Object? v) {
     try {
       return jalaaliDateToComparable('$v');

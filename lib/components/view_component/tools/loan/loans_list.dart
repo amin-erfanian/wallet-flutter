@@ -21,7 +21,7 @@ import '../../../common/base/base_button.dart';
 import '../../../shared/summary_ring.dart';
 import 'loan_card.dart';
 
-typedef _Entry = ({Rec loan, LoanSummary summary});
+typedef LoanEntry = ({Rec loan, LoanSummary summary});
 
 // Loans have no creation date of their own, their ObjectId holds it
 int loanCreatedAt(Rec loan) {
@@ -31,16 +31,16 @@ int loanCreatedAt(Rec loan) {
   return seconds == null ? 0 : seconds * 1000;
 }
 
-num _days(_Entry e) => e.summary.nextUnpaid?.days ?? double.infinity;
+num _days(LoanEntry e) => e.summary.nextUnpaid?.days ?? double.infinity;
 int _sign(num v) => v > 0 ? 1 : (v < 0 ? -1 : 0);
-int _byNearestDue(_Entry a, _Entry b) {
+int _byNearestDue(LoanEntry a, LoanEntry b) {
   final da = _days(a), db = _days(b);
   if (da == db) return 0;
   return _sign(da - db);
 }
 
-int _byCreationDesc(_Entry a, _Entry b) => _sign(loanCreatedAt(b.loan) - loanCreatedAt(a.loan));
-int _byRemaining(_Entry a, _Entry b) => _sign(a.summary.remainingAmount - b.summary.remainingAmount);
+int _byCreationDesc(LoanEntry a, LoanEntry b) => _sign(loanCreatedAt(b.loan) - loanCreatedAt(a.loan));
+int _byRemaining(LoanEntry a, LoanEntry b) => _sign(a.summary.remainingAmount - b.summary.remainingAmount);
 num _index(Rec loan) {
   final n = jsNumber(loan['index'] ?? 0);
   return n.isNaN ? 0 : n;
@@ -49,7 +49,7 @@ num _index(Rec loan) {
 int _or(int a, int Function() b) => a != 0 ? a : b();
 
 // each one ties on the soonest installment
-final Map<String, int Function(_Entry, _Entry)> _comparers = {
+final Map<String, int Function(LoanEntry, LoanEntry)> _comparers = {
   LOAN_SORT_MODES['NEAREST_DUE']!: (a, b) => _or(_byNearestDue(a, b), () => _byCreationDesc(a, b)),
   LOAN_SORT_MODES['REMAINING_DESC']!: (a, b) => _or(_byRemaining(b, a), () => _byNearestDue(a, b)),
   LOAN_SORT_MODES['REMAINING_ASC']!: (a, b) => _or(_byRemaining(a, b), () => _byNearestDue(a, b)),
@@ -60,7 +60,7 @@ final Map<String, int Function(_Entry, _Entry)> _comparers = {
 };
 
 /// The loans in [sortMode]'s order (a stable sort, like the JS one).
-List<Rec> sortLoanEntries(List<_Entry> entries, String sortMode) {
+List<Rec> sortLoanEntries(List<LoanEntry> entries, String sortMode) {
   final compare = _comparers[sortMode] ?? _comparers[LOAN_SORT_MODES['NEAREST_DUE']!]!;
   final indexed = [for (var i = 0; i < entries.length; i++) (i, entries[i])]
     ..sort((x, y) => _or(compare(x.$2, y.$2), () => x.$1 - y.$1));
@@ -324,7 +324,7 @@ class LoansListState extends ConsumerState<LoansList> with SingleTickerProviderS
 
   // loans may use different currencies: one set of totals for each; toman
   // and rial loans count as the main one of the two, in its unit
-  Widget _summary(PoolatoColors p, List<_Entry> activeEntries, MainCurrency main) {
+  Widget _summary(PoolatoColors p, List<LoanEntry> activeEntries, MainCurrency main) {
     final totals = <String, ({num remaining, num paid, num total})>{};
     for (final e in activeEntries) {
       num inMain(num amount) => main.mainUnitAmount(amount, e.loan['currency']);

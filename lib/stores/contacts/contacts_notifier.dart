@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../constants/contact_sort.dart';
 import '../../index_db/contacts.dart';
-import '../../index_db/simple_stores.dart' show Rec;
 import '../../libs/object_id.dart';
 import '../../modules/contact_redirects/contact_redirects.dart';
 import '../../modules/storage_manager/local_storage.dart';

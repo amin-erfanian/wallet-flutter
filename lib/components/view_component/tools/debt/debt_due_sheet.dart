@@ -80,7 +80,7 @@ class _DebtDueSheetState extends ConsumerState<DebtDueSheet> {
   }
 
   // a due from before ids gets one, so its reminders have a target
-  late Map<String, dynamic> _due = widget.existingDue != null
+  late final Map<String, dynamic> _due = widget.existingDue != null
       ? {
           'description': '',
           ...widget.existingDue!,
@@ -99,7 +99,7 @@ class _DebtDueSheetState extends ConsumerState<DebtDueSheet> {
   // is their target
   late List<Map<String, dynamic>> _reminders = _isEditing
       ? [
-          for (final r in ref.read(reminderProvider.notifier).remindersOf('debt', _due['id']))
+          for (final r in ref.read(reminderProvider).remindersOf('debt', _due['id']))
             {
               'id': r['id'],
               'offsetDays': r['offsetDays'],
@@ -125,7 +125,7 @@ class _DebtDueSheetState extends ConsumerState<DebtDueSheet> {
   }
 
   void _setAmount(String raw) {
-    final value = persianToEnglishDigits(removeCommas(raw));
+    final value = persianToEnglishDigits(removeCommas(raw) ?? '');
     if (_amountPattern.hasMatch(value) && value.length <= 15) {
       _due['amount'] = value.isNotEmpty ? formatNumberWithCommas(value) : '';
     }
@@ -173,7 +173,7 @@ class _DebtDueSheetState extends ConsumerState<DebtDueSheet> {
     setState(() => _isSaving = true);
     final navigator = Navigator.of(context);
     try {
-      final amount = removeCommas('${_due['amount'] ?? ''}');
+      final amount = removeCommas('${_due['amount'] ?? ''}') ?? '';
       final saved = <String, dynamic>{
         ..._due,
         'amount': amount,

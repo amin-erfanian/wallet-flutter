@@ -22,16 +22,14 @@ import '../../../shared/titled_transaction_list.dart';
 import '../../transactions/subcategories_bottom_sheet.dart';
 import 'widget_card.dart';
 
-typedef _Rec = Map<String, dynamic>;
-
 /// A head category with its expense transactions of the period.
-typedef SpentCategory = ({_Rec category, List<_Rec> transactions, num expense, Object? currency});
+typedef SpentCategory = ({Rec category, List<Rec> transactions, num expense, Object? currency});
 
 /// groupedTransactionsByExpenseCategory: by head category, most spent first.
 /// The list is sorted newest first, so only the last 30 days are walked.
 ({Map<Object?, SpentCategory> map, List<SpentCategory> sorted}) groupExpensesByHeadCategory(
-  List<_Rec> sortedTransactions,
-  Map<String, _Rec> categoryMap, {
+  List<Rec> sortedTransactions,
+  Map<String, Rec> categoryMap, {
   required String from,
   required String to,
   MainCurrency? main,
@@ -49,7 +47,7 @@ typedef SpentCategory = ({_Rec category, List<_Rec> transactions, num expense, O
     final parentId = category['parentId'];
     final parent = (parentId != null && parentId != '') ? (categoryMap['$parentId'] ?? category) : category;
     final saved = map[parent['id']] ??
-        (category: parent, transactions: <_Rec>[], expense: 0, currency: shown.unitOf(transaction));
+        (category: parent, transactions: <Rec>[], expense: 0, currency: shown.unitOf(transaction));
     saved.transactions.add(transaction);
     map[parent['id']] = (
       category: saved.category,
@@ -77,14 +75,14 @@ class _ShownUnits {
   const _ShownUnits(this.main);
   final MainCurrency? main;
 
-  Object? _storedUnit(_Rec t) => jsTruthy(t['currency']) ? t['currency'] : (t['resource'] as Map?)?['currency'];
+  Object? _storedUnit(Rec t) => jsTruthy(t['currency']) ? t['currency'] : (t['resource'] as Map?)?['currency'];
 
-  Object? unitOf(_Rec t) {
+  Object? unitOf(Rec t) {
     if (main == null) return (t['resource'] as Map?)?['currency'];
     return main!.shownUnitOf(_storedUnit(t));
   }
 
-  num amountOf(_Rec t) {
+  num amountOf(Rec t) {
     if (main == null) return jsNumber(t['amount']);
     return main!.mainUnitAmount(t['amount'], _storedUnit(t));
   }
@@ -110,7 +108,7 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
     );
     final limited = grouped.sorted.take(size).toList();
 
-    Color categoryColor(_Rec category) {
+    Color categoryColor(Rec category) {
       var name = category['color'];
       if (name == 'inherit' && category['parentId'] != null) {
         name = categoryState.categoryMap['${category['parentId']}']?['color'];
@@ -183,7 +181,7 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
 
   void _showCategoryTransactions(BuildContext context, WidgetRef ref, SpentCategory spent) {
     final tree = ref.read(categoryProvider).allCategoriesTree;
-    _Rec? head;
+    Rec? head;
     for (final c in tree) {
       if (c['id'] == spent.category['id']) head = c;
     }
@@ -215,28 +213,28 @@ class CategoryTransactionsPage extends ConsumerStatefulWidget {
     this.totalTextOf,
   });
 
-  final _Rec headCategory;
+  final Rec headCategory;
 
   /// the head category's transactions
-  final List<_Rec> transactions;
+  final List<Rec> transactions;
 
   /// the period under the total (the transactions page: the filter's dates)
   final String periodText;
 
   /// The total line for the shown category and its transactions; the most
   /// spent widget's (کل هزینه in the transactions' currency) by default.
-  final String Function(_Rec showingCategory, List<_Rec> transactions)? totalTextOf;
+  final String Function(Rec showingCategory, List<Rec> transactions)? totalTextOf;
 
   @override
   ConsumerState<CategoryTransactionsPage> createState() => _CategoryTransactionsPageState();
 }
 
 class _CategoryTransactionsPageState extends ConsumerState<CategoryTransactionsPage> {
-  late _Rec _showingCategory = widget.headCategory;
+  late Rec _showingCategory = widget.headCategory;
 
   bool get _isSub => _showingCategory['parentId'] != null && _showingCategory['parentId'] != '';
 
-  List<_Rec> get _showingTransactions => _isSub
+  List<Rec> get _showingTransactions => _isSub
       ? [for (final t in widget.transactions) if ((t['category'] as Map?)?['id'] == _showingCategory['id']) t]
       : widget.transactions;
 

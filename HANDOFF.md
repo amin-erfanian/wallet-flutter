@@ -2,7 +2,7 @@
 
 > **To the next Claude session:** read this file first, then `MIGRATION_PLAN.md` (full plan + inventories) and `PROGRESS.md` (detailed checklist). Continue from "Next steps" below. Update this file and `PROGRESS.md` at the end of every work session.
 
-Last updated: 2026-12-23 (session 6)
+Last updated: 2026-12-27 (session 8)
 
 > **Session 6 ran on a different machine** (see section 6, "Machine B"): the repo is at `C:\Users\Server\Desktop\poolato\{client,wallet-flutter,server}` and **there is no Flutter SDK**. Session 6 code was written without the SDK; **the user then tested it on their side and reported it OK** (2026-12-23), and it was committed.
 
@@ -137,11 +137,13 @@ Last updated: 2026-12-23 (session 6)
 
 **Session 7 (2026-12-26, machine B, no Flutter SDK):** applied the client pull 1.25.2 → 2.0.0 (`ef255972..76cc5cbb`; toman/rial in the main unit everywhere, budget detail page, wallet detail page, quick-access settings page, restyled sheets; version 2.0.0+74), then wrote **Phase 9** (loans, installments, per-item reminders, local notifications) and **Phase 10** (contacts, debts, a contact's page with settle / due dates / history, debt export, dashboard debts widget, the contact half of the balance hooks). Checked by reading only (brackets, Persian text, imports); **nothing was compiled or run**. Tests changed: the wallet page tests now go through the wallet detail route (`ResourcePage` is gone; `BaseReturnHeader`'s back button has the key `return-header-back`); new `test/utilities/debt_logic_test.dart`. At the user's request the debt export summary was also fixed in the **client** (`390bca90` on develop: claim records were counted as debt) and the same way here.
 
-**Phase status:** 0–5 done and tested; goals and 6–8 written in session 6 (tests written, not run); 9–10 written in session 7 (not compiled); 11–15 not started.
+**Session 8 (2026-12-27, with the SDK):** compiled and tested everything from sessions 6–7. Fixed 11 compile errors and these runtime bugs: editing a transaction without a currency opened with the amount 0 (`convertTypedAmount`); the transactions page and a contact's debt page had a stretch `Row` in a scroll view (layout crash); the goal entry form crashed (`BaseTabSwitcher`'s LayoutBuilder has no intrinsic height); the dashboard first read `ref` in `dispose()`. `_Rec` typedefs in public APIs became the shared `Rec` (`utilities/rec.dart`). New `test/views/phase_screens_test.dart`: the real app with data, every page of phases 6–10 and the main loan / debt / contact / budget sheets on two phone sizes. **Analyze clean, 150 tests pass, debug APK built. Not checked on a device yet.**
+
+**Phase status:** 0–10 and goals: code done, automated tests pass; 6–10, goals and the 2.0.0 sync still need the user's device test; 11–15 not started.
 
 ## 5. Next steps, in order
 
-0. **First, on a machine with the SDK:** `flutter analyze` and `flutter test` for sessions 6–7 (much of it was written without compiling), fix what breaks, then test on a device: Phase 9 notifications (permission, exact alarms, reboot, tapping one) and the Phase 10 pages. Then go on with **Phase 11** (notes, cheques, calendar; notes were rewritten upstream with per-note reminders: the reminder scheduler already has the note and check occurrences).
+0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages. Fix what comes back, then go on with **Phase 11** (notes, cheques, calendar; notes were rewritten upstream with per-note reminders: the reminder scheduler already has the note and check occurrences).
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
 
@@ -228,6 +230,8 @@ Also open:
 - Each phase ends with `flutter analyze` (0 issues), `flutter test` (all pass), a debug APK build, and updates to `PROGRESS.md` and this file.
 
 ## 9. Last build
+
+- 2026-12-27 (session 8): debug APK OK (zarinpal env). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 150 tests pass. This machine has 8 GB of RAM: don't run the tests while Gradle runs, and stop its daemon after a build.
 
 - 2026-12-23 (session 6, machine B): no SDK here; **the user tested the result on their side: OK**. check-fa clean on the new files. The commands, for a machine with Flutter:
   ```powershell

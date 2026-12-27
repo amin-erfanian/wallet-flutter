@@ -5,8 +5,7 @@
 // Every device follows these redirects to move whatever still references the
 // old id (also records created offline before it learned about the change).
 import '../balance_ledger/balance_ledger.dart' show addContactBalances, hasContactOpeningBalance;
-
-typedef _Rec = Map<String, dynamic>;
+import '../../utilities/rec.dart';
 
 /// A contact merged into another one: deleted, pointing at its replacement.
 bool isReplacedContact(Map<String, dynamic>? contact) =>
@@ -14,7 +13,7 @@ bool isReplacedContact(Map<String, dynamic>? contact) =>
 
 /// Old contact id -> the id it ends up as, following chains (a phone edited
 /// more than once). A cycle stops before returning to where it started.
-Map<Object?, Object?> buildContactRedirects(List<_Rec> contacts) {
+Map<Object?, Object?> buildContactRedirects(List<Rec> contacts) {
   final byId = {for (final contact in contacts) contact['id']: contact};
   final redirects = <Object?, Object?>{};
 
@@ -34,17 +33,17 @@ Map<Object?, Object?> buildContactRedirects(List<_Rec> contacts) {
   return redirects;
 }
 
-typedef SyncDiff = ({List<_Rec> serverToLocalUpdates, List<_Rec> localToServerUpdates});
+typedef SyncDiff = ({List<Rec> serverToLocalUpdates, List<Rec> localToServerUpdates});
 
 /// Sync rule on top of "newer wins": a replaced contact stays replaced. A
 /// device that changed the old contact before it learned it was replaced (a
 /// transfer with it is enough) would otherwise bring it back as a duplicate
 /// of the contact that replaced it.
-SyncDiff keepContactsReplaced(List<_Rec> localData, List<_Rec> serverData, SyncDiff diff) {
+SyncDiff keepContactsReplaced(List<Rec> localData, List<Rec> serverData, SyncDiff diff) {
   final localById = {for (final contact in localData) contact['id']: contact};
   final serverById = {for (final contact in serverData) contact['id']: contact};
-  final serverToLocalUpdates = <_Rec>[];
-  final localToServerUpdates = <_Rec>[];
+  final serverToLocalUpdates = <Rec>[];
+  final localToServerUpdates = <Rec>[];
 
   for (final serverContact in diff.serverToLocalUpdates) {
     final localContact = localById[serverContact['id']];
@@ -82,7 +81,7 @@ Object? _redirectIds(List ids, Map<Object?, Object?> redirects) {
 
 // Wallet ids never collide with contact ids, and older records may carry the
 // wrong resourceType, so ids are redirected whatever their type says
-_Rec? _repoint(_Rec record, List<String> fields, Map<Object?, Object?> redirects) {
+Rec? _repoint(Rec record, List<String> fields, Map<Object?, Object?> redirects) {
   final changes = <String, Object?>{};
   for (final field in fields) {
     final value = record[field];
@@ -94,12 +93,12 @@ _Rec? _repoint(_Rec record, List<String> fields, Map<Object?, Object?> redirects
 }
 
 /// The record with its contact ids redirected, or null when none changed.
-_Rec? repointTransaction(_Rec transaction, Map<Object?, Object?> redirects) =>
+Rec? repointTransaction(Rec transaction, Map<Object?, Object?> redirects) =>
     _repoint(transaction, const ['resource', 'destination', 'contacts'], redirects);
 
-_Rec? repointDebt(_Rec debt, Map<Object?, Object?> redirects) => _repoint(debt, const ['contact'], redirects);
+Rec? repointDebt(Rec debt, Map<Object?, Object?> redirects) => _repoint(debt, const ['contact'], redirects);
 
-_Rec? repointCheck(_Rec check, Map<Object?, Object?> redirects) => _repoint(check, const ['contacts'], redirects);
+Rec? repointCheck(Rec check, Map<Object?, Object?> redirects) => _repoint(check, const ['contacts'], redirects);
 
 List<Object?> _union(Object? first, Object? second) {
   final seen = <Object?>{};
@@ -120,7 +119,7 @@ List<Object?> _dues(Object? dues) => dues is List ? [...dues] : const [];
 /// If either one's balance isn't derived yet (no openingBalance), neither is
 /// the result's (openingBalance: null): the migration derives it from the
 /// merged balance.
-_Rec restoreOverDeletedContact(_Rec deletedContact, _Rec contact) {
+Rec restoreOverDeletedContact(Rec deletedContact, Rec contact) {
   final presence = deletedContact['presence'] is String && (deletedContact['presence'] as String).isNotEmpty
       ? deletedContact['presence']
       : (contact['presence'] is String && (contact['presence'] as String).isNotEmpty ? contact['presence'] : 'unknown');

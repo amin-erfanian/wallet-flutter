@@ -289,7 +289,7 @@ class _SingleDebtViewState extends ConsumerState<SingleDebtView> {
 
     final contactDues = normalizeDues(contact['dues']);
     // the settlement due dates by date: "۱۰ دی ۱۴۰۵ · ۳ روز گذشته"
-    final reminders = ref.read(reminderProvider.notifier);
+    final reminders = ref.read(reminderProvider);
     final sortedDues = jsSorted(<_DueRow>[
       for (final due in contactDues)
         if (jsTruthy(due['date']))
@@ -602,7 +602,8 @@ class _SingleDebtViewState extends ConsumerState<SingleDebtView> {
     final actions = Container(
       padding: EdgeInsets.all(space(3)),
       decoration: card(),
-      child: Row(
+      // the tallest action's height for all three
+      child: IntrinsicHeight(child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           action('single-debt-pay', RotatedBox(quarterTurns: 2, child: BaseIcon('arrow-down', size: 18, color: p.error)),
@@ -614,7 +615,7 @@ class _SingleDebtViewState extends ConsumerState<SingleDebtView> {
           action('single-debt-record', BaseIcon('note.outline', size: 18, color: p.onSurfaceVariant), 'بدهی / طلب',
               'بدون انتقال پول', _handleRecordClick),
         ],
-      ),
+      )),
     );
 
     final history = months.isEmpty

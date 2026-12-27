@@ -217,9 +217,12 @@ void main() {
     expect(tools(), contains('goals'));
 
     await tester.ensureVisible(find.byKey(const ValueKey('quick-access-setting-notes')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('quick-access-setting-notes')));
     await tester.pump();
-    expect(find.text('حداکثر ۴ میانبر می‌توانید انتخاب کنید.'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 300));
+    // the toast has an overlay of its own, which the finder takes as offstage
+    expect(find.text('حداکثر ۴ میانبر می‌توانید انتخاب کنید.', skipOffstage: false), findsOneWidget);
     expect(tools(), isNot(contains('notes')));
     await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();

@@ -21,8 +21,6 @@ import '../../../utilities/get_formatted_date.dart';
 import '../../../utilities/js_array.dart';
 import '../../../utilities/js_values.dart';
 
-typedef _Rec = Map<String, dynamic>;
-
 Future<void> showDebtExporter(BuildContext context) => showPoolatoSheet<void>(
       context,
       mutedHandle: true,
@@ -32,17 +30,17 @@ Future<void> showDebtExporter(BuildContext context) => showPoolatoSheet<void>(
 
 /// The rows of the export: [contacts]' debt records and transactions with
 /// them (every active contact's when [selected] is empty), newest first.
-List<_Rec> debtExportItems({
-  required List<_Rec> contacts,
-  required List<_Rec> debts,
-  required List<_Rec> transactionList,
-  List<_Rec> selected = const [],
+List<Rec> debtExportItems({
+  required List<Rec> contacts,
+  required List<Rec> debts,
+  required List<Rec> transactionList,
+  List<Rec> selected = const [],
 }) {
   final activeContacts = [for (final c in contacts) if (c['isDeleted'] != true) c];
   final activeContactIds = {for (final c in activeContacts) c['id']};
   final selectedContactIds = {for (final c in selected) if (c['isDeleted'] != true) c['id']};
   final hasSelectedContacts = selectedContactIds.isNotEmpty;
-  _Rec? findContact(Object? id) {
+  Rec? findContact(Object? id) {
     for (final c in activeContacts) {
       if (c['id'] == id) return c;
     }
@@ -111,7 +109,7 @@ List<_Rec> debtExportItems({
   ];
 
   // an undated row compares as NaN upstream, which keeps its place
-  int? comparable(_Rec item) {
+  int? comparable(Rec item) {
     try {
       return jalaaliDateToComparable('${item['dateLabel']}');
     } catch (_) {
@@ -140,10 +138,10 @@ class _DebtExporterSheetState extends ConsumerState<DebtExporterSheet> {
   ];
 
   String _selectedOutput = 'excel';
-  List<_Rec> _contacts = const [];
+  List<Rec> _contacts = const [];
   bool _isExporting = false;
 
-  Future<void> _getExport(List<_Rec> items) async {
+  Future<void> _getExport(List<Rec> items) async {
     if (_isExporting) return;
     setState(() => _isExporting = true);
     try {

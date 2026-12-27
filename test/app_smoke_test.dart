@@ -145,7 +145,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('tools-header-profile')));
     await tester.pumpAndSettle();
     expect(find.text('حساب کاربری'), findsOneWidget);
-    expect(find.text('نام و نام خانوادگی'), findsOneWidget);
+    expect(find.text('نام'), findsOneWidget); // the default profile's first name
     expect(find.text('وارد حساب کاربری نشده‌اید'), findsOneWidget);
     expect(find.text('ورود / ثبت نام'), findsOneWidget);
     expect(find.text('خروج از حساب کاربری'), findsNothing);
@@ -172,6 +172,8 @@ void main() {
     final today = getCurrentJalaaliDateTime().split('/');
     expect(find.text('1 ${JALAALI_MONTH_NAMES[int.parse(today[1]) - 1]} ${today[0]}'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const ValueKey('edit-profile-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('edit-profile-save')));
     await tester.pumpAndSettle();
     final profile = container.read(userProvider).profile;

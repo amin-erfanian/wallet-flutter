@@ -18,8 +18,7 @@ import '../../plugins/toast/toast.dart';
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/error_reporter.dart';
 import '../../utilities/js_values.dart';
-
-typedef _Rec = Map<String, dynamic>;
+import '../../utilities/rec.dart';
 
 const Map<String, String> _types = {'expense': 'خرج', 'income': 'درآمد', 'transfer': 'انتقال'};
 
@@ -57,7 +56,7 @@ class TransactionExporter {
 
   final MainCurrency mainCurrency;
 
-  String transactionCurrencyName(_Rec tx) {
+  String transactionCurrencyName(Rec tx) {
     // the unit it's stored in, the same as its wallet's
     if (jsTruthy(tx['currency'])) return '${tx['currency']}';
     final resource = tx['resource'] as Map?;
@@ -83,7 +82,7 @@ class TransactionExporter {
 
   String _name(Object? party) => party is Map && party['name'] != null ? '${party['name']}' : '';
 
-  List<Object> _row(_Rec tx, int index, {required bool formatted}) {
+  List<Object> _row(Rec tx, int index, {required bool formatted}) {
     final currency = transactionCurrencyName(tx);
     Object money(Object? v) => formatted ? formatNumberWithCommas(_inMain(v, currency)) : _inMain(v, currency);
     return [
@@ -108,7 +107,7 @@ class TransactionExporter {
       };
 
   /// createWorkbook
-  List<int> createWorkbook(List<_Rec> transactions, String filterDescription) {
+  List<int> createWorkbook(List<Rec> transactions, String filterDescription) {
     final excel = Excel.createExcel();
     const sheetName = 'تراکنش‌ها';
     excel.rename(excel.getDefaultSheet() ?? 'Sheet1', sheetName);
@@ -147,7 +146,7 @@ class TransactionExporter {
         text: 'فایل پشتیبان گیری تراکنش‌ها: $fullFileName',
       ));
 
-  Future<void> exportToXLSX(List<_Rec> transactions, String filterDescription, {String fileName = 'تراکنش‌ها'}) async {
+  Future<void> exportToXLSX(List<Rec> transactions, String filterDescription, {String fileName = 'تراکنش‌ها'}) async {
     try {
       final fullFileName = '$fileName - $filterDescription.xlsx';
       final file = await _save(fullFileName, createWorkbook(transactions, filterDescription));
@@ -177,7 +176,7 @@ class TransactionExporter {
   // column widths in mm, like the autotable columnStyles
   static const List<double> _pdfWidths = [50, 30, 20, 20, 20, 30, 20, 30, 25, 20, 12];
 
-  Future<List<int>> createPdf(List<_Rec> transactions, String filterDescription) async {
+  Future<List<int>> createPdf(List<Rec> transactions, String filterDescription) async {
     final font = pw.Font.ttf(await rootBundle.load('assets/fonts/iran-yekan-regular.ttf'));
     final doc = pw.Document();
     const mm = PdfPageFormat.mm;
@@ -224,7 +223,7 @@ class TransactionExporter {
     return doc.save();
   }
 
-  Future<void> exportToPDF(List<_Rec> transactions, String filterDescription, {String fileName = 'تراکنش‌ها'}) async {
+  Future<void> exportToPDF(List<Rec> transactions, String filterDescription, {String fileName = 'تراکنش‌ها'}) async {
     try {
       final fullFileName = '$fileName - $filterDescription.pdf';
       final file = await _save(fullFileName, await createPdf(transactions, filterDescription));
@@ -259,10 +258,10 @@ class TransactionExporter {
 
   /// restoreFromXLSX: the rows under the import template's header, each with
   /// which side is a contact or a wallet (matched by name).
-  static List<_Rec> restoreFromXLSX(
+  static List<Rec> restoreFromXLSX(
     List<int> bytes, {
-    List<_Rec> contacts = const [],
-    List<_Rec> resources = const [],
+    List<Rec> contacts = const [],
+    List<Rec> resources = const [],
   }) {
     try {
       final excel = Excel.decodeBytes(bytes);

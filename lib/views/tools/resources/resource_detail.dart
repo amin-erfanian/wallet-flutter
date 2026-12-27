@@ -42,11 +42,13 @@ class ResourceDetailView extends ConsumerStatefulWidget {
 
 class _ResourceDetailViewState extends ConsumerState<ResourceDetailView> {
   // read once: dispose() must not use ref
-  late final ResourceNotifier _resourceStore = ref.read(resourceProvider.notifier);
+  // read once: dispose() must not use ref
+  late final ResourceNotifier _resourceStore;
 
   @override
   void initState() {
     super.initState();
+    _resourceStore = ref.read(resourceProvider.notifier);
     // while it's open, adding a transaction starts with this wallet
     Future.microtask(() {
       if (mounted) _resourceStore.selectResourceById(widget.resourceId);
