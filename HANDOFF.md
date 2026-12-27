@@ -143,7 +143,7 @@ Last updated: 2026-12-27 (session 8)
 
 **Session 8, part 3 (2026-12-27): Phase 12 DONE** (assets, their buys and sells, exchange rates with favorites and custom ones, the my-assets and favorite-currencies widgets, assets as a goal's source), from client 2.0.0. The app now also loads the live currency rates at start, which was missing until now. Upstream bugs found and kept are in PROGRESS.md (Phase 12). Screens were also rendered to images and looked at. **Analyze clean, 179 tests pass, debug APK built. Not checked on a device yet.**
 
-**Session 8, part 4 (2026-12-27): Phases 13 and 14 DONE** (bank SMS auto-import; local backup, sync and support pages, pull to refresh), from client 2.0.0. Backup files work both ways with the Vue app. Upstream bugs found and kept are in PROGRESS.md. **Analyze clean, 258 tests pass, debug APK built. Not checked on a device yet; not committed yet.**
+**Session 8, part 4 (2026-12-27): Phases 13 and 14 DONE** (bank SMS auto-import; local backup, sync and support pages, pull to refresh), from client 2.0.0. Backup files work both ways with the Vue app. Upstream bugs found and kept are in PROGRESS.md. **Analyze clean, 258 tests pass, debug APK built. Not checked on a device yet.**
 
 **Phase status:** 0–14 and goals: code done, automated tests pass; 6–14, goals and the 2.0.0 sync still need the user's device test; 15 not started.
 
