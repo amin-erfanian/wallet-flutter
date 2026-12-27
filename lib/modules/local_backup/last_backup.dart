@@ -1,5 +1,4 @@
-// Port of modules/local-backup/last-backup.js. The rest of local-backup
-// (createBackup calls setLastBackupDate) is ported in Phase 14.
+// Port of modules/local-backup/last-backup.js.
 import '../storage_manager/local_storage.dart';
 
 const String _lastBackupKey = 'lastLocalBackupDate';

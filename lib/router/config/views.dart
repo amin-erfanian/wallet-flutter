@@ -38,13 +38,18 @@ import '../../views/tools/goals/goal_details.dart';
 import '../../views/tools/goals/goals.dart';
 import '../../views/tools/import_tx/import_tx.dart';
 import '../../views/tools/loan/loan.dart';
+import '../../views/tools/backup/local/local.dart';
+import '../../views/tools/backup/sync/sync.dart';
 import '../../views/tools/loan/loan_detail.dart';
 import '../../views/tools/notes/notes.dart';
 import '../../views/transactions/transactions_view.dart';
+import '../../views/tools/tx_messages/tx_messages_view.dart';
+import '../../views/tx_messages_list/tx_messages_list_view.dart';
 import '../../views/tools/palette/palette.dart';
 import '../../views/tools/resources/resource_detail.dart';
 import '../../views/tools/resources/resources.dart';
 import '../../views/tools/settings/settings.dart';
+import '../../views/tools/support/support.dart';
 import '../../views/tools/tools_view.dart';
 import 'route_names.dart';
 import 'routes.dart';
@@ -96,6 +101,11 @@ void registerViews() {
     RouteNames.assets: (state) => const AssetsView(),
     RouteNames.assetDetail: (state) => SingleAssetView(assetKey: state.pathParameters['key'] ?? ''),
     RouteNames.currency: (state) => const CurrencyView(),
+    RouteNames.txMessagesList: (state) => const TxMessagesListView(),
+    RouteNames.txMessages: (state) => const TxMessagesView(),
+    RouteNames.sync: (state) => const SyncView(),
+    RouteNames.local: (state) => const LocalBackupView(),
+    RouteNames.support: (state) => const SupportView(),
     RouteNames.due: (state) => const DueView(),
     RouteNames.contacts: (state) => const ContactsView(),
     RouteNames.debt: (state) => const DebtView(),

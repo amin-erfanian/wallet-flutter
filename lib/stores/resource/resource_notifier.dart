@@ -5,7 +5,7 @@
 // openingBalance is its typed balance; editResource never changes the stored
 // balance (a corrected one is recorded as an adjustment transaction).
 //
-// Hooks for features ported later:
+// Hooks, set in app.dart:
 // - [ResourceNotifier.onResourcesChanged] =
 //   smsReaderService.updateTrackedNumbersFromResources (Phase 13)
 // - [ResourceNotifier.onWalletDeleted] =

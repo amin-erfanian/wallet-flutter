@@ -29,7 +29,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] `flutter_inappwebview` REMOVED: its android module (1.1.3) uses `proguard-android.txt`, which AGP 9 rejects. The legacy IndexedDB reader will be native Kotlin (android.webkit.WebView + shouldInterceptRequest on https://localhost) behind a MethodChannel.
 - [x] Debug APK builds with every native plugin (2026-11-11, build/app/outputs/flutter-apk/app-debug.apk, ~180 MB debug). First full Gradle run ~20 min; rebuilds ~2-3 min.
 - [ ] Spike: read legacy walletDB from the Capacitor WebView data on a real device (install 1.22.1 APK, add data, install this APK over it)
-- [ ] Spike: headless Dart SMS extraction from the BroadcastReceiver
+- [x] Spike: headless Dart SMS extraction from the BroadcastReceiver (written in Phase 13, `SmsExtractor.kt`; device test pending)
 
 ## Phase 1: skeleton
 - [x] `lib/theme/`: palette_tokens.dart (every `--palette-*` token light/dark + 6 seasonal palettes + icon colors + toast colors), poolato_colors.dart (ThemeExtension, `context.palette`), typography.dart (all `typography()` levels, radii, space(), max width 480), app_theme.dart
@@ -95,7 +95,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] main layout bootstrap: premium token refresh (logged in), `premium-gift` sheet once (`seenGiftModal`), `signup-premium` sheet 1s after signup (`showSignupGiftModal`) (`components/general/premium_gift_modal.dart`)
 - [x] (session 2) main layout: update modal (`components/general/update_modal.dart`, `checkForUpdates` runs on layout mount; native rules: critical = persistent + disabled button, else "متوجه شدم" stores `dismissed-version`)
 - [x] (session 3) main layout: auto sync on open/resume (+ prepareBalances first)
-- [ ] main layout: pull-to-refresh, filter sync with resources/categories (with Phases 4/14)
+- [x] main layout: filter sync with resources/categories (Phase 7), pull-to-refresh (Phase 14)
 - [x] passcode settings page `/tools/passcode` + sheet route `set-passcode` (choose/confirm slides) (tested end to end)
 - [x] Phase 3 APK build (2026-11-16, session 2: profile + update modal in; `app-debug.apk` built in 214 s)
 
@@ -129,7 +129,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
   - `ResourceFormHooks.addBalanceAdjustment` (**Phase 5**, transactionStore.addBalanceAdjustment). Until set, an edited wallet's balance field is read-only, so no مغایرت‌گیری is needed.
   - `ResourcesHooks.openResourcePage` (**Phase 5/7**, `titled-transaction-list.vue` + resource-info: it lists the wallet's transactions). Until set, tapping a wallet opens its edit form directly. `openEditResource(context, resource)` is the edit-resource component for that page's edit button.
   - `ResourcesHooks.openTransfer` (**Phase 5**, transfer.vue). Until set, جیب به جیب opens a ComingSoon sheet.
-  - `BankSmsHooks` (**Phase 13**: ensurePermissions, pickConversation = sms-conversations sheet, normalizePhoneNumber, setLatestProcessedTimestamp). Until set, the bank form hides the SMS section and saves a wallet's SMS fields unchanged.
+  - `BankSmsHooks`: set in Phase 13 on Android (ensurePermissions, pickConversation, normalizePhoneNumber, setLatestProcessedTimestamp). Where they aren't, the bank form hides the SMS section and saves a wallet's SMS fields unchanged.
 - Moved to **Phase 5** (only add/edit transaction use them): `components/shared/resource-bottom-sheet.component.vue`, `category-bottom-sheet.component.vue`, `add-transaction/resource-selection` + `category-selection` (also the settings default pickers), `resource-info.vue`, `titled-transaction-list.vue`
 - Vue quirk: tapping a category row in Vue also threw inside `toggleCategoryExpansion` (called without an event), so only the arrow toggles; the port does the same without the error.
 - [x] Phase 4 APK build
@@ -252,7 +252,36 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
   - A custom rate's options sheet closes before the delete question opens.
 - Tests: `test/stores/assets_store_test.dart`, `test/views/assets_test.dart` (both phone sizes). Adding and editing a custom rate needs premium, so only the refusal is tested automatically.
 
-## Phases 13–15
+## Phase 13: bank SMS auto-import (DONE, session 8, client 2.0.0; device test pending)
+- [x] Extractor: `utilities/sms_extracter/` (16 banks + templates + fallback, wallet match, `native_entry.dart`). Compared with the JS one on 18,068 generated messages: no differences.
+- [x] Kotlin: `SmsReaderPlugin.kt` (channel `poolato/sms_reader`), `SmsStore.kt`, `SmsReaderBackgroundReceiver.kt` + `SmsExtractor.kt` (app closed: a headless engine runs `smsExtractorMain`, 8 s limit, then a notification)
+- [x] `services/sms_reader_service.dart`, `stores/draft_transactions/`, `composables/use_draft_transactions.dart`; wired in `app.dart` (`_registerSmsHooks`)
+- [x] Screens: tx-messages-list, tx-messages (settings), conversations sheet, info sheet, dashboard widget
+- [x] tests: `sms_extracter_test`, `draft_transactions_store_test`, `sms_test`
+- [ ] user test on a device: permission, picking a sender, an SMS while open and while closed, tapping the notification
+- Different on purpose: the sync at start is skipped silently without Plus (in Vue nobody listens for the paywall yet at that point); the inbox is read off the main thread; one permission dialog answers every waiting caller; the listRecentMessages fallback and the unused draft code of tx-messages-view aren't ported; `flutter_deeplinking_enabled=false`, so only app_links handles `poolato://`.
+- Upstream bugs kept 1:1:
+  - a draft's amount is shown in the main toman/rial unit but labelled with the wallet's own (the saved value is right);
+  - an SMS in toman isn't multiplied by 10 for a rial user;
+  - the "renew" button opens the paywall with the loans' text.
+
+## Phase 14: sync page, local backup, support, pull to refresh (DONE, session 8, client 2.0.0; device test pending)
+- [x] `modules/local_backup/` (`backup_data`, `backup_storage`, `local_backup` = index.js, `last_backup`): the Vue app's file format both ways. A file made with the client's crypto-js restores here (`test/fixtures`), and crypto-js reads ours. Encryption runs in an isolate.
+- [x] `LocalBackupStoragePlugin.kt` + `plugins/local_backup_storage.dart` (channel `poolato/local_backup_storage`): the folder the user picks (SAF); plus the public Documents folder's path and its permission (Android 10 and older), for @capacitor/filesystem
+- [x] `views/tools/backup/{local,sync}/`, `views/tools/support/`, `components/general/{restore_backup_modal,loading_spinner,pull_to_refresh}.dart`, `components/shared/backup_file_item.dart`; `email` validation rule; the exit sheet's backup row
+- [x] The sync service itself and the update modal were done in earlier phases
+- [x] tests: `test/modules/local_backup_test.dart`, `test/views/backup_sync_support_test.dart`
+- [ ] user test on a device: a backup in Documents and in a picked folder, share, restore (also a real file of the Vue app), pull to refresh, the support links
+- Not ported: the web's backup storage and texts, `dashboard-sync` (desktop only), `cloud.vue` (an empty stub, nothing links to it), the support page's Telegram modal (nothing opens it).
+- Different on purpose:
+  - support links: the web page opens only when there is no app for the link (Vue always opened both);
+  - the pull strip's text contrasts with the page's colour (in Vue it is white on #f7f7f7), and a pull can't start during a refresh;
+  - the backup list's loading dots show (in Vue `--loading-size` is undefined, so they have no size);
+  - any file can be picked for a restore (not every file manager knows .json); its content is checked;
+  - a backup whose content is a list is refused (Vue would have emptied the database).
+- Upstream look kept 1:1: the support form's icon is #fafafa on a nearly white box in the light theme.
+
+## Phase 15
 Not started. See MIGRATION_PLAN.md.
 
 Upstream changes from the 1.25.2 pull (session 6) that land in them (port the new versions directly):
@@ -296,7 +325,7 @@ The Flutter port follows `client` commit **390bca90** (v2.0.0, versionCode 73; F
 - 2026-12-16 (session 4): pulled 7dc68ea5..14670b38 (31 commits, 97 files, 1.24.3 → 1.24.7). Applied to ported code:
   - version 1.24.7+68
   - **date picker redesigned** (`date_picker.dart` rewritten): month ‹ › and year ‹ › steppers; the labels open the new `components/shared/month_bottom_sheet_component.dart` / `year_bottom_sheet_component.dart` (1300 … current+10, newest first, centred on the selected year); Persian digits (`utilities/persian_digits.dart`); 40px round days (today outlined, selected filled); six-week min height; optional `title`. The "go to today" button and the Farvardin quirk are gone upstream. `calendar.vue` did not change, so the old grid (`JalaaliMonthPicker`) moved into `calendar.dart` unchanged.
-  - **exit sheet** (`components/general/exit_app_bottom_sheet.dart`): back on the dashboard opens it instead of the double-back toast; a second back while it is open exits (`BackButtonListener`); sync row (logged in + syncActivation + premium) with the last-sync phrase; not dismissible while busy. **The local-backup row is hidden until Phase 14 sets `ExitAppHooks.createBackup`.** New `utilities/get_time_difference_utilities.dart` (+ `parseStoredDate`, which also reads the Vue `Date.toString()` that `lastSyncDate` held) and `modules/local_backup/last_backup.dart` (`lastLocalBackupDate`).
+  - **exit sheet** (`components/general/exit_app_bottom_sheet.dart`): back on the dashboard opens it instead of the double-back toast; a second back while it is open exits (`BackButtonListener`); sync row (logged in + syncActivation + premium) with the last-sync phrase; not dismissible while busy. The local-backup row came with Phase 14. New `utilities/get_time_difference_utilities.dart` (+ `parseStoredDate`, which also reads the Vue `Date.toString()` that `lastSyncDate` held) and `modules/local_backup/last_backup.dart` (`lastLocalBackupDate`).
   - **category store**:
     - new categories get `getNextSiblingIndex` (max sibling index + 1). The seeded adjustment category has index 99, so new head categories start at 100, same as Vue.
     - `reorderCategories(ordered)` writes only the moved records (`idbUpdateCategories`).

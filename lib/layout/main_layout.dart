@@ -1,11 +1,12 @@
 // Port of layout/main.layout.vue (shell for routes with meta.layout = 'main').
 // Setup: reloadAppData, prepareBalances → auto sync (also on resume), premium
-// token, gift / update modals. Filter sync and pull-to-refresh come later.
+// token, gift / update modals, filter sync, pull-to-refresh.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../components/general/exit_app_bottom_sheet.dart';
+import '../components/general/pull_to_refresh.dart';
 import '../components/general/update_modal.dart';
 import '../components/single_instance/the_footer.dart';
 import '../modules/storage_manager/local_storage.dart';
@@ -21,6 +22,16 @@ import '../sync_service/sync_service.dart';
 import '../theme/poolato_colors.dart';
 import '../theme/typography.dart';
 import '../utilities/is_premium_user_utilities.dart';
+
+/// The pages whose route has no `meta.color` in routes.js.
+const Set<String> _primaryTopPages = {
+  RouteNames.dashboard,
+  RouteNames.transactions,
+  RouteNames.due,
+  RouteNames.loanDetail,
+  RouteNames.checkDetail,
+  RouteNames.goalDetails,
+};
 
 class MainLayout extends ConsumerStatefulWidget {
   const MainLayout({super.key, required this.child});
@@ -98,6 +109,17 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
     }
   }
 
+  /// refreshData: a sync asked for by pulling the page down
+  Future<void> _refreshData() async {
+    await initialSync();
+    reloadAppData().ignore();
+  }
+
+  /// App.vue's pageTopColor: `route.meta.color || '--palette-primary'` (the
+  /// tools page overrides its own with the surface).
+  Color _pageTopColor(PoolatoColors palette) =>
+      _primaryTopPages.contains(GoRouterState.of(context).topRoute?.name) ? palette.primary : palette.surface;
+
   /// main.layout.vue setup: premium token refresh + gift / signup gift sheets.
   Future<void> _bootstrap() async {
     final user = ref.read(userProvider);
@@ -167,13 +189,18 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: kMaxWidth),
-          child: ColoredBox(
-            color: palette.surface,
-            child: Column(
-              children: [
-                Expanded(child: child),
-                const TheFooter(),
-              ],
+          child: PullToRefresh(
+            enabled: ref.watch(userProvider.select((user) => user.data['pullToRefreshEnabled'] == true)),
+            color: _pageTopColor(palette),
+            onRefresh: _refreshData,
+            child: ColoredBox(
+              color: palette.surface,
+              child: Column(
+                children: [
+                  Expanded(child: child),
+                  const TheFooter(),
+                ],
+              ),
             ),
           ),
         ),

@@ -9,14 +9,11 @@
 //   (`:dismissible="!isBusy"`).
 // - It opens once the premium check is done (the Vue `isShown`), so the sync
 //   row never appears after the sheet is laid out.
-//
-// The local backup row needs modules/local-backup (Phase 14). Until
-// [ExitAppHooks.createBackup] is set it is left out.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../modules/local_backup/last_backup.dart';
+import '../../modules/local_backup/local_backup.dart';
 import '../../modules/storage_manager/local_storage.dart';
 import '../../plugins/toast/toast.dart';
 import '../../stores/user/user_notifier.dart';
@@ -29,21 +26,6 @@ import '../../utilities/is_premium_user_utilities.dart';
 import '../common/base/base_bottom_sheet.dart';
 import '../common/base/base_button.dart';
 import '../common/base/base_icon.dart';
-
-/// modules/local-backup: what the backup row runs. Set in Phase 14.
-class ExitAppHooks {
-  /// `createBackup(await getBackupStorage())`. Throw a [BackupErrorMessage]
-  /// to show its message as is (the JS BackupError).
-  static Future<void> Function()? createBackup;
-}
-
-/// The JS `BackupError`: its message is shown to the user as is.
-class BackupErrorMessage implements Exception {
-  const BackupErrorMessage(this.message);
-  final String message;
-  @override
-  String toString() => message;
-}
 
 bool _isOpen = false;
 
@@ -118,14 +100,13 @@ class _ExitAppBottomSheetState extends ConsumerState<ExitAppBottomSheet> {
   }
 
   Future<void> _handleBackup() async {
-    final createBackup = ExitAppHooks.createBackup;
-    if (_isBusy || createBackup == null) return;
+    if (_isBusy) return;
     setState(() => _isBackingUp = true);
     try {
-      await createBackup();
+      await createBackup(await getBackupStorage());
       _isBackedUp = true;
       _updatePhrases();
-    } on BackupErrorMessage catch (error) {
+    } on BackupError catch (error) {
       toast.error(error.message);
     } catch (error, stack) {
       reportError(error, stackTrace: stack, context: {'where': 'Error backing up before exit'});
@@ -141,7 +122,6 @@ class _ExitAppBottomSheetState extends ConsumerState<ExitAppBottomSheet> {
     final user = ref.watch(userProvider);
     // sync is only offered when it can run right away, no login or purchase
     final canSync = user.isLoggedIn && user.data['syncActivation'] == true && widget.isPremium;
-    final canBackup = ExitAppHooks.createBackup != null;
 
     final options = <Widget>[
       if (canSync)
@@ -154,16 +134,15 @@ class _ExitAppBottomSheetState extends ConsumerState<ExitAppBottomSheet> {
           disabled: _isBusy,
           onTap: _handleSync,
         ),
-      if (canBackup)
-        _ExitOption(
-          icon: 'folder',
-          title: 'پشتیبان محلی',
-          date: 'آخرین پشتیبان: $_lastBackupPhrase',
-          isRunning: _isBackingUp,
-          isDone: _isBackedUp,
-          disabled: _isBusy,
-          onTap: _handleBackup,
-        ),
+      _ExitOption(
+        icon: 'folder',
+        title: 'پشتیبان محلی',
+        date: 'آخرین پشتیبان: $_lastBackupPhrase',
+        isRunning: _isBackingUp,
+        isDone: _isBackedUp,
+        disabled: _isBusy,
+        onTap: _handleBackup,
+      ),
     ];
 
     return BackButtonListener(
@@ -187,30 +166,28 @@ class _ExitAppBottomSheetState extends ConsumerState<ExitAppBottomSheet> {
                 textAlign: TextAlign.center,
                 style: PoolatoTypography.titleSmall.copyWith(color: p.textOnMain10),
               ),
-              if (options.isNotEmpty) ...[
-                SizedBox(height: space(5)),
-                Container(
-                  width: double.infinity,
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    color: p.surfaceContainerLow,
-                    borderRadius: BorderRadius.circular(Radii.r4x),
-                  ),
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < options.length; i++)
-                        DecoratedBox(
-                          decoration: BoxDecoration(
-                            border: i < options.length - 1
-                                ? Border(bottom: BorderSide(color: p.border10))
-                                : null,
-                          ),
-                          child: options[i],
-                        ),
-                    ],
-                  ),
+              SizedBox(height: space(5)),
+              Container(
+                width: double.infinity,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: p.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(Radii.r4x),
                 ),
-              ],
+                child: Column(
+                  children: [
+                    for (var i = 0; i < options.length; i++)
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          border: i < options.length - 1
+                              ? Border(bottom: BorderSide(color: p.border10))
+                              : null,
+                        ),
+                        child: options[i],
+                      ),
+                  ],
+                ),
+              ),
               SizedBox(height: space(5)),
               BaseButton(
                 isBlock: true,

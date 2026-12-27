@@ -110,7 +110,7 @@ Last updated: 2026-12-27 (session 8)
 
 **Session 4 (2026-12-16): applied the client pull 1.24.3 → 1.24.7** (`7dc68ea5..14670b38`, 31 commits, 97 files). Full list in PROGRESS.md "Client sync log". Highlights:
 - **Date picker redesign**, with new month and year bottom sheets. The old grid now lives only in `calendar.dart`.
-- **Exit sheet** on back from the dashboard; the backup row waits for Phase 14.
+- **Exit sheet** on back from the dashboard; the backup row came with Phase 14.
 - **Category store:** sibling index, reorder, hidden adjustment category, frequent categories.
 - **HTTP:** a 401 ends the session only for INVALID_TOKEN / INVALID_ACCESS.
 - **Profile:** sync-and-logout aborts when the sync is incomplete.
@@ -143,11 +143,13 @@ Last updated: 2026-12-27 (session 8)
 
 **Session 8, part 3 (2026-12-27): Phase 12 DONE** (assets, their buys and sells, exchange rates with favorites and custom ones, the my-assets and favorite-currencies widgets, assets as a goal's source), from client 2.0.0. The app now also loads the live currency rates at start, which was missing until now. Upstream bugs found and kept are in PROGRESS.md (Phase 12). Screens were also rendered to images and looked at. **Analyze clean, 179 tests pass, debug APK built. Not checked on a device yet.**
 
-**Phase status:** 0–12 and goals: code done, automated tests pass; 6–12, goals and the 2.0.0 sync still need the user's device test; 13–15 not started.
+**Session 8, part 4 (2026-12-27): Phases 13 and 14 DONE** (bank SMS auto-import; local backup, sync and support pages, pull to refresh), from client 2.0.0. Backup files work both ways with the Vue app. Upstream bugs found and kept are in PROGRESS.md. **Analyze clean, 258 tests pass, debug APK built. Not checked on a device yet; not committed yet.**
+
+**Phase status:** 0–14 and goals: code done, automated tests pass; 6–14, goals and the 2.0.0 sync still need the user's device test; 15 not started.
 
 ## 5. Next steps, in order
 
-0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages; Phase 11: ticking and dragging notes, dragging checks, a check's transaction, the due calendar's scroll to a day, note and check notifications; Phase 12: the price refresh against the real server, dragging assets and favorites, a premium account's custom rates. Fix what comes back, then go on with **Phase 13** (bank SMS: tx-messages, `BankSmsHooks`).
+0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages; Phase 11: ticking and dragging notes, dragging checks, a check's transaction, the due calendar's scroll to a day, note and check notifications; Phase 12: the price refresh against the real server, dragging assets and favorites, a premium account's custom rates; Phase 13: the SMS permission, picking a sender, an SMS while the app is open and closed, tapping its notification; Phase 14: a backup in Documents and in a picked folder, sharing one, restoring a real file of the Vue app, pull to refresh, the support links. Fix what comes back, then go on with **Phase 15** (legacy data importer, release hardening).
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
 
@@ -167,7 +169,7 @@ Also open:
   - The initial sync overlay after a real login.
   - The bottom safe-area padding of sheets with 3-button navigation.
   - The keyboard over form sheets: the sheet route doesn't move for it. The note and check forms pad for it themselves (`sheetKeyboardInset` in `components/shared/form_fields.dart`); the older form sheets don't, so check that their lower fields stay reachable.
-- Device spikes from Phase 0 (legacy IndexedDB read, headless SMS) are still open.
+- The Phase 0 device spike of reading the legacy IndexedDB is still open (Phase 15 needs it).
 
 ## 6. Machine and build notes (important)
 
@@ -236,6 +238,7 @@ Also open:
 
 ## 9. Last build
 
+- 2026-12-27 (session 8, Phases 13–14): debug APK OK (zarinpal env), same output path. Analyze clean, 258 tests pass.
 - 2026-12-27 (session 8, Phase 12): debug APK OK (zarinpal env), same output path. Analyze clean, 179 tests pass.
 - 2026-12-27 (session 8, Phase 11): debug APK OK (zarinpal env), same output path. Analyze clean, 165 tests pass.
 - 2026-12-27 (session 8): debug APK OK (zarinpal env). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 150 tests pass. This machine has 8 GB of RAM: don't run the tests while Gradle runs, and stop its daemon after a build.

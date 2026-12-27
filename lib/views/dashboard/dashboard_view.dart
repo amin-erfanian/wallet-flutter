@@ -192,11 +192,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                               KeyedSubtree(
                                 key: ValueKey('dashboard-widget-${widget['key']}'),
                                 child: dashboardWidgetBuilders['${widget['key']}']?.call(_handleOpenActions) ??
-                                    PendingDashboardWidget(
-                                      widgetKey: '${widget['key']}',
-                                      name: '${widget['name'] ?? ''}',
-                                      onOpenActions: _handleOpenActions,
-                                    ),
+                                    const SizedBox.shrink(),
                               ),
                             ]
                           else

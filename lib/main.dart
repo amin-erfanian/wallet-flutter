@@ -9,6 +9,9 @@ import 'app.dart';
 import 'modules/storage_manager/local_storage.dart';
 import 'utilities/error_reporter.dart';
 
+// the background SMS receiver's entry point, kept in the build by this export
+export 'utilities/sms_extracter/native_entry.dart' show smsExtractorMain;
+
 Future<void> main() async {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();

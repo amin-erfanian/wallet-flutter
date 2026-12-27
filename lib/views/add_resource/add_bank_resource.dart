@@ -4,8 +4,8 @@
 //
 // The Vue watchers (card number -> bank, bank -> logo/colour, bank -> name)
 // run from the setters here, only when the watched value really changed.
-// SMS reading needs the Phase 13 plugin: until BankSmsHooks is filled in the
-// section is hidden and a wallet's SMS settings are saved unchanged.
+// SMS reading needs the Android app (BankSmsHooks, set in app.dart): without it
+// the section is hidden and a wallet's SMS settings are saved unchanged.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,7 +23,7 @@ import '../../utilities/bank_logo_utilities.dart';
 import '../../utilities/is_premium_user_utilities.dart';
 import 'resource_form_parts.dart';
 
-/// Filled in by Phase 13 (SMS auto-import).
+/// Filled in by app.dart on Android (SMS auto-import).
 class BankSmsHooks {
   /// smsReaderService.ensurePermissions.
   static Future<bool> Function()? ensurePermissions;

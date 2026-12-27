@@ -53,6 +53,11 @@ String? investmentAmount(String value) =>
 String? numberReceipt(String value) =>
     RegExp(r'^[0-9/\-.]*$').hasMatch(value) ? null : 'کاراکترهای مجاز - / .';
 
+final RegExp _email = RegExp(
+  r"^(?!\.)(?!.*\.\.)([A-Z0-9_'+\-\.]*)[A-Z0-9_+-]@([A-Z0-9][A-Z0-9\-]*\.)+[A-Z]{2,}$",
+  caseSensitive: false,
+);
+
 // ---- built-in rules (vee-validate 'fa' messages) ----
 String? _required(Object? v, String field) {
   final empty = v == null || (v is String && v.trim().isEmpty) || (v is List && v.isEmpty);
@@ -72,6 +77,7 @@ String? validate(String? value, String rules, String label, {Map<String, String>
       'phoneNumber' => phoneNumber(v),
       'passwordEnglish' => passwordEnglish(v),
       'customMin' => customMin(v, int.parse(arg!), label),
+      'email' => v.isEmpty || _email.hasMatch(v) ? null : '$label باید یک پست الکترونیک معتبر باشد',
       'min' => v.length < int.parse(arg!) ? '$label باید حداقل $arg کارکتر باشد' : null,
       'max' => v.length > int.parse(arg!) ? '$label نباید بیشتر از $arg کارکتر باشد' : null,
       'numeric' => v.isEmpty || RegExp(r'^[0-9]+$').hasMatch(v) ? null : '$label فقط می تواند عددی باشد',

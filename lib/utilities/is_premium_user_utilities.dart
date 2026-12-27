@@ -24,7 +24,12 @@ Map<String, dynamic>? _payload(String jwt) {
 /// Async like the JS version (callers already await it).
 Future<bool> isPremiumUser() async => isPremiumUserSync();
 
+/// A Plus user in tests (a real token can't be signed there). Debug builds only.
+@visibleForTesting
+bool? premiumUserForTesting;
+
 bool isPremiumUserSync() {
+  if (kDebugMode && premiumUserForTesting != null) return premiumUserForTesting!;
   final premiumToken = localStorage.getItem('premium-token');
   if (!LocalStorage.isValidToken(premiumToken)) return false;
   final token = localStorage.getItem('token');

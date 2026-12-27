@@ -1,8 +1,8 @@
-// Port of utilities/sms-extracter/detect-bank.js: detectBankByCardNumber.
-// detectBankBySmsText / detectBankCandidates come with the SMS reader
-// (Phase 13, they need the bank SMS handlers).
+// Port of utilities/sms-extracter/detect-bank.js.
 import '../../constants/banks.dart';
 import '../persian_to_english_digits_utilities.dart';
+import '../js_values.dart';
+import 'banks/index.dart';
 
 // Longest prefix wins, so e.g. Blu (6219861) is not mistaken for Saman (621986).
 final List<({String prefix, String key})> _cardPrefixes = () {
@@ -27,4 +27,25 @@ String? detectBankByCardNumber(Object? cardNumber) {
     if (digits.startsWith(entry.prefix)) return entry.key;
   }
   return null;
+}
+
+String? detectBankBySmsText(String normalizedText) {
+  for (final handler in bankHandlers) {
+    if (handler.signature?.hasMatch(normalizedText) ?? false) return handler.key;
+  }
+  return null;
+}
+
+/// Returns candidate bank keys, most trusted first:
+/// the bank picked by the user, the card number's bank, then the bank named in the SMS.
+List<String> detectBankCandidates({Object? bankKey, Object? cardNumber, required String normalizedText}) {
+  final candidates = [
+    bankKey,
+    detectBankByCardNumber(cardNumber),
+    detectBankBySmsText(normalizedText),
+  ];
+  return {
+    for (final key in candidates)
+      if (jsTruthy(key)) '$key',
+  }.toList();
 }

@@ -122,7 +122,7 @@ void main() {
     expect(quickAccessItems(['goals', 'nope', 'loan']).map((t) => t['key']), ['goals', 'loan']);
   });
 
-  testWidgets('dashboard: total, carousel, default widgets, pending ones, and removing a widget', (tester) async {
+  testWidgets('dashboard: total, carousel, default widgets, and removing a widget', (tester) async {
     final container = await _mount(tester, const DashboardView());
     // 5000 toman + 2 dollars in toman
     expect(find.byKey(const ValueKey('dashboard-total')), findsOneWidget);
@@ -131,12 +131,11 @@ void main() {
     expect(find.text('کیف پول جدید'), findsOneWidget);
 
     // default widgets: quick access with the default tiles, latest
-    // transactions (empty), and ones whose phase hasn't come yet
+    // transactions (empty)
     expect(find.text('دسترسی سریع'), findsOneWidget);
     expect(find.text('اقساط'), findsOneWidget);
     expect(find.text('آخرین تراکنش‌ها'), findsOneWidget);
     expect(find.text('هیچ تراکنشی ندارید!'), findsOneWidget);
-    expect(find.text('به زودی اضافه میشه! 😉'), findsWidgets);
 
     await tester.ensureVisible(find.byKey(const ValueKey('widget-options-latest-transactions')));
     await tester.pumpAndSettle();

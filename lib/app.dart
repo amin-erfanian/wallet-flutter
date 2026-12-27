@@ -1,6 +1,4 @@
 // Port of App.vue: theme, router, global listeners.
-// Bootstrap work that belongs to later phases (notifications init, SMS reader,
-// deep links, PREMIUM_PURCHASE paywall) is added in those phases.
 import 'dart:async';
 
 import 'package:app_links/app_links.dart';
@@ -29,6 +27,7 @@ import 'sync_service/contacts.dart';
 import 'sync_service/notes.dart';
 import 'stores/contacts/contacts_notifier.dart';
 import 'stores/debt/debt_notifier.dart';
+import 'stores/draft_transactions/draft_transactions_notifier.dart';
 import 'index_db/checks.dart' show idbGetPopulatedChecks;
 import 'stores/assets/assets_notifier.dart';
 import 'stores/check/check_notifier.dart';
@@ -39,6 +38,11 @@ import 'components/view_component/tools/contacts/add_contact.dart' show showAddC
 import 'modules/contact_redirects/contact_redirects.dart' show isReplacedContact;
 import 'services/notification_service.dart';
 import 'services/reminder_scheduler.dart';
+import 'services/sms_reader_service.dart';
+import 'components/shared/sms_conversations_bottom_sheet_component.dart' show showSmsConversations;
+import 'utilities/is_premium_user_utilities.dart';
+import 'utilities/js_values.dart' show jsTruthy;
+import 'views/add_resource/add_bank_resource.dart' show BankSmsHooks;
 import 'stores/loan/loan_notifier.dart';
 import 'stores/notifications/notifications_notifier.dart';
 import 'stores/reminder/reminder_notifier.dart';
@@ -49,7 +53,7 @@ import 'stores/transaction/transaction_notifier.dart';
 import 'composables/use_resource_form.dart' show ResourceFormHooks;
 import 'utilities/error_reporter.dart';
 import 'stores/resource/resource_notifier.dart';
-import 'index_db/simple_stores.dart' show idbGetContacts, idbGetResources;
+import 'index_db/simple_stores.dart' show idbGetContacts, idbGetResources, idbSetLatestProcessedTimestamp;
 import 'index_db/transactions.dart';
 import 'modules/balance_ledger/balance_ledger.dart' show isWalletResource, hasOpeningBalance, hasContactOpeningBalance;
 import 'sync_service/sync_service.dart';
@@ -115,6 +119,10 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group1['customAssetValues'] = () => customAssetsValueInitialSync(widget.container);
     SyncRegistry.group2['assetTransactions'] = () => assetTransactionsInitialSync(widget.container);
     SyncRegistry.reloads['assets'] = () => widget.container.read(assetsProvider.notifier).getAssets();
+    // (Phase 13) drafts live on this device only: nothing to sync
+    SyncRegistry.reloads['draftTransactions'] =
+        () => widget.container.read(draftTransactionsProvider.notifier).loadDraftTransactions();
+    _registerSmsHooks();
     _registerBalanceHooks();
     _registerTransactionHooks();
     _registerReminderHooks();
@@ -129,6 +137,60 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   }
 
   EventSubscription? _premiumSubscription;
+  EventSubscription? _smsSubscription;
+
+  DraftTransactionsNotifier get _drafts => widget.container.read(draftTransactionsProvider.notifier);
+
+  /// Phase 13: bank SMS. The wallets' numbers go to the native reader, a
+  /// message from one of them becomes a draft transaction.
+  void _registerSmsHooks() {
+    ResourceNotifier.onResourcesChanged = smsReaderService.updateTrackedNumbersFromResources;
+    ResourceNotifier.onWalletDeleted = () => _drafts.reconcileDraftResources();
+    if (smsReaderService.isNative) {
+      BankSmsHooks.ensurePermissions = smsReaderService.ensurePermissions;
+      BankSmsHooks.pickConversation = showSmsConversations;
+      BankSmsHooks.normalizePhoneNumber = normalizePhoneNumber;
+      BankSmsHooks.setLatestProcessedTimestamp = idbSetLatestProcessedTimestamp;
+    }
+    _smsSubscription = eventBus.subscribeOn(knownSmsReceivedEvent, (payload) async {
+      try {
+        if (!await isPremiumUser()) return;
+        await _drafts.addDraftTransactionFromSms(Map<String, dynamic>.from(payload as Map? ?? const {}));
+      } catch (error, stack) {
+        reportError(error, stackTrace: stack, context: {'where': '[App] Failed to append draft transaction'});
+      }
+    });
+  }
+
+  /// App.vue onMounted, after the notifications.
+  Future<void> _initializeSmsReader() async {
+    if (!smsReaderService.isNative) return;
+    try {
+      await smsReaderService.init(autoRequest: false);
+      await widget.container.read(resourceProvider.notifier).getAllResources();
+      // In Vue the paywall isn't listening yet at this point, so a user
+      // without Plus sees nothing; here it is, so don't ask for it.
+      if (await isPremiumUser()) await _drafts.syncMissedSms();
+    } catch (error, stack) {
+      reportError(error, stackTrace: stack, context: {'where': '[App] Failed to initialize SMS reader'});
+    }
+  }
+
+  /// What the background receiver queued while the app was away.
+  Future<void> _ingestQueuedSmsFromNative() async {
+    if (!await isPremiumUser()) return;
+    for (final message in await smsReaderService.drainQueuedMessages()) {
+      try {
+        await _drafts.addDraftTransactionFromSms({
+          'address': jsTruthy(message['normalizedAddress']) ? message['normalizedAddress'] : message['address'],
+          'body': message['body'] ?? '',
+          'timestamp': message['timestamp'],
+        });
+      } catch (error, stack) {
+        reportError(error, stackTrace: stack, context: {'where': '[App] Failed to ingest queued sms'});
+      }
+    }
+  }
 
   /// Phase 10: what earlier phases' screens and stores need of the contacts.
   void _registerContactHooks() {
@@ -188,6 +250,7 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
       } catch (error, stack) {
         reportError(error, stackTrace: stack, context: {'where': '[App] Failed to initialize notifications'});
       }
+      if (mounted) await _initializeSmsReader();
     });
   }
 
@@ -260,6 +323,7 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   void dispose() {
     _linkSubscription?.cancel();
     _premiumSubscription?.unsubscribe();
+    _smsSubscription?.unsubscribe();
     WidgetsBinding.instance.removeObserver(this);
     _router.dispose();
     super.dispose();
@@ -273,6 +337,7 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // the permission may have changed, and the window moved ahead
     if (state == AppLifecycleState.resumed) {
+      _ingestQueuedSmsFromNative().ignore();
       widget.container.read(reminderProvider.notifier).onAppResume().catchError((_) {});
     }
     // Passcode lock: lock again when the app goes to the background.
