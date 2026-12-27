@@ -21,10 +21,13 @@ import '../../views/auth/forget_password/reset_password_view.dart';
 import '../../views/auth/login_view.dart';
 import '../../views/auth/signup/otp_confirm_view.dart';
 import '../../views/auth/signup/signup_view.dart';
+import '../../views/due/due_view.dart';
 import '../../views/intro/intro_view.dart';
 import '../../views/lock_view.dart';
 import '../../views/payment/payment_result_view.dart';
 import '../../views/tools/category/category_list.dart';
+import '../../views/tools/check/check.dart';
+import '../../views/tools/check/check_detail.dart';
 import '../../views/tools/contacts/contacts.dart';
 import '../../views/tools/debt/debt.dart';
 import '../../views/tools/debt/single_debt.dart';
@@ -33,6 +36,7 @@ import '../../views/tools/goals/goals.dart';
 import '../../views/tools/import_tx/import_tx.dart';
 import '../../views/tools/loan/loan.dart';
 import '../../views/tools/loan/loan_detail.dart';
+import '../../views/tools/notes/notes.dart';
 import '../../views/transactions/transactions_view.dart';
 import '../../views/tools/palette/palette.dart';
 import '../../views/tools/resources/resource_detail.dart';
@@ -83,6 +87,10 @@ void registerViews() {
     RouteNames.passcode: (state) => const PasscodeView(),
     RouteNames.loan: (state) => LoanView(displayType: state.uri.queryParameters['displayType']),
     RouteNames.loanDetail: (state) => LoanDetailView(loanId: state.pathParameters['id'] ?? ''),
+    RouteNames.notes: (state) => const NotesView(),
+    RouteNames.check: (state) => const CheckView(),
+    RouteNames.checkDetail: (state) => CheckDetailView(checkId: state.pathParameters['id'] ?? ''),
+    RouteNames.due: (state) => const DueView(),
     RouteNames.contacts: (state) => const ContactsView(),
     RouteNames.debt: (state) => const DebtView(),
     RouteNames.debtContact: (state) => SingleDebtView(contactId: state.pathParameters['id'] ?? ''),

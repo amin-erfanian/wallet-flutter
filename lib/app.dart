@@ -25,8 +25,12 @@ import 'sync_service/categories.dart';
 import 'sync_service/goals.dart';
 import 'sync_service/loans.dart';
 import 'sync_service/contacts.dart';
+import 'sync_service/notes.dart';
 import 'stores/contacts/contacts_notifier.dart';
 import 'stores/debt/debt_notifier.dart';
+import 'index_db/checks.dart' show idbGetPopulatedChecks;
+import 'stores/check/check_notifier.dart';
+import 'stores/note/note_notifier.dart';
 import 'index_db/contacts.dart' show idbRepointContactReferences;
 import 'components/shared/resource_bottom_sheet_component.dart' show ResourceSheetHooks;
 import 'components/view_component/tools/contacts/add_contact.dart' show showAddContact;
@@ -98,6 +102,11 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     SyncRegistry.group2['debts'] = () => debtsInitialSync(widget.container);
     SyncRegistry.reloads['contacts'] = () => widget.container.read(contactsProvider.notifier).getContacts();
     SyncRegistry.reloads['debts'] = () => widget.container.read(debtProvider.notifier).getDebts();
+    // group 1: noteSync(); group 2: checkSync() (weight 3) (Phase 11)
+    SyncRegistry.group1['notes'] = () => notesInitialSync(widget.container);
+    SyncRegistry.group2['checks'] = () => checksInitialSync(widget.container);
+    SyncRegistry.reloads['notes'] = () => widget.container.read(noteProvider.notifier).loadNotes();
+    SyncRegistry.reloads['checks'] = () => widget.container.read(checkProvider.notifier).loadChecks();
     _registerBalanceHooks();
     _registerTransactionHooks();
     _registerReminderHooks();
@@ -125,6 +134,7 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
       await Future.wait([
         widget.container.read(debtProvider.notifier).getDebts(),
         widget.container.read(transactionProvider.notifier).getTransactionList(),
+        widget.container.read(checkProvider.notifier).loadChecks(),
       ]);
     };
   }
@@ -135,6 +145,7 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
   /// budget warnings.
   void _registerReminderHooks() {
     ReminderSchedulerHooks.container = widget.container;
+    ReminderSchedulerHooks.getChecks = idbGetPopulatedChecks;
     ReminderSchedulerHooks.reloadReminders = () => widget.container.read(reminderProvider.notifier).loadReminders();
     // a tapped notification opens its item's page
     NotificationService.onRoute = (route) => _router.push(route);

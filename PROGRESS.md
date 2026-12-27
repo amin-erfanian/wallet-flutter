@@ -213,7 +213,23 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] tests: `test/utilities/debt_logic_test.dart` (balances, totals, next due, export rows and summary). Resource tests moved to the wallet detail page.
 - [ ] user test + APK
 
-## Phases 11–15
+## Phase 11: notes, checks, due page (DONE, session 8, client 2.0.0; device test pending)
+- [x] Data: `constants/note`, `constants/check`, `schemas/{note,check}_schema`, `services/{note,check}_service`, `index_db/checks`, `sync_service/notes` (notes in group 1, checks in group 2), `utilities/due_sort_utilities`, `stores/note`, `stores/check`. The reminder scheduler gets the populated checks (`ReminderSchedulerHooks.getChecks`).
+- [x] Notes: `views/tools/notes/` (tabs, date / priority / custom order, FLIP, drag, a ticked note leaves toward its tab; form sheet; priority sheet).
+- [x] Checks: `views/tools/check/` (list, card, filters, status sheets, form, the check's page with its transaction and reminders).
+- [x] Due: `views/due/` (page, day card, event tiles, grouping + search in `due_composable.dart`), `components/general/search.dart`.
+- [x] Dashboard widgets `notes` and `due`. Still `PendingDashboardWidget`: assets, favorite currencies (12), tx-messages (13).
+- [x] Shared by these screens: `components/general/flip_reorder.dart` (FLIP mixin, drag handle), `components/shared/form_fields.dart` (labelled boxes, date row, textarea, round buttons, add card), `views/due/due_day_heading.dart`.
+- Dead upstream, not ported: `notes/note-detail-sheet.vue` and `check/check-item.vue` (imported nowhere), note-item's `hasIcon` card, status-selection's single select.
+- Upstream bugs kept as they are:
+  - A new note saved with «انجام شد» ticked is still added as to-do.
+  - The dashboard's due widget doesn't list contacts' settlement dues (`debtDues`); a day with only those shows an empty card.
+  - The dashboard's notes widget takes the latest due dates first, done notes included.
+- Fixed in the client too, at the user's request: editing a check used to write the main currency on it without converting the amount. Now it keeps its own currency; toman/rial show and are typed in the main unit (like the loan form).
+- Different on purpose: a dragged order shows at once and the store catches up; the due page keeps scrolling as a whole until the calendar finished closing (300 ms).
+- Tests: `test/stores/note_check_store_test.dart`, `test/views/notes_checks_due_test.dart` (both phone sizes); the app harness moved to `test/support/app_harness.dart`.
+
+## Phases 12–15
 Not started. See MIGRATION_PLAN.md.
 
 Upstream changes from the 1.25.2 pull (session 6) that land in them (port the new versions directly):

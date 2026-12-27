@@ -85,8 +85,12 @@ Future<void> idbDeleteDebt(String debtId) => dbPromise.deleteRecord('debts', deb
 // ---------- notes.js ----------
 Future<Rec?> idbGetNoteById(String? noteId) => dbPromise.getRecord('notes', noteId);
 Future<List<Rec>> idbGetNotes() => dbPromise.getAllRecords('notes');
+/// Adds the note only when its id isn't stored yet (like notes.js).
 Future<Rec> idbStoreNote(Rec note) async {
-  await dbPromise.putRecord('notes', note);
+  await dbPromise.transaction(() async {
+    final existing = await dbPromise.getRecord('notes', note['id']);
+    if (existing == null) await dbPromise.putRecord('notes', note);
+  });
   return note;
 }
 Future<Rec> idbUpdateNote(Rec note) async {

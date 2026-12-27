@@ -11,7 +11,7 @@ Last updated: 2026-12-27 (session 8)
 ## 1. What the project is
 
 - **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v1.25.2 (versionCode 71)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
-  - **The port follows client commit `390bca90`** (v2.0.0 + the debt export summary fix made in session 7). After a pull, diff from there (`git -C <client> diff --stat 390bca90 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
+  - **The port follows client commit `a3b78972`** (v2.0.0 + the debt export summary fix made in session 7). After a pull, diff from there (`git -C <client> diff --stat a3b78972 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
 - **Server (read-only reference):** `c:\poolato\server` (Express + Mongoose). Models in `server/models`, routes in `server/routes`.
 - **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`. On machine B the folder is `wallet-flutter` next to `client`.
 - The user sends commands from `c:\poolato`. The user's global CLAUDE.md describes blocked networks and mirrors (see section 6).
@@ -139,11 +139,13 @@ Last updated: 2026-12-27 (session 8)
 
 **Session 8 (2026-12-27, with the SDK):** compiled and tested everything from sessions 6–7. Fixed 11 compile errors and these runtime bugs: editing a transaction without a currency opened with the amount 0 (`convertTypedAmount`); the transactions page and a contact's debt page had a stretch `Row` in a scroll view (layout crash); the goal entry form crashed (`BaseTabSwitcher`'s LayoutBuilder has no intrinsic height); the dashboard first read `ref` in `dispose()`. `_Rec` typedefs in public APIs became the shared `Rec` (`utilities/rec.dart`). New `test/views/phase_screens_test.dart`: the real app with data, every page of phases 6–10 and the main loan / debt / contact / budget sheets on two phone sizes. **Analyze clean, 150 tests pass, debug APK built. Not checked on a device yet.**
 
-**Phase status:** 0–10 and goals: code done, automated tests pass; 6–10, goals and the 2.0.0 sync still need the user's device test; 11–15 not started.
+**Session 8, part 2 (2026-12-27): Phase 11 DONE** (notes, checks, the due page with its calendar and search, the notes and due dashboard widgets), from client 2.0.0. Upstream bugs found and kept are in PROGRESS.md (Phase 11); the check currency bug is fixed here and in the client. Screens were also rendered to images and looked at. **Analyze clean, 165 tests pass, debug APK built. Not checked on a device yet.**
+
+**Phase status:** 0–11 and goals: code done, automated tests pass; 6–11, goals and the 2.0.0 sync still need the user's device test; 12–15 not started.
 
 ## 5. Next steps, in order
 
-0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages. Fix what comes back, then go on with **Phase 11** (notes, cheques, calendar; notes were rewritten upstream with per-note reminders: the reminder scheduler already has the note and check occurrences).
+0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages; Phase 11: ticking and dragging notes, dragging checks, a check's transaction, the due calendar's scroll to a day, note and check notifications. Fix what comes back, then go on with **Phase 12** (assets and rates).
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
 
@@ -162,6 +164,7 @@ Also open:
   - Biometric prompt on lock, verify sheet and toggle. Some devices pause the app during the prompt; `biometricPromptActive` should keep it from re-locking.
   - The initial sync overlay after a real login.
   - The bottom safe-area padding of sheets with 3-button navigation.
+  - The keyboard over form sheets: the sheet route doesn't move for it. The note and check forms pad for it themselves (`sheetKeyboardInset` in `components/shared/form_fields.dart`); the older form sheets don't, so check that their lower fields stay reachable.
 - Device spikes from Phase 0 (legacy IndexedDB read, headless SMS) are still open.
 
 ## 6. Machine and build notes (important)
@@ -231,6 +234,7 @@ Also open:
 
 ## 9. Last build
 
+- 2026-12-27 (session 8, Phase 11): debug APK OK (zarinpal env), same output path. Analyze clean, 165 tests pass.
 - 2026-12-27 (session 8): debug APK OK (zarinpal env). Output: `build/app/outputs/flutter-apk/app-debug.apk`. Analyze clean, 150 tests pass. This machine has 8 GB of RAM: don't run the tests while Gradle runs, and stop its daemon after a build.
 
 - 2026-12-23 (session 6, machine B): no SDK here; **the user tested the result on their side: OK**. check-fa clean on the new files. The commands, for a machine with Flutter:

@@ -31,8 +31,7 @@ class ReminderSchedulerHooks {
   /// Reloads the reminder store (useReminderStore().loadReminders()).
   static Future<void> Function()? reloadReminders;
 
-  /// idbGetPopulatedChecks: checks with their contacts. Until the checks are
-  /// ported (Phase 11) the raw records are read.
+  /// idbGetPopulatedChecks: checks with their contacts (app.dart sets it).
   static Future<List<Rec>> Function() getChecks = () => dbPromise.getAllRecords('checks');
 }
 
