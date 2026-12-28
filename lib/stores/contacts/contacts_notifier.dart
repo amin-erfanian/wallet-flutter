@@ -159,7 +159,8 @@ class ContactsNotifier extends Notifier<ContactsState> {
     return 'local:${ObjectId().toHexString()}';
   }
 
-  Future<void> addContact(Rec contact) async {
+  /// Returns the saved contact.
+  Future<Rec> addContact(Rec contact) async {
     final contactId = generateContactKey(contact);
 
     // the stored one may be a deleted contact with this phone, which this one
@@ -193,6 +194,7 @@ class ContactsNotifier extends Notifier<ContactsState> {
 
     // the restored contact's transactions and debts are its own again
     if (storedContact != null) await reloadContactReferences();
+    return contactToSave;
   }
 
   Future<void> editContact(Rec contact) async {

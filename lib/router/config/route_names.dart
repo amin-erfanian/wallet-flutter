@@ -25,6 +25,7 @@ class RouteNames {
   static const txMessages = 'tx-messages';
   static const categories = 'categories';
   static const settings = 'settings';
+  static const reminders = 'reminders';
   static const sync = 'sync';
   static const local = 'local';
   static const cloud = 'cloud';

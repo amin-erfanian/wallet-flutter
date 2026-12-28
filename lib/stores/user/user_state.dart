@@ -60,6 +60,8 @@ class UserState {
       'syncActivation': true,
       'pullToRefreshEnabled': true,
       'autoSyncEnabled': false,
+      // the old notification toggles, only read to turn them into reminders
+      // (see the reminder store)
       'reminders': {
         'daily': {'enabled': _readJson('dailyReminderEnabled') ?? false, 'time': dailyTime},
         'installment': {'enabled': _readJson('installmentReminderEnabled') ?? false, 'time': installmentTime},

@@ -188,7 +188,7 @@ class CategoryNotifier extends Notifier<CategoryState> {
 
     if (_isDuplicate(edited, excludeSelf: true)) {
       toast.error('دسته‌بندی تکراری است.');
-      throw Exception('دسته‌بندی تکراری است.');
+      throw const UserFacingException('دسته‌بندی تکراری است.');
     }
 
     try {

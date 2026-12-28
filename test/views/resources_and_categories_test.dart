@@ -249,8 +249,11 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('category-add')));
     await tester.pumpAndSettle();
-    expect(find.text('افزودن دسته‌بندی'), findsOneWidget);
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('input-name')), matching: find.byType(TextField)), 'کتاب');
+    // the title and the button
+    expect(find.text('افزودن دسته‌بندی'), findsNWidgets(2));
+    await tester.tap(find.byKey(const ValueKey('category-color-coral')));
+    await tester.enterText(find.byKey(const ValueKey('input-categoryName')), 'کتاب');
+    await tester.pump(); // the button is enabled now
     await tester.tap(find.byKey(const ValueKey('category-submit')));
     await tester.pumpAndSettle();
     expect(find.text('افزودن دسته‌بندی'), findsNothing);
@@ -261,6 +264,7 @@ void main() {
         .where((c) => c['name'] == 'کتاب' && c['isDeleted'] != true)
         .firstOrNull;
     expect(stored()?['type'], 'expense');
+    expect(stored()?['color'], 'coral');
     // added at the end of the (seeded) list
     Future<void> scrollTo(Finder finder) =>
         tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
@@ -279,9 +283,10 @@ void main() {
     await scrollTo(find.byKey(ValueKey('category-${stored()!['id']}')));
     await tester.tap(find.byKey(ValueKey('category-${stored()!['id']}')));
     await tester.pumpAndSettle();
-    expect(find.text('ویرایش دسسته‌بندی'), findsOneWidget);
-    await tester.enterText(find.descendant(of: find.byKey(const ValueKey('input-name')), matching: find.byType(TextField)), 'کتاب‌ها');
-    await tester.tap(find.byKey(const ValueKey('category-edit')));
+    expect(find.text('ویرایش دسته‌بندی'), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('input-categoryName')), 'کتاب‌ها');
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('category-submit')));
     await tester.pumpAndSettle();
     expect(find.text('کتاب‌ها'), findsOneWidget);
 
@@ -289,6 +294,8 @@ void main() {
     await tester.tap(find.byKey(ValueKey('category-$id')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('category-delete')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('حذف کن!'));
     await tester.pumpAndSettle();
     expect(find.text('کتاب‌ها'), findsNothing);
     expect(container.read(categoryProvider).categories.where((c) => c['id'] == id && c['isDeleted'] != true), isEmpty);

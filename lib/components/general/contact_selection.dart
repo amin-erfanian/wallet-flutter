@@ -1,38 +1,38 @@
-// Port of components/general/contact-selection.vue: the contacts (in the
-// contacts page's order) with a search, picking one, or with [multiSelect]
-// several (up to [selectionLimit]) and a tick to confirm. Closes with the
-// picked contacts. The header's add button upstream calls a missing
-// function (does nothing), so it is left out.
-import 'dart:async';
-
+// Port of components/general/contact-selection.vue: a 95% sheet that picks
+// one or more contacts, like the bank picker: a search (name, or phone with
+// Persian digits too), an optional "new contact" row, outlined rows with a
+// check, and تایید (n). Closes with the picked contacts, in the contacts
+// page's order; an earlier pick can also be cleared (an empty list).
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../stores/contacts/contacts_notifier.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
+import '../../utilities/js_values.dart';
+import '../../utilities/persian_to_english_digits_utilities.dart';
 import '../common/base/base_bottom_sheet.dart';
 import '../common/base/base_button.dart';
 import '../common/base/base_icon.dart';
-import '../common/base/base_text_input.dart';
-import '../view_component/tools/contacts/add_contact.dart';
+import '../common/base/base_text_input_new.dart';
+import '../view_component/tools/contacts/contact_form_sheet.dart' as contact_form;
 
-Future<List<Map<String, dynamic>>?> showContactSelection(
+/// [showAddContact] is for forms; a filter has no use for a contact without
+/// any records.
+Future<List<Rec>?> showContactSelection(
   BuildContext context, {
   String title = 'انتخاب مخاطب',
-  bool multiSelect = false,
   bool showAddContact = false,
-  int? selectionLimit,
-  List<Map<String, dynamic>> selectedContacts = const [],
+  List<Rec> selectedContacts = const [],
 }) =>
-    showPoolatoSheet<List<Map<String, dynamic>>>(
+    showPoolatoSheet<List<Rec>>(
       context,
-      size: const SheetSize.full(),
-      title: title,
+      size: const SheetSize.percent(95),
+      mutedHandle: true,
+      backgroundColor: context.palette.surfaceContainer,
       builder: (_) => ContactSelection(
-        multiSelect: multiSelect,
+        title: title,
         showAddContact: showAddContact,
-        selectionLimit: selectionLimit,
         selectedContacts: selectedContacts,
       ),
     );
@@ -40,16 +40,14 @@ Future<List<Map<String, dynamic>>?> showContactSelection(
 class ContactSelection extends ConsumerStatefulWidget {
   const ContactSelection({
     super.key,
-    this.multiSelect = false,
+    this.title = 'انتخاب مخاطب',
     this.showAddContact = false,
-    this.selectionLimit,
     this.selectedContacts = const [],
   });
 
-  final bool multiSelect;
+  final String title;
   final bool showAddContact;
-  final int? selectionLimit;
-  final List<Map<String, dynamic>> selectedContacts;
+  final List<Rec> selectedContacts;
 
   @override
   ConsumerState<ContactSelection> createState() => _ContactSelectionState();
@@ -58,180 +56,218 @@ class ContactSelection extends ConsumerStatefulWidget {
 class _ContactSelectionState extends ConsumerState<ContactSelection> {
   late final List<Object?> _selectedIds = [for (final c in widget.selectedContacts) c['id']];
   String _searchTerm = '';
-  // the term the list is filtered by, half a second after typing stops
-  String _appliedTerm = '';
-  Timer? _debounce;
 
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    super.dispose();
+  bool _isSelected(Rec contact) => _selectedIds.contains(contact['id']);
+
+  void _toggleContact(Rec contact) => setState(() {
+        if (!_selectedIds.remove(contact['id'])) _selectedIds.add(contact['id']);
+      });
+
+  Future<void> _addContact() async {
+    final contact = await contact_form.showAddContact(context);
+    if (contact == null || !mounted) return;
+    setState(() => _searchTerm = '');
+    if (!_isSelected(contact)) _toggleContact(contact);
   }
 
-  void _handleSearchInput(String value) {
-    setState(() {
-      _searchTerm = value;
-      if (value.isEmpty) _appliedTerm = '';
-    });
-    _debounce?.cancel();
-    if (value.isEmpty) return;
-    _debounce = Timer(const Duration(milliseconds: 500), () {
-      if (mounted) setState(() => _appliedTerm = value);
-    });
+  // an earlier pick can also be cleared
+  bool get _canConfirm => _selectedIds.isNotEmpty || widget.selectedContacts.isNotEmpty;
+
+  void _confirmSelection(List<Rec> contacts) =>
+      Navigator.of(context).pop([for (final c in contacts) if (_isSelected(c)) c]);
+
+  List<Rec> _search(List<Rec> contacts) {
+    final query = _searchTerm.trim();
+    if (query.isEmpty) return contacts;
+    final phoneQuery = persianToEnglishDigits(query);
+    return [
+      for (final c in contacts)
+        if ('${c['name'] ?? ''}'.contains(query) || '${c['phone'] ?? ''}'.contains(phoneQuery)) c,
+    ];
   }
 
-  void _handleContactClick(Map<String, dynamic> contact) {
-    if (!widget.multiSelect) {
-      // Single select mode - closes with it right away
-      Navigator.of(context).pop([contact]);
-      return;
-    }
-    setState(() {
-      if (_selectedIds.contains(contact['id'])) {
-        _selectedIds.remove(contact['id']);
-      } else if (widget.selectionLimit == null || _selectedIds.length < widget.selectionLimit!) {
-        _selectedIds.add(contact['id']);
-      }
-    });
-  }
+  Widget _row({
+    required Key key,
+    required VoidCallback onTap,
+    required Color background,
+    required Color border,
+    required List<Widget> children,
+    bool? toggled,
+  }) =>
+      Semantics(
+        button: true,
+        toggled: toggled,
+        child: GestureDetector(
+          key: key,
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: Curves.ease,
+            constraints: const BoxConstraints(minHeight: 56),
+            padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(3.5)),
+            decoration: BoxDecoration(
+              color: background,
+              border: Border.all(color: border),
+              borderRadius: BorderRadius.circular(Radii.r3x),
+            ),
+            child: Row(children: children),
+          ),
+        ),
+      );
 
-  void _confirmSelection(List<Map<String, dynamic>> contacts) {
-    if (_selectedIds.isEmpty) return;
-    Navigator.of(context).pop([for (final c in contacts) if (_selectedIds.contains(c['id'])) c]);
+  Widget _contact(PoolatoColors p, Rec contact) {
+    final checked = _isSelected(contact);
+    return _row(
+      key: ValueKey('contact-selection-${contact['id']}'),
+      onTap: () => _toggleContact(contact),
+      background: checked ? p['primary-container'] : Colors.transparent,
+      border: checked ? p.primary : p['surface-outline-variant'],
+      toggled: checked,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(shape: BoxShape.circle, color: p.icon(contact['color'] as String?)),
+          child: BaseIcon('${contact['icon']}', size: 22, color: const Color(0xFFFAFAFA)),
+        ),
+        SizedBox(width: space(3)),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${contact['name'] ?? ''}',
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: PoolatoTypography.vLabelLarge.copyWith(color: p.onSurface),
+              ),
+              if (jsTruthy(contact['phone']))
+                Text('${contact['phone']}',
+                    style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
+            ],
+          ),
+        ),
+        SizedBox(width: space(3)),
+        // an empty circle until picked
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.ease,
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: checked ? p.primary : null,
+            border: Border.all(color: checked ? p.primary : p['surface-outline-variant'], width: 2),
+          ),
+          // --palette-on-primary isn't defined upstream, so the tick inherits on-surface
+          child: BaseIcon('tick', size: 14, color: checked ? p.onSurface : Colors.transparent),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final contacts = ref.watch(sortedContactsProvider);
-    final searched = _appliedTerm.isEmpty
-        ? contacts
-        : [
-            for (final c in contacts)
-              if ('${c['name'] ?? ''}'.contains(_appliedTerm) ||
-                  (c['phone'] is String && (c['phone'] as String).contains(_appliedTerm)))
-                c,
-          ];
+    final searched = _search(contacts);
+    final emptyStyle = PoolatoTypography.bodyMedium.copyWith(color: p.onSurfaceVariant);
 
-    final addButton = BaseButton(
-      key: const ValueKey('contact-selection-add'),
-      isBlock: true,
-      backgroundColor: p.secondary,
-      onPressed: () => showAddContact(context),
-      child: const Text('افزودن مخاطب جدید'),
-    );
-
-    return ColoredBox(
-      color: p.surface,
+    return Container(
+      color: p.surfaceContainer,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (contacts.isNotEmpty) ...[
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: space(4), horizontal: space(8)),
-              child: BaseTextInput(
-                value: _searchTerm,
-                onChanged: _handleSearchInput,
-                placeholder: 'جستجو',
-                prependIcon: 'search',
-              ),
-            ),
-            Expanded(
-              child: ListView.separated(
-                itemCount: searched.length,
-                separatorBuilder: (_, _) => SizedBox(height: space(2)),
-                itemBuilder: (context, i) {
-                  final contact = searched[i];
-                  final isSelected = _selectedIds.contains(contact['id']);
-                  return GestureDetector(
-                    key: ValueKey('contact-selection-${contact['id']}'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => _handleContactClick(contact),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: EdgeInsets.symmetric(vertical: space(3), horizontal: space(6)),
-                      decoration: BoxDecoration(
-                        color: p.surfaceContainer,
-                        border: Border.all(width: 2, color: isSelected ? p.secondary : Colors.transparent),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 32,
-                            height: 32,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(shape: BoxShape.circle, color: p.icon(contact['color'] as String?)),
-                            child: BaseIcon('${contact['icon']}', size: 20, color: p['text-on-minor-10']),
-                          ),
-                          SizedBox(width: space(2)),
-                          Expanded(
-                            child: Text('${contact['name'] ?? ''}',
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                style: PoolatoTypography.titleSmall.copyWith(color: p['text-on-main-10'])),
-                          ),
-                          if (!widget.multiSelect)
-                            const BaseIcon('arrow-left', size: 20, color: Color(0xFF999999)),
-                          // Selection indicator for multi-select
-                          if (widget.multiSelect && isSelected)
-                            Container(
-                              width: 24,
-                              height: 24,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: p.secondary),
-                              child: const BaseIcon('tick', size: 16, color: Color(0xFFFAFAFA)),
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ] else
-            Expanded(
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('هیچ مخاطبی ندارید!', style: TextStyle(fontFamily: kFontFamily, color: p['text-on-main-20'])),
-                    Text('لطفا برای ادامه حداقل یک مخاطب ایجاد کنید',
-                        style: TextStyle(fontFamily: kFontFamily, color: p['text-on-main-20'])),
-                  ],
-                ),
-              ),
-            ),
           Padding(
-            padding: EdgeInsets.fromLTRB(space(6), space(3), space(6), space(8)),
-            child: widget.multiSelect
-                ? Row(
-                    children: [
-                      Semantics(
-                        button: true,
-                        enabled: _selectedIds.isNotEmpty,
-                        child: GestureDetector(
-                          key: const ValueKey('contact-selection-confirm'),
-                          onTap: () => _confirmSelection(contacts),
-                          child: AnimatedOpacity(
-                            duration: const Duration(milliseconds: 200),
-                            opacity: _selectedIds.isEmpty ? 0.5 : 1,
-                            child: Container(
-                              width: 56,
-                              height: 56,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(shape: BoxShape.circle, color: p.primary),
-                              child: const BaseIcon('tick', size: 24, color: Colors.white),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (widget.showAddContact) ...[SizedBox(width: space(6)), Expanded(child: addButton)],
-                    ],
-                  )
-                : widget.showAddContact
-                    ? addButton
-                    : const SizedBox.shrink(),
+            padding: EdgeInsets.fromLTRB(space(5), space(6), space(5), space(4)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(widget.title, style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
+                if (contacts.isNotEmpty) ...[
+                  SizedBox(height: space(4)),
+                  BaseTextInputNew(
+                    name: 'contact-search',
+                    value: _searchTerm,
+                    placeholder: 'جستجوی نام یا شماره',
+                    prependIcon: 'search.outline',
+                    clearable: true,
+                    onChanged: (v) => setState(() => _searchTerm = v),
+                  ),
+                ],
+              ],
+            ),
           ),
+          Expanded(
+            child: contacts.isEmpty
+                ? Padding(
+                    padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(5)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('هنوز مخاطبی ندارید.', textAlign: TextAlign.center, style: emptyStyle),
+                        if (widget.showAddContact) ...[
+                          SizedBox(height: space(5)),
+                          BaseButton(
+                            key: const ValueKey('contact-selection-add'),
+                            isBlock: true,
+                            onPressed: _addContact,
+                            child: const Text('افزودن مخاطب جدید'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  )
+                : ListView(
+                    padding: EdgeInsets.symmetric(horizontal: space(5)),
+                    children: [
+                      // dashed upstream, solid here
+                      if (widget.showAddContact) ...[
+                        _row(
+                          key: const ValueKey('contact-selection-add'),
+                          onTap: _addContact,
+                          background: Colors.transparent,
+                          border: p.primary,
+                          children: [
+                            SizedBox(
+                              width: 36,
+                              height: 36,
+                              child: Center(child: BaseIcon('add', size: 22, color: p.primary)),
+                            ),
+                            SizedBox(width: space(3)),
+                            Text('افزودن مخاطب جدید',
+                                style: PoolatoTypography.vLabelLarge.copyWith(color: p.primary)),
+                          ],
+                        ),
+                        SizedBox(height: space(4)),
+                      ],
+                      for (var i = 0; i < searched.length; i++) ...[
+                        if (i > 0) SizedBox(height: space(2)),
+                        _contact(p, searched[i]),
+                      ],
+                      if (searched.isEmpty)
+                        Padding(
+                          padding: EdgeInsets.symmetric(vertical: space(6)),
+                          child: Text('مخاطبی پیدا نشد', textAlign: TextAlign.center, style: emptyStyle),
+                        ),
+                    ],
+                  ),
+          ),
+          if (contacts.isNotEmpty)
+            Padding(
+              padding: EdgeInsets.fromLTRB(space(5), space(3), space(5), space(8)),
+              child: BaseButton(
+                key: const ValueKey('contact-selection-confirm'),
+                isBlock: true,
+                disabled: !_canConfirm,
+                onPressed: () => _confirmSelection(contacts),
+                child: Text(_selectedIds.isNotEmpty ? 'تایید (${_selectedIds.length})' : 'تایید'),
+              ),
+            ),
         ],
       ),
     );

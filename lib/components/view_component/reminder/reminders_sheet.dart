@@ -48,10 +48,11 @@ Future<void> showRemindersSheet(
   String dueNoun = 'سررسید',
   String dueDate = '',
   bool allowDate = false,
+  bool daily = false,
 }) async {
   final toEdit = start.step == 'edit' ? reminders.where((r) => r['id'] == start.id).firstOrNull : null;
   // the page offers no add past the limit, so this isn't reached
-  if (toEdit == null && !canAddReminder(reminders)) return;
+  if (toEdit == null && !canAddReminder(reminders, isDaily: daily)) return;
   await showPoolatoSheet<void>(
     context,
     mutedHandle: true,
@@ -64,6 +65,7 @@ Future<void> showRemindersSheet(
       dueNoun: dueNoun,
       dueDate: dueDate,
       allowDate: allowDate,
+      daily: daily,
     ),
   );
 }
@@ -78,6 +80,7 @@ class RemindersSheet extends ConsumerStatefulWidget {
     this.dueNoun = 'سررسید',
     this.dueDate = '',
     this.allowDate = false,
+    this.daily = false,
   });
 
   /// { id, offsetDays, time, date } each
@@ -96,6 +99,9 @@ class RemindersSheet extends ConsumerStatefulWidget {
 
   /// سفارشی can also pick a day of its own instead of days before
   final bool allowDate;
+
+  /// a reminder of every day, with only a time to pick
+  final bool daily;
 
   @override
   ConsumerState<RemindersSheet> createState() => _RemindersSheetState();
@@ -122,7 +128,12 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
       _isEditing = true;
       _isCustom = jsTruthy(toEdit['date']) || !REMINDER_PRESET_OFFSETS.contains(toEdit['offsetDays']);
     } else {
-      _draft = {'id': ObjectId().toHexString(), ...DEFAULT_REMINDER, 'date': null};
+      _draft = {
+        'id': ObjectId().toHexString(),
+        ...DEFAULT_REMINDER,
+        if (widget.daily) ...{'offsetDays': 0, 'time': getFreeDailyTime(_reminders)},
+        'date': null,
+      };
       _isEditing = false;
       _isCustom = !REMINDER_PRESET_OFFSETS.contains(_draft['offsetDays']);
     }
@@ -212,7 +223,8 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
     final p = context.palette;
     ref.watch(reminderProvider.select((s) => s.permission));
     // opens at 80% of the screen and grows with longer content
-    final minHeight = MediaQuery.sizeOf(context).height * 0.8;
+    // (a daily one only has a time to pick)
+    final minHeight = widget.daily ? 0.0 : MediaQuery.sizeOf(context).height * 0.8;
     final content = _step == 'form' ? _form(p) : _permission(p);
     return Container(
       color: p.surfaceContainer,
@@ -348,19 +360,21 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
             ),
           ],
         ),
-        SizedBox(height: space(4)),
-        _label(p, 'چه روزی؟'),
-        SizedBox(height: space(1.5)),
-        Wrap(
-          spacing: space(2),
-          runSpacing: space(2),
-          children: [
-            for (final offset in REMINDER_PRESET_OFFSETS)
-              chip(getOffsetLabel(offset), !_isCustom && _draft['offsetDays'] == offset, () => _selectPreset(offset),
-                  ValueKey('reminder-chip-$offset')),
-            chip('سفارشی', _isCustom, _selectCustom, const ValueKey('reminder-chip-custom')),
-          ],
-        ),
+        if (!widget.daily) ...[
+          SizedBox(height: space(4)),
+          _label(p, 'چه روزی؟'),
+          SizedBox(height: space(1.5)),
+          Wrap(
+            spacing: space(2),
+            runSpacing: space(2),
+            children: [
+              for (final offset in REMINDER_PRESET_OFFSETS)
+                chip(getOffsetLabel(offset), !_isCustom && _draft['offsetDays'] == offset, () => _selectPreset(offset),
+                    ValueKey('reminder-chip-$offset')),
+              chip('سفارشی', _isCustom, _selectCustom, const ValueKey('reminder-chip-custom')),
+            ],
+          ),
+        ],
         if (_isCustom && widget.allowDate) ...[
           SizedBox(height: space(4)),
           BaseTabSwitcher(tabs: _customModeTabs, value: _isDateMode ? 'date' : 'days', onChanged: _setCustomMode),
@@ -399,7 +413,10 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
             padding: EdgeInsets.symmetric(horizontal: space(1)),
             child: Semantics(
               liveRegion: true,
-              child: Text('برای این روز و ساعت یادآور دارید. روز یا ساعت را تغییر دهید.',
+              child: Text(
+                  widget.daily
+                      ? 'برای این ساعت یادآور دارید. ساعت را تغییر دهید.'
+                      : 'برای این روز و ساعت یادآور دارید. روز یا ساعت را تغییر دهید.',
                   style: small.copyWith(color: p.error)),
             ),
           ),
@@ -408,7 +425,8 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
         Container(
           padding: EdgeInsets.symmetric(vertical: space(2.5), horizontal: space(3)),
           decoration: BoxDecoration(color: p.surfaceContainerHigh, borderRadius: BorderRadius.circular(Radii.r3x)),
-          child: Text(getReminderSentence(_draft, widget.dueNoun),
+          child: Text(
+              widget.daily ? 'هر روز، ساعت ${_draft['time']}' : getReminderSentence(_draft, widget.dueNoun),
               key: const ValueKey('reminder-sentence'),
               style: small.copyWith(fontWeight: FontWeight.w700, color: p.onSurface)),
         ),
@@ -497,12 +515,12 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
                   child: BaseIcon('notification.outline', size: 30, color: p.primary),
                 ),
                 SizedBox(height: space(3)),
-                Text('اجازه بدهید سررسیدها را یادآوری کنیم',
+                Text('اجازه بدهید یادآورها را به شما برسانیم',
                     textAlign: TextAlign.center,
                     style: PoolatoTypography.titleSmall.copyWith(fontWeight: FontWeight.w700, color: p.onSurface)),
                 SizedBox(height: space(3)),
                 Text(
-                  'برای رساندن یادآور قسط، چک، بدهی و یادداشت، پولاتو به اجازه ارسال اعلان نیاز دارد. در مرحله بعد، گوشی از شما اجازه می‌گیرد.',
+                  'برای رساندن یادآورها، پولاتو به اجازه ارسال اعلان نیاز دارد. در مرحله بعد، گوشی از شما اجازه می‌گیرد.',
                   textAlign: TextAlign.center,
                   style: PoolatoTypography.bodySmall.copyWith(height: 24 / 12, color: p.onSurfaceVariant),
                 ),

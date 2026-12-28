@@ -34,7 +34,7 @@ import 'stores/check/check_notifier.dart';
 import 'stores/note/note_notifier.dart';
 import 'index_db/contacts.dart' show idbRepointContactReferences;
 import 'components/shared/resource_bottom_sheet_component.dart' show ResourceSheetHooks;
-import 'components/view_component/tools/contacts/add_contact.dart' show showAddContact;
+import 'components/view_component/tools/contacts/contact_form_sheet.dart' show showAddContact;
 import 'modules/contact_redirects/contact_redirects.dart' show isReplacedContact;
 import 'services/notification_service.dart';
 import 'services/reminder_scheduler.dart';
@@ -46,7 +46,6 @@ import 'views/add_resource/add_bank_resource.dart' show BankSmsHooks;
 import 'stores/loan/loan_notifier.dart';
 import 'stores/notifications/notifications_notifier.dart';
 import 'stores/reminder/reminder_notifier.dart';
-import 'views/tools/settings/settings.dart' show SettingsHooks;
 import 'sync_service/resources.dart';
 import 'sync_service/transactions.dart';
 import 'stores/transaction/transaction_notifier.dart';
@@ -211,8 +210,7 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
 
   /// Phase 9: notifications and reminders (App.vue's
   /// notificationsStore.initialize() + reminderStore.initialize(), and
-  /// onAppResume on coming back), the daily reminder of the settings and the
-  /// budget warnings.
+  /// onAppResume on coming back) and the budget warnings.
   void _registerReminderHooks() {
     ReminderSchedulerHooks.container = widget.container;
     ReminderSchedulerHooks.getChecks = idbGetPopulatedChecks;
@@ -222,27 +220,6 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
     BudgetNotifier.createNotification = (ref, {required title, required body}) {
       notificationsStore.createNotification(title: title, body: body).catchError((_) {});
     };
-    SettingsHooks.toggleReminder = (type, enabled) async {
-      if (type != 'daily') return enabled;
-      try {
-        if (enabled) {
-          final granted = await notificationsStore.requestNotificationPermissions();
-          if (!granted) return false;
-          final reminders = widget.container.read(userProvider).data['reminders'];
-          final time = reminders is Map && reminders['daily'] is Map ? (reminders['daily'] as Map)['time'] : null;
-          int read(String key) => time is Map && time[key] is num ? (time[key] as num).toInt() : 0;
-          await notificationsStore.scheduleDailyTransactionReminder(read('hour'), read('minute'));
-          return true;
-        }
-        await notificationsStore.cancelNotification(dailyTransactionReminderId);
-        return false;
-      } catch (error, stack) {
-        reportError(error, stackTrace: stack, context: {'where': 'Failed to toggle daily notification'});
-        return false;
-      }
-    };
-    SettingsHooks.rescheduleDaily = (hour, minute) => notificationsStore.scheduleDailyTransactionReminder(hour, minute);
-
     Future.microtask(() async {
       try {
         await notificationsStore.initialize();

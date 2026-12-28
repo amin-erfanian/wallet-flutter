@@ -304,18 +304,13 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
   }
 
   void _openBottomSheet(String sheetType, List<Rec> read, List<Rec> accepted, List<Rec> problematic) {
-    const titles = {
-      'read': 'تراکنش‌های خوانده شده',
-      'accepted': 'تراکنش‌های قابل ثبت',
-      'problematic': 'تراکنش‌های دارای مشکل',
-    };
     final list = switch (sheetType) {
       'accepted' => accepted,
       'problematic' => problematic,
       _ => read,
     };
     if (list.isEmpty) return;
-    showTxBottomSheet(context, title: titles[sheetType]!, transactions: list);
+    showTxBottomSheet(context, transactions: read, activeList: sheetType);
   }
 
   /// getCategoryId: the matching head (and sub) category, created when missing.
@@ -513,7 +508,7 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
       color: p.surface,
       child: Column(
         children: [
-          const BaseReturnHeader(title: 'انتقال تراکنش‌ها به پولاتو', returnPath: '/tools/report'),
+          const BaseReturnHeader(title: 'انتقال تراکنش‌ها به پولاتو', returnPath: '/tools'),
           Expanded(
             child: Center(
               child: ConstrainedBox(

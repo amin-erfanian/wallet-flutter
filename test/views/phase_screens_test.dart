@@ -8,6 +8,7 @@ import 'package:poolato/stores/contacts/contacts_notifier.dart';
 import 'package:poolato/stores/debt/debt_notifier.dart';
 import 'package:poolato/stores/loan/loan_notifier.dart';
 import 'package:poolato/stores/reminder/reminder_notifier.dart';
+import 'package:poolato/stores/transaction/transaction_notifier.dart';
 
 import '../support/app_harness.dart';
 
@@ -44,6 +45,7 @@ void main() {
         '/tools/account',
         '/tools/settings',
         '/tools/import-tx',
+        '/tools/reminders',
       ]) {
         routerOf(tester).go(path);
         await tester.pumpAndSettle();
@@ -124,6 +126,9 @@ void main() {
     routerOf(tester).go('/tools/contacts');
     await tester.pumpAndSettle();
     await tapOn(tester, byKey('contacts-header-add'));
+    // nothing to save without a name
+    await tapOn(tester, byKey('contact-submit'));
+    expect(byKey('contact-submit'), findsOneWidget);
     await tester.enterText(find.byType(EditableText).first, 'رضا');
     await tester.pumpAndSettle();
     await saveWith(tester, byKey('contact-submit'));
@@ -157,6 +162,67 @@ void main() {
     expect(debts.last['type'], 'claim');
     expect(debts.last['amount'], 20000);
     expect(byKey('single-debt-settle-تومان'), findsNothing);
+    await endApp(tester, container);
+  });
+
+  testWidgets('the check form picks contacts, also one added from the picker', (tester) async {
+    final container = await bootApp(tester, usualPhone);
+    routerOf(tester).go('/tools/check');
+    await tester.pumpAndSettle();
+    await tapOn(tester, byKey('checks-header-add'));
+    await tapOn(tester, byKey('check-contacts'));
+    expect(find.text('انتخاب مخاطب'), findsWidgets);
+
+    // Persian digits find a phone too
+    await tester.enterText(byKey('input-contact-search'), '۰۹۱۲۱۱');
+    await tester.pumpAndSettle();
+    final ali = container.read(contactsProvider).contacts.firstWhere((c) => c['name'] == 'علی');
+    await tester.tap(byKey('contact-selection-${ali['id']}'));
+    await tester.pumpAndSettle();
+    expect(find.text('تایید (1)'), findsOneWidget);
+    await tester.enterText(byKey('input-contact-search'), 'هیچ‌کس');
+    await tester.pumpAndSettle();
+    expect(find.text('مخاطبی پیدا نشد'), findsOneWidget);
+
+    await tapOn(tester, byKey('contact-selection-add'));
+    await tester.enterText(byKey('input-contactName'), 'رضا');
+    await tester.pumpAndSettle();
+    await saveWith(tester, byKey('contact-submit'));
+    // the new one is picked and the search is over
+    expect(find.text('تایید (2)'), findsOneWidget);
+    await tester.tap(byKey('contact-selection-confirm'));
+    await tester.pumpAndSettle();
+    expect(find.text('علی، رضا'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await endApp(tester, container);
+  });
+
+  testWidgets('statistics: money given to a contact is an expense of its own, by contact', (tester) async {
+    final container = await bootApp(tester, usualPhone);
+    final contact = container.read(contactsProvider).contacts.firstWhere((c) => c['name'] == 'علی');
+    await tester.runAsync(() => container.read(transactionProvider.notifier).addTransaction({
+          'type': 'transfer',
+          'amount': '7000',
+          'resource': {'id': 'a'},
+          'resourceType': 'wallet',
+          'destination': {'id': contact['id']},
+          'destinationType': 'contact',
+          'category': {'id': 'transfer', 'name': 'انتقال', 'icon': 'transfer', 'color': 'basil', 'type': 'transfer'},
+          'date': daysFromNow(0),
+          'description': '',
+        }));
+    routerOf(tester).go('/transactions?displayType=statistics');
+    await tester.pumpAndSettle();
+
+    final row = byKey('stat-category-transfer-to-contact');
+    expect(row, findsOneWidget);
+    await tapOn(tester, row);
+    expect(find.text('مجموع: 7,000 تومان'), findsOneWidget);
+    await tapOn(tester, byKey('most-spent-subcategories'));
+    expect(find.text('انتخاب مخاطب'), findsOneWidget);
+    await tapOn(tester, byKey('subcategory-${contact['id']}'));
+    expect(find.text('مجموع: 7,000 تومان'), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await endApp(tester, container);
   });
 }

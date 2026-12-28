@@ -1,7 +1,7 @@
 // Port of stores/transaction/state.js. The getters that don't depend on the
 // filter store are derived providers in transaction_notifier.dart; the
 // filter-based ones (filteredTransactions, groupedTransactionsByDate,
-// visibleGroups, transactionTotalReport, lastSalaryTransaction,
+// visibleGroups, lastSalaryTransaction,
 // hasMoreGroups) come with the filter store in Phase 7.
 import '../../index_db/simple_stores.dart' show Rec;
 import '../../modules/balance_ledger/balance_ledger.dart' show NewerEffect, roundBalance;

@@ -1,4 +1,5 @@
-// Port of views/transactions/transactions-view.vue (client 1.25.2).
+// Port of views/transactions/transactions-view.vue and its
+// transactions-statistics.component.vue (phone layout).
 // The header switches لیست / آمار (?displayType=, default آمار). Below it the
 // period strip (tap: the filters sheet; status: the count, the red filter
 // icon while filters hide some of the period's transactions) and the menu
@@ -35,6 +36,7 @@ import '../../components/view_component/transactions/filter/periodic_filter_comp
 import '../../components/view_component/transactions/filter/transaction_filters_component.dart';
 import '../../components/view_component/transactions/transaction_detailed_component.dart';
 import '../../composables/use_main_currency.dart';
+import '../../constants/transfer_categories.dart';
 import '../../stores/category/category_notifier.dart';
 import '../../stores/filter/filter_notifier.dart';
 import '../../stores/transaction/transaction_filter_getters.dart';
@@ -46,6 +48,7 @@ import '../../utilities/get_formatted_date.dart';
 import '../../utilities/is_premium_user_utilities.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
+import '../../utilities/transaction_balance_utilities.dart';
 import 'exporter.dart';
 
 const int _batchSize = 5;
@@ -53,103 +56,26 @@ const Color _fallbackCategoryColor = Color(0xFFFF6F61);
 
 Map<String, dynamic> _rec(Object? v) => v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
 
-/// getPartyType: the stored side type, else a contact by its phone / shared
-/// transactions.
-String? transactionPartyType(Rec transaction, String endpoint) {
-  final stored = transaction['${endpoint}Type'];
-  if (jsTruthy(stored)) return '$stored';
-  final party = transaction[endpoint];
-  if (party is! Map) return null;
-  if (party['type'] == 'contact') return 'contact';
-  return jsTruthy(party['phone']) || jsTruthy(party['sharedTransactionIds']) ? 'contact' : 'wallet';
-}
-
-/// How a transfer changes the money in the user's wallets (in the
-/// transaction's currency): wallet → wallet moves nothing, contact → wallet
-/// adds the amount, wallet → contact takes it away. A commission paid from a
-/// wallet is always taken away.
-num transferBalanceChange(Rec transaction) {
-  final sourceType = transactionPartyType(transaction, 'resource') ?? 'wallet';
-  final destinationType = transactionPartyType(transaction, 'destination') ?? 'wallet';
-  final amountValue = jsNumber(transaction['amount']);
-  final amount = amountValue.isNaN ? 0 : amountValue;
-  num change = 0;
-  if (sourceType == 'contact' && destinationType == 'wallet') change = amount;
-  if (sourceType == 'wallet' && destinationType == 'contact') change = -amount;
-  if (sourceType == 'wallet' && jsTruthy(transaction['hasCommission'])) {
-    final commission = jsNumber(removeCommas(transaction['commissionAmount']));
-    change -= commission.isNaN ? 0 : commission;
-  }
-  return change;
-}
-
-Object? transactionCurrency(Rec transaction) {
-  for (final v in [
-    transaction['currency'],
-    (transaction['resource'] as Map?)?['currency'],
-    (transaction['destination'] as Map?)?['currency'],
-  ]) {
-    if (jsTruthy(v)) return v;
-  }
-  return null;
-}
-
-/// getCurrencyBalances: income, expense and balance per currency (transfers
-/// by their balance change), the most spent first. Toman and rial count as
-/// the main one of the two, in its unit ([main] null: as stored).
-List<CurrencyBalance> currencyBalancesOf(List<Rec> transactions, [MainCurrency? main]) {
-  num shownAmount(Object? amount, Object? storedCurrency) {
-    final n = main == null ? jsNumber(amount) : jsNumber(main.toMainUnit(amount, storedCurrency).amount);
-    return n.isNaN ? 0 : n;
-  }
-
-  final income = <String, num>{};
-  final expense = <String, num>{};
-  final order = <String>[];
-  for (final t in transactions) {
-    final storedCurrency = transactionCurrency(t);
-    final currency = '${main == null ? storedCurrency : main.mainUnitOf(storedCurrency)}';
-    if (!income.containsKey(currency)) {
-      order.add(currency);
-      income[currency] = 0;
-      expense[currency] = 0;
-    }
-    final amount = shownAmount(t['amount'], storedCurrency);
-    if (t['type'] == 'income') {
-      income[currency] = income[currency]! + amount;
-    } else if (t['type'] == 'expense') {
-      expense[currency] = expense[currency]! + amount;
-    } else if (t['type'] == 'transfer') {
-      final change = shownAmount(transferBalanceChange(t), storedCurrency);
-      if (change > 0) income[currency] = income[currency]! + change;
-      if (change < 0) expense[currency] = expense[currency]! - change;
-    }
-  }
-  final list = [
-    for (final c in order)
-      (currency: c, income: jsNum(income[c]!), expense: jsNum(expense[c]!), balance: jsNum(income[c]! - expense[c]!)),
-  ];
-  return jsSorted(list, (a, b) {
-    if (b.expense != a.expense) return (b.expense - a.expense).sign.toInt();
-    return (b.balance - a.balance).sign.toInt();
-  });
-}
-
-/// A category of the statistics (groupedTransactionsBy{Expense,Income}Category).
+/// A category of the statistics (groupByCategory).
 class StatCategory {
   StatCategory({required this.key, required this.category});
 
-  /// the category's name (the JS map's key)
+  /// the head category's name; a transfer category's id, as the user may have
+  /// a category with the same name
   final String key;
   final Rec category;
   final List<Rec> transactions = [];
 
-  /// in the main currency (named expense for both types, like the JS)
+  /// in the main currency; what was earned, for the income type
   num expense = 0;
+
+  String get name => '${category['name']}';
 }
 
-/// Groups the filtered transactions of [type] by head category name, in the
-/// main currency, most first.
+/// Everything the type counts, by head category, most first, in the main
+/// currency. A transfer with a contact and a transfer's commission move money
+/// in or out of the wallets, so they are here too, under the transfer
+/// categories.
 List<StatCategory> groupByCategory(
   List<Rec> filtered,
   String type,
@@ -157,27 +83,57 @@ List<StatCategory> groupByCategory(
   MainCurrency main,
 ) {
   final groups = <String, StatCategory>{};
-  for (final t in filtered) {
-    if (t['type'] != type) continue;
-    final category = _rec(t['category']);
-    final currency = transactionCurrency(t);
-    final parentId = category['parentId'];
-    final head = jsTruthy(parentId) ? (categoryMap['$parentId'] ?? category) : category;
-    final name = '${head['name']}';
+  void addToGroup(String key, Rec category, Rec transaction, num amount) {
     final group = groups.putIfAbsent(
-      name,
-      () => StatCategory(key: name, category: {
-        'id': head['id'],
-        'name': head['name'],
-        'color': head['color'],
-        'icon': head['icon'],
-        'parentId': jsTruthy(parentId) ? null : category['parentId'],
+      key,
+      () => StatCategory(key: key, category: {
+        'id': category['id'],
+        'name': category['name'],
+        'color': category['color'],
+        'icon': category['icon'],
       }),
     );
-    group.transactions.add(t);
-    group.expense += main.convertToMainCurrency(jsNumber(t['amount']), currency);
+    group.transactions.add(transaction);
+    group.expense += main.convertToMainCurrency(amount, getTransactionCurrency(transaction));
+  }
+
+  for (final t in filtered) {
+    if (t['type'] == type) {
+      final category = _rec(t['category']);
+      final head = categoryMap['${category['parentId']}'] ?? category;
+      addToGroup('${head['name']}', head, t, jsNumber(t['amount']));
+    } else if (t['type'] == 'transfer') {
+      for (final part in getTransferParts(t)) {
+        if (part.category['type'] == type) addToGroup('${part.category['id']}', part.category, t, part.amount);
+      }
+    }
   }
   return jsSorted(groups.values, (a, b) => (b.expense - a.expense).sign.toInt());
+}
+
+num _sumOfGroups(Iterable<StatCategory> groups) => groups.fold<num>(0, (sum, c) => sum + c.expense);
+
+/// The head category a tapped group opens: a transfer category like the ones
+/// of the tree, with its contacts as its subcategories (the commissions have
+/// none), else null.
+Rec? transferHeadCategory(StatCategory group) {
+  final id = group.category['id'];
+  final transferCategory = TRANSFER_CATEGORIES.where((c) => c['id'] == id).firstOrNull;
+  if (transferCategory == null) return null;
+  final contacts = <Object?, Rec>{};
+  if (id != TRANSFER_FEE['id']) {
+    for (final t in group.transactions) {
+      final contact = getTransferContact(t);
+      if (contact == null) continue;
+      contacts[contact['id']] = {
+        'id': contact['id'],
+        'name': contact['name'],
+        'icon': contact['icon'],
+        'parentId': id,
+      };
+    }
+  }
+  return {...transferCategory, 'isTransfer': true, 'subCategories': contacts.values.toList()};
 }
 
 class TransactionsView extends ConsumerStatefulWidget {
@@ -511,9 +467,9 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   num _balanceInMainCurrency(MainCurrency main, List<Rec> transactions) {
     num balance = 0;
     for (final t in transactions) {
-      final currency = transactionCurrency(t);
+      final currency = getTransactionCurrency(t);
       if (t['type'] == 'transfer') {
-        balance += main.convertToMainCurrency(transferBalanceChange(t), currency);
+        balance += main.convertToMainCurrency(getTransferBalanceChange(t), currency);
         continue;
       }
       final amount = main.convertToMainCurrency(jsNumber(t['amount']), currency);
@@ -603,14 +559,6 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
 
   // ---------- statistics ----------
 
-  num _sumInMain(MainCurrency main, List<Rec> transactions) {
-    num sum = 0;
-    for (final t in transactions) {
-      sum += main.convertToMainCurrency(jsNumber(t['amount']), transactionCurrency(t));
-    }
-    return sum;
-  }
-
   Color _categoryColor(Rec category, Map<String, Rec> categoryMap) {
     var name = category['color'];
     if (name == 'inherit' && jsTruthy(category['parentId'])) name = categoryMap['${category['parentId']}']?['color'];
@@ -620,24 +568,20 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   Widget _statistics(PoolatoColors p, List<Rec> filtered, FilterState filterState) {
     final main = ref.watch(mainCurrencyProvider);
     final mainName = '${main.mainCurrency?['name'] ?? ''}';
-    final report = ref.watch(transactionTotalReportProvider);
     final categoryState = ref.watch(categoryProvider);
     final categoryMap = categoryState.categoryMap;
 
-    // Transfers with a contact (and commissions) move money in or out of the
-    // wallets, so they count as income/expense like in the day totals
-    final transferChanges = [
-      for (final t in report['transfer']?.transactions ?? const <Rec>[])
-        main.convertToMainCurrency(transferBalanceChange(t), transactionCurrency(t)),
-    ];
-    final totalIncome = _sumInMain(main, report['income']?.transactions ?? const []) +
-        transferChanges.where((c) => c > 0).fold<num>(0, (s, c) => s + c);
-    final totalExpense = _sumInMain(main, report['expense']?.transactions ?? const []) -
-        transferChanges.where((c) => c < 0).fold<num>(0, (s, c) => s + c);
+    // the sums of the lists under the chart, so they always match; the
+    // categories hidden from the chart count too
+    final grouped = {
+      for (final type in const ['income', 'expense']) type: groupByCategory(filtered, type, categoryMap, main),
+    };
+    final totalIncome = _sumOfGroups(grouped['income']!);
+    final totalExpense = _sumOfGroups(grouped['expense']!);
     final leftBalance = totalIncome - totalExpense;
     String expression(num v) => jsTruthy(v) ? formatNumberWithCommas(jsRound(v)) : '0';
 
-    final categories = groupByCategory(filtered, _categoryChartType, categoryMap, main);
+    final categories = grouped[_categoryChartType]!;
     // the shown categories start over when the grouping changes (the Vue map
     // was replaced, every showInChart back to true)
     final identity = (_categoryChartType, filtered);
@@ -647,8 +591,8 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
       _clickedCategoryKey = null;
     }
     final shown = [for (final c in categories) if (!_hiddenCategories.contains(c.key)) c];
-    final totalSelected = shown.fold<num>(0, (s, c) => s + _sumInMain(main, c.transactions));
-    String percentOf(StatCategory c) => (_sumInMain(main, c.transactions) / totalSelected * 100).toStringAsFixed(2);
+    final totalSelected = _sumOfGroups(shown);
+    String percentOf(StatCategory c) => (c.expense / totalSelected * 100).toStringAsFixed(2);
     StatCategory? clicked;
     for (final c in shown) {
       if (c.key == _clickedCategoryKey) clicked = c;
@@ -733,7 +677,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                             ? Text('تراکنشی وجود ندارد', style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain10))
                             : clicked == null
                                 ? const SizedBox.shrink()
-                                : _chartData(p, clicked, categoryMap, main, mainName, percentOf(clicked)),
+                                : _chartData(p, clicked, categoryMap, mainName, percentOf(clicked)),
                       ),
                       PositionedDirectional(
                         start: 0,
@@ -830,8 +774,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
           : [
               for (final c in shown)
                 PieChartSectionData(
-                  value: double.parse((_sumInMain(ref.read(mainCurrencyProvider), c.transactions) / totalSelected * 100)
-                      .toStringAsFixed(2)),
+                  value: double.parse((c.expense / totalSelected * 100).toStringAsFixed(2)),
                   color: _categoryColor(c.category, categoryMap),
                   radius: thickness,
                   showTitle: false,
@@ -862,7 +805,6 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     PoolatoColors p,
     StatCategory clicked,
     Map<String, Rec> categoryMap,
-    MainCurrency main,
     String mainName,
     String percent,
   ) {
@@ -880,7 +822,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
         SizedBox(height: space(1)),
         Padding(
           padding: EdgeInsets.only(bottom: space(1)),
-          child: Text(clicked.key,
+          child: Text(clicked.name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
@@ -888,7 +830,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
         ),
         SizedBox(height: space(1)),
         Text(
-          '${formatNumberWithCommas(jsRound(_sumInMain(main, clicked.transactions)))} $mainName',
+          '${formatNumberWithCommas(jsRound(clicked.expense))} $mainName',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
@@ -943,7 +885,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                   ),
                   SizedBox(width: space(2)),
                   Expanded(
-                    child: Text(category.key,
+                    child: Text(category.name,
                         maxLines: 1,
                         softWrap: false,
                         overflow: TextOverflow.ellipsis,
@@ -952,7 +894,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                   SizedBox(width: space(2)),
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: '${formatNumberWithCommas(category.expense)} $mainName '),
+                      TextSpan(text: '${formatNumberWithCommas(jsRound(category.expense))} $mainName '),
                       TextSpan(
                         text: showInChart ? '(${(category.expense / totalSelected * 100).toStringAsFixed(2)}%)' : '( - )',
                         style: PoolatoTypography.bodySmall.copyWith(color: p.textOnMain40),
@@ -973,34 +915,49 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   }
 
   void _showCategoryTransactions(StatCategory category, FilterState filterState) {
-    final main = ref.read(mainCurrencyProvider);
-    final mainName = '${main.mainCurrency?['name'] ?? ''}';
-    Rec? head;
-    for (final c in ref.read(categoryProvider).allCategoriesTree) {
-      if (c['id'] == category.category['id']) head = c;
+    final type = _categoryChartType;
+    Rec? head = transferHeadCategory(category);
+    if (head == null) {
+      for (final c in ref.read(categoryProvider).allCategoriesTree) {
+        if (c['id'] == category.category['id']) head = c;
+      }
     }
-    final isExpense = _categoryChartType == 'expense';
+    final isTransfer = head?['isTransfer'] == true;
+    final headId = category.category['id'];
     final date = filterState.date;
     Navigator.of(context).push(PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 400),
       reverseTransitionDuration: const Duration(milliseconds: 400),
-      pageBuilder: (_, _, _) => CategoryTransactionsPage(
-        headCategory: head ?? category.category,
-        transactions: category.transactions,
-        periodText: '${date['from']} - ${date['to']}',
-        totalTextOf: (showing, transactions) {
-          Object? currency;
-          num sum = 0;
-          for (final t in transactions) {
-            currency = transactionCurrency(t);
-            sum += jsNumber(t['amount']);
-          }
-          final isSub = jsTruthy(showing['parentId']);
-          if (isSub && !(sum > 0)) return '';
-          return '${isExpense ? 'کل هزینه' : 'کل درآمد'}: '
-              '${formatNumberWithCommas(main.convertToMainCurrency(sum, currency))} $mainName';
-        },
-      ),
+      pageBuilder: (_, _, _) => Consumer(builder: (context, ref, _) {
+        final main = ref.watch(mainCurrencyProvider);
+        final groups = groupByCategory(
+          ref.watch(filteredTransactionsProvider),
+          type,
+          ref.watch(categoryProvider.select((s) => s.categoryMap)),
+          main,
+        );
+        // the group as it is now: a transaction may be edited on the page
+        final current = groups.where((g) => g.key == category.key).firstOrNull;
+        return CategoryTransactionsPage(
+          headCategory: head ?? category.category,
+          transactions: current?.transactions ?? const [],
+          periodText: '${date['from']} - ${date['to']}',
+          // there is nothing to pick for the commissions
+          canOpenSubCategories: headId != TRANSFER_FEE['id'],
+          totalTextOf: (_, transactions) {
+            num total = 0;
+            for (final t in transactions) {
+              final amount = isTransfer
+                  ? getTransferParts(t).where((part) => part.category['id'] == headId).firstOrNull?.amount ?? 0
+                  : jsNumber(t['amount']);
+              total += main.convertToMainCurrency(amount, getTransactionCurrency(t));
+            }
+            if (!jsTruthy(total)) return '';
+            final label = isTransfer ? 'مجموع' : (type == 'expense' ? 'کل هزینه' : 'کل درآمد');
+            return '$label: ${formatNumberWithCommas(jsNum(jsRound(total * 100) / 100))} ${main.mainCurrency?['name'] ?? ''}';
+          },
+        );
+      }),
       transitionsBuilder: (_, animation, _, child) => SlideTransition(
         position: Tween(begin: const Offset(1, 0), end: Offset.zero)
             .animate(CurvedAnimation(parent: animation, curve: const Cubic(0.54, 0.35, 0.29, 0.99))),

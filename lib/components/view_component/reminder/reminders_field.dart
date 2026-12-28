@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../constants/reminder.dart';
 import '../../../stores/reminder/reminder_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
@@ -26,9 +27,11 @@ class _RemindersList extends StatelessWidget {
     this.dueDate = '',
     this.allowDate = false,
     this.gap = 6,
+    this.daily = false,
   });
 
   final double gap;
+  final bool daily;
   final String title;
   final TextStyle titleStyle;
   final List<Map<String, dynamic>> reminders;
@@ -48,6 +51,7 @@ class _RemindersList extends StatelessWidget {
         dueNoun: dueNoun,
         dueDate: dueDate,
         allowDate: allowDate,
+        daily: daily,
       );
 
   @override
@@ -65,7 +69,8 @@ class _RemindersList extends StatelessWidget {
           onOpen: () => _openSheet(context, (step: 'edit', id: reminder['id'])),
           onRemove: () => onChanged([for (final r in reminders) if (r['id'] != reminder['id']) r]),
         ),
-      if (canAddReminder(reminders)) ReminderAddButton(onPressed: () => _openSheet(context, (step: 'add', id: null))),
+      if (canAddReminder(reminders, isDaily: daily))
+        ReminderAddButton(onPressed: () => _openSheet(context, (step: 'add', id: null))),
       if (hint.isNotEmpty)
         Padding(
           padding: EdgeInsets.symmetric(horizontal: space(1)),
@@ -74,7 +79,7 @@ class _RemindersList extends StatelessWidget {
     ];
     return Semantics(
       container: true,
-      label: 'یادآور',
+      label: title,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -128,6 +133,7 @@ class RemindersCard extends ConsumerWidget {
   const RemindersCard({
     super.key,
     required this.target,
+    this.title = 'یادآور',
     this.subtitle = '',
     this.hint = '',
     this.dueNoun = 'سررسید',
@@ -138,6 +144,7 @@ class RemindersCard extends ConsumerWidget {
 
   /// { type: 'loan', id }
   final Map<String, dynamic> target;
+  final String title;
   final String subtitle;
   final String hint;
   final String dueNoun;
@@ -156,7 +163,8 @@ class RemindersCard extends ConsumerWidget {
       decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(Radii.r4x)),
       child: _RemindersList(
       gap: space(2),
-      title: 'یادآور',
+      daily: target['type'] == 'daily',
+      title: title,
       titleStyle: titleStyle ?? PoolatoTypography.bodyMedium.copyWith(fontWeight: FontWeight.w700, color: p.onSurface),
       reminders: reminders,
       // saved as soon as they change
@@ -169,4 +177,18 @@ class RemindersCard extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Port of daily-reminders-card.vue: the reminders to record the day's
+/// transactions (settings, intro).
+class DailyRemindersCard extends StatelessWidget {
+  const DailyRemindersCard({super.key});
+
+  @override
+  Widget build(BuildContext context) => const RemindersCard(
+        target: DAILY_TARGET,
+        title: 'یادآوری روزانه ثبت تراکنش‌ها',
+        subtitle: 'ثبت تراکنش‌های روز',
+        hint: 'تا $MAX_DAILY_REMINDERS یادآور که هر روز سر ساعت خودشان تکرار می‌شوند.',
+      );
 }

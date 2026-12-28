@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../constants/tools_tiles.dart';
 import '../../index_db/database_provider.dart';
 import '../../libs/http.dart';
+import '../../modules/legacy_import/legacy_import.dart';
 import '../../modules/storage_manager/local_storage.dart';
 import '../../plugins/toast/toast.dart';
 import '../../services/user_service.dart' as user_service;
@@ -144,6 +145,8 @@ class UserNotifier extends Notifier<UserState> {
   /// callers restart the app state with `ref.invalidate` on the data providers.
   Future<void> deleteLocalData() async {
     await ref.read(databaseProvider).deleteAllData();
+    // also what the old (Vue) version left on the device
+    await const LegacyImport().clear();
     for (final key in ['assets', 'budgets', 'category', 'loan', 'resource', 'transaction']) {
       localStorage.removeItem(key);
     }
@@ -237,28 +240,14 @@ class UserNotifier extends Notifier<UserState> {
 
   void setSeenIntro(bool value) => _set({'hasSeenIntro': value});
 
-  Map<String, dynamic> _reminders() =>
-      jsonDecode(jsonEncode(state.data['reminders'])) as Map<String, dynamic>;
-
-  void _setReminder(String type, {bool? enabled, Map<String, dynamic>? time}) {
-    final reminders = _reminders();
-    final prefix = type == 'daily' ? 'dailyReminder' : 'installmentReminder';
-    if (enabled != null) {
-      reminders[type]['enabled'] = enabled;
-      localStorage.setItem('${prefix}Enabled', jsonEncode(enabled));
-    }
-    if (time != null) {
-      reminders[type]['time'] = time;
-      localStorage.setItem('${prefix}Time', jsonEncode(time));
-    }
+  /// An old notification toggle turned into reminders (see the reminder
+  /// store), so it's off for good.
+  void clearLegacyReminderSetting(String key) {
+    final reminders = jsonDecode(jsonEncode(state.data['reminders'])) as Map<String, dynamic>;
+    reminders[key]['enabled'] = false;
+    localStorage.removeItem('${key}ReminderEnabled');
     _set({'reminders': reminders});
   }
-
-  void setDailyReminder(bool enabled, [Map<String, dynamic>? time]) => _setReminder('daily', enabled: enabled, time: time);
-  void setDailyReminderTime(Map<String, dynamic> time) => _setReminder('daily', time: time);
-  void setInstallmentReminder(bool enabled, [Map<String, dynamic>? time]) =>
-      _setReminder('installment', enabled: enabled, time: time);
-  void setInstallmentReminderTime(Map<String, dynamic> time) => _setReminder('installment', time: time);
 
   void setShowTransactionRemainingBalance(bool value) => _set({'showTransactionRemainingBalance': value});
   void setPullToRefreshEnabled(bool value) => _set({'pullToRefreshEnabled': value});

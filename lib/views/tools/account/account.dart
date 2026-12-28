@@ -20,6 +20,7 @@ import '../../../components/general/confirmation_modal.dart';
 import '../../../components/shared/plus_card.dart';
 import '../../../config/app_info.dart';
 import '../../../index_db/database_provider.dart';
+import '../../../modules/legacy_import/legacy_import.dart';
 import '../../../modules/storage_manager/local_storage.dart';
 import '../../../plugins/toast/toast.dart';
 import '../../../router/config/route_names.dart';
@@ -56,6 +57,8 @@ class _AccountViewState extends ConsumerState<AccountView> {
   Future<void> _logout() async {
     await ref.read(databaseProvider).deleteAllData();
     await localStorage.clear();
+    // also what the old (Vue) version left on the device
+    await const LegacyImport().clear();
   }
 
   Future<void> _handleLogout() async {

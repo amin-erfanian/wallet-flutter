@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../libs/jalaali.dart' show jalaaliMonthLength;
+import '../../../../constants/transfer_categories.dart';
 import '../../../../modules/event_bus/event_bus.dart';
 import '../../../../stores/category/category_notifier.dart';
 import '../../../../stores/filter/filter_notifier.dart';
@@ -347,8 +348,13 @@ class _TransactionFiltersState extends ConsumerState<TransactionFilters> {
       return [for (final e in ix) e.$2];
     }
 
-    final expenseHeads = [for (final c in categoryTree) if (c['type'] == 'expense') c];
-    final incomeHeads = [for (final c in categoryTree) if (c['type'] == 'income') c];
+    // the head categories, and the transfers with contacts that count as the type
+    List<Rec> headsOf(String type) => [
+          for (final c in [...categoryTree, ...CONTACT_TRANSFER_CATEGORIES])
+            if (c['type'] == type) c,
+        ];
+    final expenseHeads = headsOf('expense');
+    final incomeHeads = headsOf('income');
 
     List<Object?> groupIds(Rec head) => [head['id'], for (final child in head['subCategories'] as List? ?? const []) (child as Map)['id']];
     final selectedCategories = state.categoryIds.toSet();

@@ -63,6 +63,22 @@ class LocalStorage {
     }
   }
 
+  /// Saves many values and waits until they are written (the legacy import).
+  Future<void> importAll(Map<String, String> values) async {
+    for (final MapEntry(:key, :value) in values.entries) {
+      if (secureKeys.contains(key)) {
+        _secureCache[key] = value;
+        try {
+          await _secure.write(key: key, value: value);
+        } catch (_) {
+          // Keystore problems: logged in until the app restarts
+        }
+      } else if (!await _prefs.setString(key, value)) {
+        throw StateError('Could not save the preferences');
+      }
+    }
+  }
+
   /// localStorage.clear(): every key, including the tokens.
   Future<void> clear() async {
     _secureCache.clear();

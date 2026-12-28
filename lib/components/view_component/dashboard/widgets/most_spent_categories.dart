@@ -17,6 +17,7 @@ import '../../../../utilities/get_formatted_date.dart';
 import '../../../../utilities/jalaali_calculations.dart';
 import '../../../../utilities/js_array.dart';
 import '../../../../utilities/js_values.dart';
+import '../../../../utilities/transaction_balance_utilities.dart';
 import '../../../common/base/base_icon.dart';
 import '../../../shared/titled_transaction_list.dart';
 import '../../transactions/subcategories_bottom_sheet.dart';
@@ -210,6 +211,7 @@ class CategoryTransactionsPage extends ConsumerStatefulWidget {
     required this.headCategory,
     required this.transactions,
     this.periodText = '30 روز گذشته',
+    this.canOpenSubCategories = true,
     this.totalTextOf,
   });
 
@@ -220,6 +222,8 @@ class CategoryTransactionsPage extends ConsumerStatefulWidget {
 
   /// the period under the total (the transactions page: the filter's dates)
   final String periodText;
+
+  final bool canOpenSubCategories;
 
   /// The total line for the shown category and its transactions; the most
   /// spent widget's (کل هزینه in the transactions' currency) by default.
@@ -234,8 +238,14 @@ class _CategoryTransactionsPageState extends ConsumerState<CategoryTransactionsP
 
   bool get _isSub => _showingCategory['parentId'] != null && _showingCategory['parentId'] != '';
 
+  // a contact is what a transfer category has instead of subcategories
+  static bool _isInSubCategory(Rec t, Object? subId) {
+    final sub = t['type'] == 'transfer' ? getTransferContact(t) : t['category'] as Map?;
+    return sub?['id'] == subId;
+  }
+
   List<Rec> get _showingTransactions => _isSub
-      ? [for (final t in widget.transactions) if ((t['category'] as Map?)?['id'] == _showingCategory['id']) t]
+      ? [for (final t in widget.transactions) if (_isInSubCategory(t, _showingCategory['id'])) t]
       : widget.transactions;
 
   String get _categoryTotalExpense {
@@ -286,12 +296,14 @@ class _CategoryTransactionsPageState extends ConsumerState<CategoryTransactionsP
                   children: [
                     GestureDetector(
                       key: const ValueKey('most-spent-subcategories'),
-                      onTap: _openSubCategories,
+                      onTap: widget.canOpenSubCategories ? _openSubCategories : null,
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const RotatedBox(quarterTurns: 1, child: BaseIcon('arrow-right', size: 18, color: white)),
-                          SizedBox(width: space(2)),
+                          if (widget.canOpenSubCategories) ...[
+                            const RotatedBox(quarterTurns: 1, child: BaseIcon('arrow-right', size: 18, color: white)),
+                            SizedBox(width: space(2)),
+                          ],
                           Text('${_showingCategory['name']}', style: PoolatoTypography.bodyLarge.copyWith(color: white)),
                         ],
                       ),

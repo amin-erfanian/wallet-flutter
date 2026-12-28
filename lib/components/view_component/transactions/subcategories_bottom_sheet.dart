@@ -33,6 +33,9 @@ class SubcategoriesBottomSheet extends StatelessWidget {
   final Map<String, dynamic> headCategory;
   final List<Map<String, dynamic>> transactions;
 
+  /// a transfer category: its "subcategories" are contacts
+  bool get _isTransfer => headCategory['isTransfer'] == true;
+
   // every non-deleted sub category, plus deleted ones that still have
   // transactions in the current list
   List<Map<String, dynamic>> get _visibleSubCategories => [
@@ -86,14 +89,14 @@ class SubcategoriesBottomSheet extends StatelessWidget {
                 children: [
                   Padding(
                     padding: EdgeInsets.all(space(2)),
-                    child: Text('انتخاب زیر مجموعه',
+                    child: Text(_isTransfer ? 'انتخاب مخاطب' : 'انتخاب زیر مجموعه',
                         style: PoolatoTypography.titleSmall.copyWith(color: const Color(0xFFFAFAFA))),
                   ),
                   SizedBox(height: space(4)),
                   Padding(
                     padding: EdgeInsets.all(space(2)),
                     child: Text(
-                      'برای نمایش تراکنش‌های مربوط به هر زیر مجموعه روی آن کلیک کنید.',
+                      'برای نمایش تراکنش‌های مربوط به هر ${_isTransfer ? 'مخاطب' : 'زیر مجموعه'} روی آن کلیک کنید.',
                       textAlign: TextAlign.center,
                       style: PoolatoTypography.bodySmall.copyWith(color: const Color(0xFFFAFAFA)),
                     ),
@@ -122,7 +125,7 @@ class SubcategoriesBottomSheet extends StatelessWidget {
                   Expanded(child: Container(height: 1, color: p.textOnMain30)),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: space(2)),
-                    child: Text('زیر مجموعه‌ها', style: PoolatoTypography.bodySmall.copyWith(color: p.textOnMain30)),
+                    child: Text(_isTransfer ? 'مخاطبین' : 'زیر مجموعه‌ها', style: PoolatoTypography.bodySmall.copyWith(color: p.textOnMain30)),
                   ),
                   Expanded(child: Container(height: 1, color: p.textOnMain30)),
                 ],

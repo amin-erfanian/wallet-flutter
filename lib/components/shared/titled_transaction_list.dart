@@ -19,6 +19,7 @@ import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/get_formatted_date.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
+import '../../utilities/transaction_balance_utilities.dart';
 import '../common/base/base_icon.dart';
 import 'day_currencies_sheet.dart';
 import '../view_component/transactions/edit_transaction/edit_transaction.dart';
@@ -118,7 +119,7 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
     if (_hasMoreGroups) setState(() => _currentIndex += _batchSize);
   }
 
-  // the list's own conversion: by the wallet's currency (a contact has none → 0)
+  // the list's own conversion (no currency → 0)
   num _convert(MainCurrency main, Object? amount, Object? fromCurrencyName) {
     final value = jsNumber(amount);
     if (!jsTruthy(value) || !jsTruthy(fromCurrencyName)) return 0;
@@ -129,40 +130,20 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
   num _balanceInMainCurrency(MainCurrency main, List<Map<String, dynamic>> transactions) {
     num balance = 0;
     for (final t in transactions) {
-      final amount = _convert(main, t['amount'], (t['resource'] as Map?)?['currency']);
+      final currency = getTransactionCurrency(t);
+      if (t['type'] == 'transfer') {
+        balance += _convert(main, getTransferBalanceChange(t), currency);
+        continue;
+      }
+      final amount = _convert(main, t['amount'], currency);
       if (t['type'] == 'income') balance += amount;
       if (t['type'] == 'expense') balance -= amount;
     }
     return balance;
   }
 
-  // Group transactions by currency; toman and rial count as the main one
-  // of the two, in its unit
-  static List<CurrencyBalance> _currencyBalances(MainCurrency main, List<Map<String, dynamic>> transactions) {
-    final groups = <String, ({num income, num expense})>{};
-    for (final t in transactions) {
-      final shown = main.toMainUnit(t['amount'], (t['resource'] as Map?)?['currency']);
-      final currency = '${shown.currency}';
-      final g = groups[currency] ?? (income: 0, expense: 0);
-      final n = jsNumber(shown.amount);
-      final amount = n.isNaN ? 0 : n;
-      groups[currency] = (
-        income: g.income + (t['type'] == 'income' ? amount : 0),
-        expense: g.expense + (t['type'] == 'expense' ? amount : 0),
-      );
-    }
-    final list = [
-      for (final e in groups.entries)
-        (currency: e.key, income: e.value.income, expense: e.value.expense, balance: e.value.income - e.value.expense),
-    ];
-    return jsSorted(list, (a, b) {
-      if (b.expense != a.expense) return (b.expense - a.expense).sign.toInt();
-      return (b.balance - a.balance).sign.toInt();
-    });
-  }
-
   Future<void> _showAllCurrencies(MainCurrency main, List<Map<String, dynamic>> transactions) =>
-      showDayCurrenciesSheet(context, _currencyBalances(main, transactions));
+      showDayCurrenciesSheet(context, currencyBalancesOf(transactions, main));
 
   @override
   Widget build(BuildContext context) {
@@ -296,7 +277,7 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
                       if (balance < 0) const TextSpan(text: '-', style: signStyle),
                       if (balance > 0) const TextSpan(text: '+', style: signStyle),
                       TextSpan(text: ' ${main.mainCurrency?['name'] ?? ''}'),
-                      if (_currencyBalances(main, group.transactions).length > 1)
+                      if (currencyBalancesOf(group.transactions, main).length > 1)
                         WidgetSpan(
                           alignment: PlaceholderAlignment.middle,
                           child: GestureDetector(

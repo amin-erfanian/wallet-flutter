@@ -1,5 +1,6 @@
 // Port of stores/reminder/{state,getters,actions}.js (Pinia store
-// `reminder`): an item's reminders (loans, notes, checks, contacts' dues),
+// `reminder`): an item's reminders (loans, notes, checks, contacts' dues)
+// and the daily ones ({ type: 'daily' }, to record the day's transactions),
 // kept in the `reminders` IDB store and synced; deleted ones stay marked
 // isDeleted so the deletion syncs. Every change reschedules the device's
 // notifications (reminder-scheduler).
@@ -25,7 +26,11 @@ export '../../index_db/simple_stores.dart' show Rec;
 
 // the old global installment setting reminded 7, 3 and 1 day before
 const List<int> _legacyInstallmentOffsets = [7, 3, 1];
+// set by the versions that moved the installment setting before
 const String _legacyMigrationKey = 'remindersMigratedFromInstallmentSetting';
+// one id for the reminder made from the old daily setting, so devices that
+// each had it on end up with one after a sync
+const String _legacyDailyReminderId = '64a1170000000000000000d1';
 
 // while the app stays open (Android), the schedule window moves ahead and
 // claims are renewed this often; coming back to the app does it too
@@ -90,13 +95,14 @@ class ReminderNotifier extends Notifier<ReminderState> {
     state = state.copyWith(reminders: [for (final r in saved) if (r['isDeleted'] != true) r], isLoaded: true);
   }
 
-  /// On app load: reads the reminders, turns the old installment setting
-  /// into reminders once, and schedules them.
+  /// On app load: reads the reminders, turns the old daily and installment
+  /// settings into reminders once, and schedules them.
   Future<void> initialize() async {
     try {
       await loadReminders();
       await refreshPermission();
       await migrateLegacyInstallmentSetting();
+      await migrateLegacyDailySetting();
     } catch (error, stack) {
       reportError(error, stackTrace: stack, context: {'where': '[ReminderStore] initializing failed'});
     }
@@ -178,6 +184,18 @@ class ReminderNotifier extends Notifier<ReminderState> {
     unawaited(rescheduleReminders());
   }
 
+  /// Removes one reminder, from the list of all of them.
+  Future<void> deleteReminder(Rec reminder) async {
+    final target = Map<String, dynamic>.from(reminder['target'] as Map);
+    await setTargetReminders(target, [
+      for (final r in state.reminders)
+        if ((r['target'] as Map?)?['type'] == target['type'] &&
+            (r['target'] as Map?)?['id'] == target['id'] &&
+            r['id'] != reminder['id'])
+          r,
+    ]);
+  }
+
   /// The item was deleted: so are its reminders.
   Future<void> deleteTargetReminders(Map<String, dynamic> target) => setTargetReminders(target, const []);
 
@@ -185,16 +203,11 @@ class ReminderNotifier extends Notifier<ReminderState> {
   /// keep that: each loan with unpaid installments gets the same reminders
   /// as its own, once.
   Future<void> migrateLegacyInstallmentSetting() async {
-    if (jsTruthy(localStorage.getItem(_legacyMigrationKey))) return;
+    final legacy = _legacySetting('installment');
+    if (legacy == null) return;
 
-    final userReminders = ref.read(userProvider).data['reminders'];
-    final legacy = userReminders is Map ? userReminders['installment'] : null;
-
-    if (notificationService.isNative && legacy is Map && legacy['enabled'] == true) {
-      final legacyTime = legacy['time'];
-      final time = toTimeString(legacyTime is Map
-          ? (hour: (legacyTime['hour'] as num?)?.toInt() ?? 0, minute: (legacyTime['minute'] as num?)?.toInt() ?? 0)
-          : (hour: 9, minute: 0));
+    if (!jsTruthy(localStorage.getItem(_legacyMigrationKey))) {
+      final time = toTimeString(_legacyTime(legacy) ?? (hour: 9, minute: 0));
       final loans = await idbGetLoans();
       final withReminders = {for (final r in state.reminders) (r['target'] as Map?)?['id']};
 
@@ -209,6 +222,40 @@ class ReminderNotifier extends Notifier<ReminderState> {
       }
     }
 
-    localStorage.setItem(_legacyMigrationKey, 'true');
+    ref.read(userProvider.notifier).clearLegacyReminderSetting('installment');
+  }
+
+  /// The old daily setting becomes a daily reminder at its time, once.
+  Future<void> migrateLegacyDailySetting() async {
+    final legacy = _legacySetting('daily');
+    if (legacy == null) return;
+
+    if (state.remindersOf(DAILY_TARGET['type']!, DAILY_TARGET['id']).isEmpty) {
+      final time = _legacyTime(legacy) ?? (hour: 19, minute: 0);
+      await setTargetReminders(DAILY_TARGET, [
+        {
+          'id': _legacyDailyReminderId,
+          'offsetDays': 0,
+          // reminders are in 5-minute steps, the old setting wasn't
+          'time': toTimeString((hour: time.hour, minute: time.minute ~/ 5 * 5)),
+        },
+      ]);
+    }
+
+    ref.read(userProvider.notifier).clearLegacyReminderSetting('daily');
+  }
+
+  // the old toggle [key], when it's on
+  Map? _legacySetting(String key) {
+    final settings = ref.read(userProvider).data['reminders'];
+    final legacy = settings is Map ? settings[key] : null;
+    return legacy is Map && legacy['enabled'] == true ? legacy : null;
+  }
+
+  ({int hour, int minute})? _legacyTime(Map legacy) {
+    final time = legacy['time'];
+    if (time is! Map) return null;
+    int read(String key) => time[key] is num ? (time[key] as num).toInt() : 0;
+    return (hour: read('hour'), minute: read('minute'));
   }
 }

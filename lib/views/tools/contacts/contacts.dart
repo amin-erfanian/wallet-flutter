@@ -15,7 +15,7 @@ import '../../../components/general/action_bottom_sheet.dart';
 import '../../../components/general/confirmation_modal.dart';
 import '../../../components/general/options.dart';
 import '../../../components/general/swipe_action.dart';
-import '../../../components/view_component/tools/contacts/add_contact.dart';
+import '../../../components/view_component/tools/contacts/contact_form_sheet.dart';
 import '../../../constants/contact_sort.dart';
 import '../../../stores/contacts/contacts_notifier.dart';
 import '../../../theme/poolato_colors.dart';

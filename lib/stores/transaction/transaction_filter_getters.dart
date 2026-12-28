@@ -1,12 +1,14 @@
 // The getters of stores/transaction/getters.js that read the filter store:
-// filteredTransactions, groupedTransactionsByDate, transactionTotalReport,
-// lastSalaryTransaction (Phase 7).
+// filteredTransactions, groupedTransactionsByDate, lastSalaryTransaction
+// (Phase 7).
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants/transfer_categories.dart';
 import '../../utilities/get_formatted_date.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
 import '../../utilities/remove_date_padding_utilities.dart';
+import '../../utilities/transaction_balance_utilities.dart';
 import '../filter/filter_notifier.dart';
 import 'transaction_notifier.dart';
 
@@ -40,7 +42,16 @@ List<Rec> filterTransactions(List<Rec> transactionList, FilterState filterState)
         if (!isContactResource && !resourceIds.contains(resource?['id'])) return false;
 
         final categoryId = (transaction['category'] as Map?)?['id'];
-        if (!categoryIds.contains(categoryId) && categoryId != 'transfer') return false;
+        // a transfer with a contact has its own items there, one between the
+        // user's wallets only the transfer type
+        Object? contactTransferId;
+        if (categoryId == 'transfer') {
+          for (final part in getTransferParts(transaction)) {
+            if (CONTACT_TRANSFER_CATEGORIES.contains(part.category)) contactTransferId ??= part.category['id'];
+          }
+        }
+        final isWalletTransfer = categoryId == 'transfer' && contactTransferId == null;
+        if (!isWalletTransfer && !categoryIds.contains(contactTransferId ?? categoryId)) return false;
 
         if (!types.contains(transaction['type'])) return false;
 
@@ -92,38 +103,10 @@ List<DayGroup> groupTransactionsByDate(List<Rec> transactions) {
   ];
 }
 
-typedef TypeReport = ({num amount, List<Rec> transactions, int count});
-
-/// transactionTotalReport: per type, newest first.
-Map<String, TypeReport> transactionTotalReportOf(List<Rec> filtered) {
-  final groups = <String, List<Rec>>{};
-  final amounts = <String, num>{};
-  for (final transaction in filtered) {
-    final type = '${transaction['type']}';
-    groups.putIfAbsent(type, () => []).add(transaction);
-    amounts[type] = (amounts[type] ?? 0) + jsNumber(transaction['amount']);
-  }
-  return {
-    for (final entry in groups.entries)
-      entry.key: (
-        amount: jsNum(amounts[entry.key]!),
-        transactions: jsSorted(entry.value, (a, b) {
-          final da = _comparable(a['date']), db = _comparable(b['date']);
-          if (da != null && db != null && da != db) return (db - da).sign;
-          return _byCreatedAtDesc(a, b);
-        }),
-        count: entry.value.length,
-      ),
-  };
-}
-
 final filteredTransactionsProvider = Provider<List<Rec>>((ref) => filterTransactions(
       ref.watch(transactionProvider.select((s) => s.transactionList)),
       ref.watch(filterProvider),
     ));
-
-final transactionTotalReportProvider =
-    Provider<Map<String, TypeReport>>((ref) => transactionTotalReportOf(ref.watch(filteredTransactionsProvider)));
 
 /// lastSalaryTransaction: the newest transaction in the حقوق category, only
 /// while lastSalary is the period.

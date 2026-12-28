@@ -185,7 +185,7 @@ class _CheckFormSheetState extends ConsumerState<CheckFormSheet> {
   }
 
   Future<void> _openContactSelection() async {
-    final contacts = await showContactSelection(context, selectedContacts: _contacts, multiSelect: true);
+    final contacts = await showContactSelection(context, selectedContacts: _contacts, showAddContact: true);
     if (contacts != null) _set('contacts', [...contacts]);
   }
 

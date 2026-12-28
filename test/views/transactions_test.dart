@@ -17,6 +17,7 @@ import 'package:poolato/stores/transaction/transaction_notifier.dart';
 import 'package:poolato/theme/app_theme.dart';
 import 'package:poolato/utilities/jalaali_calculations.dart';
 import 'package:poolato/utilities/number_to_persian_ordinal.dart';
+import 'package:poolato/utilities/transaction_balance_utilities.dart';
 import 'package:poolato/views/tools/import_tx/import_tx.dart';
 import 'package:poolato/views/transactions/transactions_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -93,13 +94,21 @@ void main() {
     ];
     expect(filterTransactions(list, _filterState()).map((t) => t['id']), ['1', '5', 'c', 't']);
     expect(filterTransactions(list, _filterState(types: ['expense'])).map((t) => t['id']), ['1', 'c']);
+    // a transfer with a contact passes with its own item, not as a transfer
+    final given = {
+      ..._tx('g', '1405/1/7', 10, type: 'transfer'),
+      'category': {'id': 'transfer'},
+      'destination': {'id': 'k', 'phone': '0912'},
+    };
+    expect(filterTransactions([given], _filterState()), isEmpty);
+    expect(filterTransactions([given], _filterState(categoryIds: ['transfer-to-contact'])).single['id'], 'g');
     // fromStart: any date
     expect(filterTransactions(list, _filterState(periodKey: 'fromStart')).map((t) => t['id']), ['1', '4', '5', 'c', 't']);
     // no date yet: nothing
     expect(filterTransactions(list, _filterState(from: '')), isEmpty);
   });
 
-  test('grouping by day, the type report and transfer balance changes', () {
+  test('grouping by day, and transfer balance changes', () {
     final list = [
       _tx('1', '1405/01/02', 100, createdAt: '2026-01-01T10'),
       _tx('2', '1405/1/2', 50, type: 'income', createdAt: '2026-01-01T12'),
@@ -111,11 +120,6 @@ void main() {
     expect(groups[1].income, 50);
     expect(groups[1].expense, 100);
 
-    final report = transactionTotalReportOf(list);
-    expect(report['expense']!.amount, 130);
-    expect(report['expense']!.count, 2);
-    expect(report['income']!.transactions.single['id'], '2');
-
     final walletToContact = {
       'type': 'transfer',
       'amount': 1000,
@@ -124,8 +128,8 @@ void main() {
       'hasCommission': true,
       'commissionAmount': '1,100',
     };
-    expect(transferBalanceChange(walletToContact), -2100);
-    expect(transferBalanceChange({...walletToContact, 'destinationType': 'wallet', 'hasCommission': false}), 0);
+    expect(getTransferBalanceChange(walletToContact), -2100);
+    expect(getTransferBalanceChange({...walletToContact, 'destinationType': 'wallet', 'hasCommission': false}), 0);
     final balances = currencyBalancesOf([...list, walletToContact]);
     expect(balances.single.currency, 'تومان');
     expect(balances.single.income, 50);

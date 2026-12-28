@@ -165,7 +165,6 @@ class _DebtExporterSheetState extends ConsumerState<DebtExporterSheet> {
     final picked = await showContactSelection(
       context,
       title: 'انتخاب طرف حساب',
-      multiSelect: true,
       selectedContacts: _contacts,
     );
     if (picked != null && mounted) setState(() => _contacts = picked);

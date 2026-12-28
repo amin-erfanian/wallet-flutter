@@ -9,5 +9,6 @@ class MainActivity : FlutterFragmentActivity() {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(SmsReaderPlugin())
         flutterEngine.plugins.add(LocalBackupStoragePlugin())
+        flutterEngine.plugins.add(LegacyImportPlugin())
     }
 }

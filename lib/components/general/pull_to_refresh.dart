@@ -2,9 +2,8 @@
 // top 100px of the screen moves the page down and, past 100px, syncs. The
 // strip behind the page tells when the last sync was.
 //
-// Different on purpose: the strip's text colour contrasts with the page's top
-// colour (in Vue it is only dark on exactly #fafafa, so it can't be read on
-// the light theme's #f7f7f7), and a pull can't start during a refresh.
+// The strip's text colour contrasts with the page's top colour, and a pull
+// can't start during a refresh.
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -61,7 +60,7 @@ class _PullToRefreshState extends ConsumerState<PullToRefresh> {
   double _startY = 0;
   double _pullDistance = 0;
   bool _isRefreshing = false;
-  // the way back after a refresh is animated, letting go isn't
+  // follows the finger during a pull, slides back after it
   bool _isAnimated = false;
   String _syncPhrase = '';
 
@@ -89,7 +88,11 @@ class _PullToRefreshState extends ConsumerState<PullToRefresh> {
   }
 
   void _reset() {
-    if (_pullDistance != 0) setState(() => _pullDistance = 0);
+    if (_pullDistance == 0) return;
+    setState(() {
+      _isAnimated = true;
+      _pullDistance = 0;
+    });
   }
 
   Future<void> _handleUp(PointerUpEvent event) async {

@@ -104,9 +104,10 @@ Future<void> _saveDeliveryChanges(List<Rec> changes) async {
   await ReminderSchedulerHooks.reloadReminders?.call();
 }
 
-// pending notifications this scheduler owns: its own, and the installment
-// ones the old global "installment reminder" setting scheduled
-bool _isOwnedNotification(PendingNotification n) => n.extra['type'] == 'reminder' || n.extra['type'] == 'loan';
+// pending notifications this scheduler owns: its own, and the ones the old
+// global "installment" and "daily" reminder settings scheduled
+const List<String> _ownedTypes = ['reminder', 'loan', 'daily-reminder'];
+bool _isOwnedNotification(PendingNotification n) => _ownedTypes.contains(n.extra['type']);
 
 Map<Object?, List<Rec>> _groupByTarget(Iterable<Rec> reminders) {
   final groups = <Object?, List<Rec>>{};
@@ -118,6 +119,18 @@ Map<Object?, List<Rec>> _groupByTarget(Iterable<Rec> reminders) {
 
 Iterable<Rec> _ofType(List<Rec> reminders, String type) =>
     reminders.where((r) => (r['target'] as Map?)?['type'] == type);
+
+/// Repeating ones: they go on even when the app isn't opened for weeks.
+List<ScheduledNotification> buildDailyNotifications(List<Rec> reminders) => [
+      for (final reminder in _ofType(reminders, 'daily'))
+        ScheduledNotification(
+          id: toNotificationId('${reminder['id']}'),
+          on: parseTime(reminder['time']),
+          title: dailyReminderContent.title,
+          body: dailyReminderContent.body,
+          extra: {'type': 'reminder', 'target': 'daily', 'reminderId': reminder['id'], 'route': '/'},
+        ),
+    ];
 
 List<ScheduledNotification> buildLoanNotifications(
     List<Rec> loans, List<Rec> reminders, ReminderWindow window, MainCurrency main) {
@@ -251,6 +264,7 @@ Future<void> _syncPendingNotifications() async {
 
   final main = ReminderSchedulerHooks.container?.read(mainCurrencyProvider) ?? const MainCurrency(mainCurrency: null);
   bool alive(Rec r) => r['isDeleted'] != true;
+  final daily = buildDailyNotifications(active);
   final all = [
     ...buildLoanNotifications(loans.where(alive).toList(), active, window, main),
     ...buildNoteNotifications(notes.where(alive).toList(), active, window),
@@ -260,12 +274,13 @@ Future<void> _syncPendingNotifications() async {
   // stable, like the JS sort
   final indexed = [for (var i = 0; i < all.length; i++) (i, all[i])]
     ..sort((a, b) {
-      final d = a.$2.at.compareTo(b.$2.at);
+      final d = a.$2.at!.compareTo(b.$2.at!);
       return d != 0 ? d : a.$1 - b.$1;
     });
   final sorted = [for (final e in indexed) e.$2];
   // the soonest ones, if there are more than Android keeps
-  final wanted = sorted.take(MAX_SCHEDULED_REMINDERS).toList();
+  final limit = MAX_SCHEDULED_REMINDERS - daily.length;
+  final wanted = [...daily, ...sorted.take(limit)];
 
   final wantedIds = {for (final n in wanted) n.id};
   final pending = await notificationService.getPendingNotifications();
@@ -282,7 +297,7 @@ Future<void> _syncPendingNotifications() async {
   // limit: those stay the server's until they come closer
   final scheduledIds = {for (final n in wanted) n.extra['reminderId']};
   final cutIds = {
-    for (final n in sorted.skip(MAX_SCHEDULED_REMINDERS))
+    for (final n in sorted.skip(limit))
       if (!scheduledIds.contains(n.extra['reminderId'])) n.extra['reminderId'],
   };
   final deliveredHere = {for (final r in active) if (!cutIds.contains(r['id'])) r['id']};

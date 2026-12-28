@@ -80,7 +80,7 @@ class _CheckFiltersSheetState extends ConsumerState<CheckFiltersSheet> {
           field('contacts', 'طرف حساب', _draft.contacts.map((c) => c['name']).join('، '), 'همه طرف‌حساب‌ها',
               () async {
             final contacts =
-                await showContactSelection(context, selectedContacts: _draft.contacts, multiSelect: true);
+                await showContactSelection(context, selectedContacts: _draft.contacts);
             if (contacts != null) _update(_draft.copyWith(contacts: contacts));
           }),
           field('statuses', 'وضعیت چک', _draft.statuses.map((s) => CHECK_STATUS_MAPPER[s]).join('، '),

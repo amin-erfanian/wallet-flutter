@@ -6,8 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'index_db/database_provider.dart';
+import 'modules/legacy_import/legacy_import.dart';
 import 'modules/storage_manager/local_storage.dart';
 import 'utilities/error_reporter.dart';
+import 'views/legacy_import_view.dart';
 
 // the background SMS receiver's entry point, kept in the build by this export
 export 'utilities/sms_extracter/native_entry.dart' show smsExtractorMain;
@@ -26,7 +29,31 @@ Future<void> main() async {
       reportError(details.exception, stackTrace: details.stack, source: 'flutter');
     };
 
-    final container = ProviderContainer();
-    runApp(UncontrolledProviderScope(container: container, child: PoolatoApp(container: container)));
+    void startApp() {
+      final container = ProviderContainer();
+      runApp(UncontrolledProviderScope(container: container, child: PoolatoApp(container: container)));
+    }
+
+    // the first launch after the update from the Vue version: its data moves
+    // here before any store loads
+    const legacyImport = LegacyImport();
+    bool isImportNeeded;
+    try {
+      isImportNeeded = await legacyImport.isNeeded();
+    } catch (error, stack) {
+      // starting without knowing could put new data next to the old one
+      reportError(error, stackTrace: stack, context: {'where': 'legacy import check'});
+      isImportNeeded = true;
+    }
+    if (!isImportNeeded) return startApp();
+    runApp(LegacyImportApp(
+      onImport: () async {
+        if (await legacyImport.isNeeded()) {
+          await legacyImport.run(database: dbPromise, storage: LocalStorage.instance);
+        }
+      },
+      onSkip: legacyImport.skip,
+      onDone: startApp,
+    ));
   }, (error, stack) => reportError(error, stackTrace: stack, source: 'zone'));
 }

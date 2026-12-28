@@ -1,13 +1,8 @@
-// Port of views/tools/settings/settings.vue (1.25 redesign): sectioned rows.
-// SMS, app lock, the transaction defaults (pick / clear), categories and
-// people, the daily reminder (+ its time while on), the main currency, the
+// Port of views/tools/settings/settings.vue: sectioned rows. SMS, app lock,
+// categories and people, the transaction defaults (pick / clear), the daily
+// reminders and the list of all of them, the main currency, the
 // remaining-balance toggle, the palette, sync / backup / import and deleting
-// the data. The about links moved to the account page.
-// The installment reminder toggle is the PWA's server push (v-if="!isNative"):
-// the app sets reminders on each loan instead, so it is not shown here.
-// Reminder scheduling comes with Phase 9 through [SettingsHooks].
-import 'dart:async';
-
+// the data. The about links are on the account page.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,26 +10,16 @@ import 'package:go_router/go_router.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/common/base/base_toggle.dart';
-import '../../../components/common/time_picker.dart';
+import '../../../components/shared/category_bottom_sheet_component.dart';
 import '../../../components/shared/currencies_bottom_sheet_component.dart';
-import '../../../components/view_component/add_transaction/category_selection.dart';
-import '../../../components/view_component/add_transaction/resource_selection.dart';
+import '../../../components/shared/resource_bottom_sheet_component.dart';
+import '../../../components/view_component/reminder/reminders_field.dart';
 import '../../../components/view_component/tools/profile/delete_data.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/shared/shared_notifier.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
-
-/// Hooks filled in by later phases (kept here so settings.dart stays the single screen).
-class SettingsHooks {
-  /// Turns the daily reminder on (asks for the permission and schedules it,
-  /// resolving false when refused) or off. Phase 9.
-  static Future<bool> Function(String type, bool enabled)? toggleReminder;
-
-  /// Reschedules the daily reminder at a new time (debounced 500ms). Phase 9.
-  static Future<void> Function(int hour, int minute)? rescheduleDaily;
-}
 
 class SettingsView extends ConsumerStatefulWidget {
   const SettingsView({super.key});
@@ -44,58 +29,29 @@ class SettingsView extends ConsumerStatefulWidget {
 }
 
 class _SettingsViewState extends ConsumerState<SettingsView> {
-  Timer? _dailyTimeDebounce;
-
-  @override
-  void dispose() {
-    _dailyTimeDebounce?.cancel();
-    super.dispose();
-  }
-
   Future<void> _openMainCurrencySelection() async {
     final currency = await showCurrenciesBottomSheet(context, mainOnly: true, title: 'انتخاب واحد پولی اصلی');
     if (currency != null) ref.read(userProvider.notifier).setCurrency(currency);
   }
 
   Future<void> _openResourceSelection() async {
-    final picked = await showResourceSelection(context, hasBack: false);
+    final picked = await showResourceBottomSheet(
+      context,
+      title: 'کیف پول پیش‌فرض',
+      selectedResource: ref.read(defaultResourceProvider),
+    );
     if (picked != null) ref.read(userProvider.notifier).setDefaults('resource', picked['id']);
   }
 
   Future<void> _openCategorySelection(String categoryType) async {
-    final picked = await showCategorySelection(context, categoryType: categoryType, hasBack: false);
+    final isIncome = categoryType == 'income';
+    final picked = await showCategoryBottomSheet(
+      context,
+      type: categoryType,
+      title: isIncome ? 'دسته‌بندی پیش‌فرض درآمد' : 'دسته‌بندی پیش‌فرض هزینه',
+      selectedCategory: ref.read(isIncome ? defaultIncomeCategoryProvider : defaultExpenseCategoryProvider),
+    );
     if (picked != null) ref.read(userProvider.notifier).setDefaults(categoryType, picked['id']);
-  }
-
-  Future<void> _toggleDaily(bool enabled) async {
-    final notifier = ref.read(userProvider.notifier);
-    final time = _dailyTime();
-    final hook = SettingsHooks.toggleReminder;
-    final ok = hook == null ? enabled : await hook('daily', enabled);
-    if (ok) {
-      notifier.setDailyReminder(true, {'hour': time.hour, 'minute': time.minute});
-    } else {
-      notifier.setDailyReminder(false);
-    }
-  }
-
-  ({int hour, int minute}) _dailyTime() {
-    final reminders = ref.read(userProvider).data['reminders'];
-    final time = reminders is Map && reminders['daily'] is Map ? (reminders['daily'] as Map)['time'] : null;
-    int read(String key) => time is Map && time[key] is num ? (time[key] as num).toInt() : 0;
-    return (hour: read('hour'), minute: read('minute'));
-  }
-
-  void _setDailyTime(TimeOfDayValue time) {
-    ref.read(userProvider.notifier).setDailyReminderTime({'hour': time.hour, 'minute': time.minute});
-    // If the reminder is on, reschedule it at the new time (debounced)
-    final reminders = ref.read(userProvider).data['reminders'];
-    final enabled = reminders is Map && reminders['daily'] is Map && (reminders['daily'] as Map)['enabled'] == true;
-    if (!enabled) return;
-    _dailyTimeDebounce?.cancel();
-    _dailyTimeDebounce = Timer(const Duration(milliseconds: 500), () {
-      SettingsHooks.rescheduleDaily?.call(time.hour, time.minute);
-    });
   }
 
   @override
@@ -103,8 +59,6 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     final p = context.palette;
     final user = ref.watch(userProvider);
     final notifier = ref.read(userProvider.notifier);
-    final reminders = Map<String, dynamic>.from(user.data['reminders'] as Map);
-    final dailyEnabled = reminders['daily']?['enabled'] == true;
 
     String? nameOf(Map<String, dynamic>? item) {
       final name = item?['name'];
@@ -183,7 +137,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
         ]),
         onTap: () => context.pushNamed(RouteNames.passcode),
       ),
-      section('ثبت تراکنش'),
+      section('مدیریت'),
+      for (final row in manageRows)
+        SettingsRow(
+          key: ValueKey('settings-${row.key}'),
+          icon: row.icon,
+          title: row.title,
+          trailing: chevron,
+          onTap: () => context.pushNamed(row.route),
+        ),
+      section('مقادیر پیش‌فرض تراکنش'),
       for (final row in defaultRows)
         _splitRow(
           p,
@@ -196,45 +159,16 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
           onClear: () => notifier.setDefaults(row.key, null),
           chevron: chevron,
         ),
-      section('مدیریت'),
-      for (final row in manageRows)
-        SettingsRow(
-          key: ValueKey('settings-${row.key}'),
-          icon: row.icon,
-          title: row.title,
-          trailing: chevron,
-          onTap: () => context.pushNamed(row.route),
-        ),
       section('یادآوری‌ها و اعلان‌ها'),
-      Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: p.surfaceContainer, borderRadius: BorderRadius.circular(space(4))),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            SettingsRow(
-              icon: 'notification.outline',
-              title: 'یادآوری روزانه ثبت تراکنش‌ها',
-              trailing: BaseToggle(
-                key: const ValueKey('settings-daily-reminder'),
-                checked: dailyEnabled,
-                onChanged: _toggleDaily,
-              ),
-            ),
-            if (dailyEnabled)
-              Padding(
-                padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(3)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text('زمان یادآوری روزانه', style: valueStyle),
-                    SizedBox(height: space(2)),
-                    TimePicker(value: _dailyTime(), height: 108, onChanged: _setDailyTime),
-                  ],
-                ),
-              ),
-          ],
-        ),
+      const DailyRemindersCard(),
+      SettingsRow(
+        key: const ValueKey('settings-reminders'),
+        icon: 'notification.outline',
+        title: 'همه یادآورها',
+        sub: 'قسط، چک، بدهی و یادداشت، هرکدام یادآور خودشان را دارند و از صفحه خودشان تنظیم می‌شوند.',
+        trailing: chevron,
+        twoLines: true,
+        onTap: () => context.pushNamed(RouteNames.reminders),
       ),
       section('شخصی‌سازی و ظاهر'),
       SettingsRow(
@@ -392,6 +326,7 @@ class SettingsRow extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.danger = false,
+    this.twoLines = false,
   });
 
   final String icon;
@@ -401,12 +336,15 @@ class SettingsRow extends StatelessWidget {
   final VoidCallback? onTap;
   final bool danger;
 
+  /// .settings__row--two-lines: vertical padding around a long [sub]
+  final bool twoLines;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     final row = Container(
       constraints: const BoxConstraints(minHeight: 56),
-      padding: EdgeInsets.symmetric(horizontal: space(4)),
+      padding: EdgeInsets.symmetric(horizontal: space(4), vertical: twoLines ? space(3) : 0),
       decoration: BoxDecoration(
         color: danger ? p['error-container'] : p.surfaceContainer,
         borderRadius: BorderRadius.circular(space(4)),

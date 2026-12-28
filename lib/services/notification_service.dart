@@ -25,19 +25,22 @@ class PendingNotification {
   final Map<String, dynamic> extra;
 }
 
-/// One notification of a batch: { id (number), title, body, at, extra }.
+/// One notification of a batch: { id (number), title, body, at, extra }; one
+/// with [on] instead of [at] repeats every day.
 class ScheduledNotification {
   const ScheduledNotification({
     required this.id,
     required this.title,
     required this.body,
-    required this.at,
+    this.at,
+    this.on,
     this.extra = const {},
-  });
+  }) : assert((at == null) != (on == null));
   final int id;
   final String title;
   final String body;
-  final DateTime at;
+  final DateTime? at;
+  final ({int hour, int minute})? on;
   final Map<String, dynamic> extra;
 }
 
@@ -225,36 +228,11 @@ class NotificationService {
     }
   }
 
-  /// Every day at [hour]:[minute] (scheduleRecurringNotification).
-  Future<({bool success, int? id})> scheduleRecurringNotification({
-    required Object id,
-    required String title,
-    required String body,
-    int hour = 9,
-    int minute = 0,
-    Map<String, dynamic> extra = const {},
-  }) async {
-    await initialize();
-    if (!isNative) return (success: false, id: null);
-    final hasPermission = await requestPermissions();
-    if (!hasPermission) throw StateError('Notification permission not granted');
-
-    final notificationId = _convertToNumericId(id);
+  // the next time the clock shows it; the plugin repeats it from there
+  tz.TZDateTime _nextTime(({int hour, int minute}) on) {
     final now = tz.TZDateTime.now(tz.local);
-    var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, hour, minute);
-    if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
-
-    await _plugin.zonedSchedule(
-      id: notificationId,
-      title: _ensureRtl(title),
-      body: _ensureRtl(body),
-      scheduledDate: at,
-      notificationDetails: _details,
-      androidScheduleMode: await _scheduleMode(),
-      matchDateTimeComponents: DateTimeComponents.time,
-      payload: jsonEncode(extra),
-    );
-    return (success: true, id: notificationId);
+    final today = tz.TZDateTime(tz.local, now.year, now.month, now.day, on.hour, on.minute);
+    return today.isAfter(now) ? today : tz.TZDateTime(tz.local, now.year, now.month, now.day + 1, on.hour, on.minute);
   }
 
   /// A notification shown right away.
@@ -309,7 +287,7 @@ class NotificationService {
     }
   }
 
-  /// Schedules many one-time notifications, without asking for permission:
+  /// Schedules many notifications, one-time or daily, without asking for permission:
   /// the caller checks it first. A pending notification with the same id is
   /// replaced.
   Future<void> scheduleBatch(List<ScheduledNotification> notifications) async {
@@ -321,9 +299,10 @@ class NotificationService {
         id: n.id,
         title: _ensureRtl(n.title),
         body: _ensureRtl(n.body),
-        scheduledDate: tz.TZDateTime.from(n.at, tz.local),
+        scheduledDate: n.on != null ? _nextTime(n.on!) : tz.TZDateTime.from(n.at!, tz.local),
         notificationDetails: _details,
         androidScheduleMode: mode,
+        matchDateTimeComponents: n.on != null ? DateTimeComponents.time : null,
         payload: jsonEncode(n.extra),
       );
     }

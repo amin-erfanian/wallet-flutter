@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../constants/transfer_categories.dart';
 import '../../modules/storage_manager/local_storage.dart';
 import '../../utilities/js_values.dart';
 import '../../utilities/period_context_manager.dart';
@@ -190,7 +191,10 @@ class FilterNotifier extends Notifier<FilterState> implements PeriodStore {
 
   void syncWithCategories(List<Map<String, dynamic>>? existingCategories) {
     if (existingCategories == null) return;
-    final result = _syncFilterList(state.categoryIds, existingCategories,
+    final result = _syncFilterList(
+        state.categoryIds,
+        // new here, so they start checked, also in a filter saved before them
+        [...existingCategories, ...CONTACT_TRANSFER_CATEGORIES],
         List<Object?>.from(state.data['knownCategoryIds'] as List? ?? const []),
         includeDeleted: false);
     _update((data) {

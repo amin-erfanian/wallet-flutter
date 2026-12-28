@@ -34,8 +34,9 @@ String getOffsetLabel(Object? offsetDays) {
 }
 
 /// "2 روز قبل · 21:00", or "9 دی · 18:30" for one on a date of its own:
-/// one row of the reminders list.
+/// one row of the reminders list. A daily one is "هر روز · 21:00".
 String getReminderLabel(Rec reminder) {
+  if ((reminder['target'] as Map?)?['type'] == 'daily') return 'هر روز · ${reminder['time']}';
   final date = reminder['date'];
   final day = jsTruthy(date)
       ? formatJalaaliFullDate('$date', showDayName: false, showYear: false)
@@ -160,7 +161,14 @@ bool isSameReminder(Rec a, Rec b) {
 bool hasDuplicateReminder(List<Rec> reminders, Rec candidate) =>
     reminders.any((r) => r['id'] != candidate['id'] && isSameReminder(r, candidate));
 
-bool canAddReminder(List<Object?> reminders) => reminders.length < MAX_REMINDERS;
+bool canAddReminder(List<Object?> reminders, {bool isDaily = false}) =>
+    reminders.length < (isDaily ? MAX_DAILY_REMINDERS : MAX_REMINDERS);
+
+/// A new daily reminder's time: one that isn't taken yet.
+String getFreeDailyTime(List<Rec> reminders) => DAILY_DEFAULT_TIMES.firstWhere(
+      (time) => !reminders.any((reminder) => reminder['time'] == time),
+      orElse: () => DAILY_DEFAULT_TIMES.first,
+    );
 
 // ------------------------------------------------------------ scheduling
 
@@ -348,6 +356,12 @@ NotificationContent getDueReminderContent(Rec? contact, Rec due, ReminderOccurre
 /// "احتشام · چهارشنبه 10 دی 1405", under the reminder form's title.
 String getDueReminderSubtitle(Rec? contact, Rec? due) =>
     [contact?['name'], formatJalaaliFullDate(due?['date'] as String?)].where(jsTruthy).join(' · ');
+
+/// DAILY_REMINDER_CONTENT
+const NotificationContent dailyReminderContent = (
+  title: '⏰ تراکنش‌های امروزت رو ثبت کردی؟',
+  body: 'با ثبت روزانه تراکنش‌ها، دخل و خرجت رو بهتر مدیریت کن.',
+);
 
 /// A 32-bit integer id; the same reminder and installment always get the
 /// same one, so scheduling again replaces it (JS `(hash << 5) - hash + c`,

@@ -48,6 +48,7 @@ import '../../views/tx_messages_list/tx_messages_list_view.dart';
 import '../../views/tools/palette/palette.dart';
 import '../../views/tools/resources/resource_detail.dart';
 import '../../views/tools/resources/resources.dart';
+import '../../views/tools/reminders/reminders.dart';
 import '../../views/tools/settings/settings.dart';
 import '../../views/tools/support/support.dart';
 import '../../views/tools/tools_view.dart';
@@ -77,6 +78,7 @@ void registerViews() {
     RouteNames.importTx: (state) => const ImportTxView(),
     RouteNames.palette: (state) => const PaletteView(),
     RouteNames.settings: (state) => const SettingsView(),
+    RouteNames.reminders: (state) => const RemindersView(),
     RouteNames.resources: (state) => const ResourcesView(),
     RouteNames.categories: (state) => const CategoryListView(),
     RouteNames.login: (state) => const LoginView(),
