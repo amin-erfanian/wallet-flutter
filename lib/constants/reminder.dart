@@ -9,6 +9,8 @@ const MAX_REMINDERS = 5;
 
 const MAX_DAILY_REMINDERS = 3;
 
+const FREE_REMINDERS = 1;
+
 const REMINDER_PRESET_OFFSETS = [0, 1, 3, 7];
 
 const MAX_REMINDER_OFFSET = 60;

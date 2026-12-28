@@ -319,7 +319,8 @@ Upstream changes from the 1.24.3 pull that land in them (port the new versions d
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **b81ab207** (develop, v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat b81ab207 HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **9beb3e4f** (develop, v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat 9beb3e4f HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-28: free reminder limits, applied to both together (client `9beb3e4f`): `reminder_limit_utilities.dart`, one per loan/check/note/contact and one daily without premium. The PWA push list is web only, not ported.
 - 2026-12-28 (session 9): a3b78972..83ed5b5b (20 commits). Applied:
   - **reminders**: daily reminders and the all-reminders page (`/tools/reminders`); the settings' shared sheets.
   - **contacts**: one form sheet for add and edit (`contact_form_sheet.dart`); the contact picker is always multi and can add a contact.

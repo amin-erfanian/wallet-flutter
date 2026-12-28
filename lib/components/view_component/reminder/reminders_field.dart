@@ -11,6 +11,7 @@ import '../../../constants/reminder.dart';
 import '../../../stores/reminder/reminder_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
+import '../../../utilities/reminder_limit_utilities.dart';
 import '../../../utilities/reminder_utilities.dart';
 import 'reminder_widgets.dart';
 import 'reminders_sheet.dart';
@@ -28,7 +29,10 @@ class _RemindersList extends StatelessWidget {
     this.allowDate = false,
     this.gap = 6,
     this.daily = false,
+    this.otherCount = 0,
   });
+
+  final int otherCount;
 
   final double gap;
   final bool daily;
@@ -54,6 +58,11 @@ class _RemindersList extends StatelessWidget {
         daily: daily,
       );
 
+  Future<void> _openAdd(BuildContext context) async {
+    if (!await checkReminderLimit(reminders.length + otherCount) || !context.mounted) return;
+    _openSheet(context, (step: 'add', id: null));
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -70,7 +79,7 @@ class _RemindersList extends StatelessWidget {
           onRemove: () => onChanged([for (final r in reminders) if (r['id'] != reminder['id']) r]),
         ),
       if (canAddReminder(reminders, isDaily: daily))
-        ReminderAddButton(onPressed: () => _openSheet(context, (step: 'add', id: null))),
+        ReminderAddButton(onPressed: () => _openAdd(context)),
       if (hint.isNotEmpty)
         Padding(
           padding: EdgeInsets.symmetric(horizontal: space(1)),
@@ -104,6 +113,7 @@ class RemindersField extends StatelessWidget {
     this.dueNoun = 'سررسید',
     this.dueDate = '',
     this.allowDate = false,
+    this.otherCount = 0,
   });
 
   final List<Map<String, dynamic>> reminders;
@@ -113,6 +123,10 @@ class RemindersField extends StatelessWidget {
   final String dueNoun;
   final String dueDate;
   final bool allowDate;
+
+  /// Reminders that count to the same free limit: those of the contact's
+  /// other due dates.
+  final int otherCount;
 
   @override
   Widget build(BuildContext context) => _RemindersList(
@@ -125,6 +139,7 @@ class RemindersField extends StatelessWidget {
         dueNoun: dueNoun,
         dueDate: dueDate,
         allowDate: allowDate,
+        otherCount: otherCount,
       );
 }
 

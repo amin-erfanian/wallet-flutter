@@ -161,6 +161,14 @@ class _DebtDueSheetState extends ConsumerState<DebtDueSheet> {
     return [];
   }
 
+  /// The free limit is of the contact, not of each due date.
+  int _otherRemindersCount() {
+    final state = ref.watch(reminderProvider);
+    return _contactDues()
+        .where((d) => d['id'] != null && d['id'] != _due['id'])
+        .fold(0, (count, d) => count + state.remindersOf('debt', d['id']).length);
+  }
+
   // the edited due among the contact's, also one from before ids
   bool _isEditedDue(Map<String, dynamic> item) {
     final existing = widget.existingDue!;
@@ -366,6 +374,7 @@ class _DebtDueSheetState extends ConsumerState<DebtDueSheet> {
                   subtitle: getDueReminderSubtitle(widget.contact, _due),
                   dueNoun: 'تسویه',
                   dueDate: '${_due['date']}',
+                  otherCount: _otherRemindersCount(),
                 ),
               ],
             ),
