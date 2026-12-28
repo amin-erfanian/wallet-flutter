@@ -4,6 +4,8 @@
 // date, or custom: draggable by their handle), and هدف جدید.
 // Changing the sort mode slides the cards from their old places to the new
 // order (the Vue FLIP animation), like the wallets page.
+// Goals marked as reached (isReached) leave the list and the
+// summary; a link shows them in a list of their own, like the settled loans.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -36,8 +38,11 @@ class GoalsView extends ConsumerStatefulWidget {
 class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProviderStateMixin {
   static const int _reorderAnimationMs = 500;
 
-  /// The dragged order, shown until the store has the new indexes.
+  /// The dragged order of every goal, shown until the store has the new
+  /// indexes.
   List<Rec>? _draggedList;
+
+  bool _showReached = false;
 
   bool get _isReorderActive => ref.read(goalProvider).sortMode == GOAL_SORT_MODES['CUSTOM'];
 
@@ -108,13 +113,20 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
   }
 
   // Saves the dragged order as the goals' indexes; the moved goals get a new
-  // lastModified, so the order syncs to the server
+  // lastModified, so the order syncs to the server. A list is dragged on its
+  // own (active or reached): its goals take the places they had among all
+  // the goals, the others stay
   void _updateOrder(List<Rec> list, int oldIndex, int newIndex) {
     final reordered = [...list];
     final moved = reordered.removeAt(oldIndex);
     reordered.insert(newIndex, moved);
-    setState(() => _draggedList = reordered);
-    ref.read(goalProvider.notifier).reorderGoals(reordered).whenComplete(() {
+    final draggedIds = {for (final goal in list) goal['id']};
+    final order = [
+      for (final goal in _draggedList ?? ref.read(goalProvider).activeGoals)
+        draggedIds.contains(goal['id']) ? reordered.removeAt(0) : goal,
+    ];
+    setState(() => _draggedList = order);
+    ref.read(goalProvider.notifier).reorderGoals(order).whenComplete(() {
       if (mounted) setState(() => _draggedList = null);
     });
   }
@@ -125,13 +137,17 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
   Widget build(BuildContext context) {
     final p = context.palette;
     final state = ref.watch(goalProvider);
-    final activeGoals = state.activeGoals;
+    final activeGoals = state.unreachedGoals;
     final savings = ref.watch(goalSavingsProvider);
     final mainCurrency = ref.watch(mainCurrencyProvider);
     final isReorderActive = state.sortMode == GOAL_SORT_MODES['CUSTOM'];
-    final goalList = _draggedList ?? activeGoals;
+    final dragged = _draggedList;
+    final goalList =
+        dragged == null ? activeGoals : [for (final goal in dragged) if (goal['isReached'] != true) goal];
+    final reachedGoals =
+        dragged == null ? state.reachedGoals : [for (final goal in dragged) if (goal['isReached'] == true) goal];
 
-    // every goal's saved amount, in the main currency
+    // every active goal's saved amount, in the main currency
     num totalSaved = 0;
     for (final goal in activeGoals) {
       final converted = mainCurrency.convertToMainCurrency(savings.goalSavedAmount(goal), goal['currency']);
@@ -194,6 +210,27 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
                         child: _summary(p, totalSaved, mainCurrency.mainCurrency?['name'], activeGoals.length, averageProgress),
                       ),
                     ),
+                    if (reachedGoals.isNotEmpty)
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
+                        sliver: SliverToBoxAdapter(
+                          child: _section(
+                            p,
+                            'فعال',
+                            activeGoals.length,
+                            trailing: GestureDetector(
+                              key: const ValueKey('goals-toggle-reached'),
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => setState(() => _showReached = !_showReached),
+                              child: Text(
+                                '${_showReached ? 'پنهان کردن محقق‌شده‌ها' : 'نمایش محقق‌شده‌ها'} (${reachedGoals.length})',
+                                style: PoolatoTypography.bodySmall
+                                    .copyWith(fontWeight: FontWeight.w500, color: p['on-primary-container']),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (activeGoals.isEmpty)
                       SliverPadding(
                         padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
@@ -201,7 +238,9 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
                           child: Padding(
                             padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(4)),
                             child: Text(
-                              'هنوز هدفی ثبت نکرده‌اید. با «هدف جدید» اولین هدف پس‌اندازتان را بسازید.',
+                              reachedGoals.isEmpty
+                                  ? 'هنوز هدفی ثبت نکرده‌اید. با «هدف جدید» اولین هدف پس‌اندازتان را بسازید.'
+                                  : 'همه‌ی هدف‌هایتان محقق شده‌اند.',
                               textAlign: TextAlign.center,
                               style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant),
                             ),
@@ -210,45 +249,22 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
                       )
                     else
                       SliverPadding(
+                        padding: EdgeInsets.fromLTRB(space(4), reachedGoals.isEmpty ? space(5) : space(3), space(4), 0),
+                        sliver: SliverToBoxAdapter(
+                          child: _cards(goalList, isReorderActive),
+                        ),
+                      ),
+                    if (_showReached && reachedGoals.isNotEmpty)
+                      SliverPadding(
                         padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
                         sliver: SliverToBoxAdapter(
-                          child: AnimatedBuilder(
-                          animation: _flip,
-                          builder: (context, _) => ReorderableListView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            buildDefaultDragHandles: false,
-                            itemCount: goalList.length,
-                            onReorderItem: (oldIndex, newIndex) => _updateOrder(goalList, oldIndex, newIndex),
-                            proxyDecorator: (child, index, animation) =>
-                                Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
-                            itemBuilder: (context, index) {
-                              final goal = goalList[index];
-                              final id = goal['id'];
-                              final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
-                              return Padding(
-                                key: ValueKey(id),
-                                padding: EdgeInsets.only(bottom: index == goalList.length - 1 ? 0 : space(2)),
-                                child: Transform.translate(
-                                  offset: Offset(0, _flip.isAnimating ? offset : 0),
-                                  child: KeyedSubtree(
-                                    key: _cardKey(id),
-                                    child: GoalItem(
-                                      goal: goal,
-                                      showDragHandle: _showDragHandle,
-                                      dragHandle: (handle) => ReorderableDragStartListener(
-                                        index: index,
-                                        enabled: isReorderActive && _showDragHandle,
-                                        child: handle,
-                                      ),
-                                      onTap: () => _openGoal(goal),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _section(p, 'محقق‌شده', reachedGoals.length),
+                              SizedBox(height: space(3)),
+                              _cards(reachedGoals, isReorderActive),
+                            ],
                           ),
                         ),
                       ),
@@ -278,6 +294,69 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
       ),
     );
   }
+
+  // the title of a list with its count, like the loans page
+  Widget _section(PoolatoColors p, String title, int count, {Widget? trailing}) => Padding(
+        padding: EdgeInsets.symmetric(horizontal: space(1)),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title, style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
+                SizedBox(width: space(2)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                  decoration: BoxDecoration(color: p['surface-outline-variant'], borderRadius: BorderRadius.circular(999)),
+                  child: Text('$count',
+                      style: TextStyle(fontFamily: kFontFamily, fontSize: 11, height: 16 / 11, color: p.onSurfaceVariant)),
+                ),
+              ],
+            ),
+            ?trailing,
+          ],
+        ),
+      );
+
+  Widget _cards(List<Rec> list, bool isReorderActive) => AnimatedBuilder(
+    animation: _flip,
+    builder: (context, _) => ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      buildDefaultDragHandles: false,
+      itemCount: list.length,
+      onReorderItem: (oldIndex, newIndex) => _updateOrder(list, oldIndex, newIndex),
+      proxyDecorator: (child, index, animation) =>
+          Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+      itemBuilder: (context, index) {
+        final goal = list[index];
+        final id = goal['id'];
+        final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
+        return Padding(
+          key: ValueKey(id),
+          padding: EdgeInsets.only(bottom: index == list.length - 1 ? 0 : space(2)),
+          child: Transform.translate(
+            offset: Offset(0, _flip.isAnimating ? offset : 0),
+            child: KeyedSubtree(
+              key: _cardKey(id),
+              child: GoalItem(
+                goal: goal,
+                showDragHandle: _showDragHandle,
+                dragHandle: (handle) => ReorderableDragStartListener(
+                  index: index,
+                  enabled: isReorderActive && _showDragHandle,
+                  child: handle,
+                ),
+                onTap: () => _openGoal(goal),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
 
   Widget _summary(PoolatoColors p, num totalSaved, Object? mainCurrencyName, int count, int averageProgress) {
     return Container(

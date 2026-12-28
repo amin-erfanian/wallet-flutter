@@ -1,5 +1,5 @@
 // Port of components/view-component/dashboard/widgets/goals.vue: every goal
-// in the goals page's order, with its progress; tapping one opens it.
+// that isn't reached yet, in the goals page's order, with its progress; tapping one opens it.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -22,7 +22,8 @@ class GoalsWidget extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final activeGoals = ref.watch(goalProvider.select((s) => s.activeGoals));
+    final state = ref.watch(goalProvider);
+    final activeGoals = state.unreachedGoals;
     // what each goal's entries hold, valued at today's prices
     final savings = ref.watch(goalSavingsProvider);
     return WidgetCard(
@@ -32,7 +33,9 @@ class GoalsWidget extends ConsumerWidget {
       routeName: RouteNames.goals,
       onOpenActions: onOpenActions,
       child: activeGoals.isEmpty
-          ? const WidgetNoContent(icon: 'goal', text: 'هدف مالی ثبت نکردید!')
+          ? WidgetNoContent(
+              icon: 'goal',
+              text: state.reachedGoals.isEmpty ? 'هدف مالی ثبت نکردید!' : 'همه‌ی هدف‌هایتان محقق شده‌اند.')
           : Column(
               children: [
                 for (var i = 0; i < activeGoals.length; i++)

@@ -281,8 +281,27 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
   - a backup whose content is a list is refused (Vue would have emptied the database).
 - Upstream look kept 1:1: the support form's icon is #fafafa on a nearly white box in the light theme.
 
-## Phase 15
-Not started. See MIGRATION_PLAN.md.
+## Phase 15: legacy importer + release hardening (code DONE, session 9; the import is untested on a device)
+- **Legacy importer.** The first start after the update moves what the Vue app saved (IndexedDB `walletDB` + localStorage of the WebView's `https://localhost`) into drift / shared_preferences / secure storage. `LegacyImportPlugin.kt` (channel `poolato/legacy_import`) reads it in a hidden WebView and writes NDJSON to `noBackupFilesDir`; `modules/legacy_import/legacy_import.dart` imports it in one DB transaction and checks the record counts, so it is all or nothing; `views/legacy_import_view.dart` shows importing / failed (retry, or skip after a confirmation). `main.dart` runs it before the app starts. It runs once (native prefs `poolato_legacy_import`: done / skipped). The old data is not changed; logout and "delete data" remove it.
+  - The old APK registers a **service worker** that answers every navigation on that origin with the old app. So the first attempt is `loadDataWithBaseURL` (no request); the second is an intercepted page. Network loads are blocked. 45 s without a sign of life = failed attempt.
+  - It only works when the app is installed **over** the old one: same applicationId (yes) and the **same signing key**.
+  - Between the update and the first start, old reminders don't fire.
+- **Release build.** `android/key.properties` (gitignored: `storeFile` relative to `android/app`, `storePassword`, `keyAlias`, `keyPassword`) signs the release; without it the build warns and uses the debug key. R8 is on; `proguard-rules.pro` keeps the notification plugin's models (stored as JSON by field name) and the JavaScript bridge. Gradle's heap cap went from 8 GB to 3 GB (this machine has 8 GB).
+
+## Review of all phases (session 9)
+- Every `.vue` / `.js` file of the client was matched by name with the Dart code. What has no counterpart is: the desktop layout (below), web / PWA-only code (install page, service worker, web push, SEO), and files the client itself doesn't import or has switched off (the TWA warning modal).
+- **Not ported on purpose: the desktop / tablet layout (≥ 1024px)**: sidebar, rows instead of cards, the month calendar on the due page, the import review pane, popup menus. The Vue APK shows it on a large tablet by width; Flutter shows the phone layout there.
+- `guides` and `cloud` show ComingSoonView; upstream they are placeholders too and nothing links to them.
+- Still open: per-page status bar colour (`usePageTopColor`), tests for logout and delete-data, and **the device tests of phases 6–15**.
+
+## Reached goals (session 9, asked by the user; in the server, the Vue client and here)
+- `isReached` (boolean, default false) on the server's goal model and on goals here (kept in the DB's `extras`, so no migration). **Deploy the server first**: an older server drops the field, and the mark doesn't reach the user's other devices.
+- Goal page: "به این هدف رسیدم" / "برگرداندن به هدف‌های فعال". Goals page: reached goals are hidden behind "نمایش محقق‌شده‌ها (n)", like the settled loans, and are left out of the summary and of the dashboard widget. 
+- Marking a goal as reached releases its money: one `unset` entry per source for all it holds, with `isRelease: true` (also in `server/models/goal-entry.js`). Taking it back removes those entries. A reached goal shows what it held then (the release entries' `valueAtTime`), grayed out, without the shares card; its history is read-only.
+- The client's part is its commit `b81ab207`, already applied here.
+- **Savings chart** on the goal page (client `goal-chart.vue` + `utilities/goal-timeline.utilities.js`; here `goal_chart.dart` + `goal_timeline_utilities.dart`): worked out from the goal's entries, nothing stored on the server. One point per day with entries, plus today for a goal that isn't reached; a hint in its place when there are no entries. Old prices aren't stored, so a gold / foreign currency source keeps the value recorded with its last entry. Changing a goal's currency now converts its entries' `valueAtTime` (`convertGoalEntryValues`).
+
+## Plans that led to phases 9–15 (old notes)
 
 Upstream changes from the 1.25.2 pull (session 6) that land in them (port the new versions directly):
 - Goals: sort modes + drag reorder (`constants/goal-sort.js`, goal store actions/getters/state), goal-item, the dashboard `goals` widget (`components/view-component/dashboard/widgets/goals.vue`; the WIDGETS constant already has it).
@@ -300,7 +319,15 @@ Upstream changes from the 1.24.3 pull that land in them (port the new versions d
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **390bca90** (v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat 390bca90 HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **b81ab207** (develop, v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat b81ab207 HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-28 (session 9): a3b78972..83ed5b5b (20 commits). Applied:
+  - **reminders**: daily reminders and the all-reminders page (`/tools/reminders`); the settings' shared sheets.
+  - **contacts**: one form sheet for add and edit (`contact_form_sheet.dart`); the contact picker is always multi and can add a contact.
+  - **categories**: one form sheet for add and edit (`category_form_sheet.dart`), icons in 16 groups.
+  - **import**: the transaction sheet has tabs and a lazy list.
+  - **transactions**: transfers to and from contacts count in the filters, statistics and list balances (`transfer_categories.dart`, `transaction_balance_utilities.dart`).
+  - **pull to refresh**: animates back on every release.
+  - Not applied: the desktop layout (see the review above), accessibility attributes, web push.
 - 2026-12-27 (session 7): client `390bca90` (made here, on develop): the debt export summary counted claim records as debt; fixed in both.
 - 2026-12-26 (session 7, written without the SDK; automated tests pass in session 8; device test pending): pulled ef255972..76cc5cbb (1.25.2 → 2.0.0). Applied to ported code: toman/rial shown, typed and summed in the main one of the two (`MainCurrency.toMainUnit` and friends, wallets / transactions / budgets / goals / dashboard / import / export), the budget detail page and full-page budget form (+ budget source sheet; multi-resource selection removed), the wallet detail page (route `resource-detail`; `ResourcePage` removed), quick-access settings page (route), the restyled bank selection, currencies sheet (main-unit badge), day currencies sheet, header button dot, `titleStart` on the return header, `OptionItem.disabled`, the category sheet's "all" option, `useTweenedNumber`. New phases written straight from 2.0: Phase 9 and Phase 10 (see above). Deviations: dashed borders drawn solid; the month-change card stagger is one block slide; a denied permission shows a toast instead of window.alert.
 - 2026-12-23 (session 6, machine B, written without the SDK; **tested by the user: OK**): pulled 14670b38..ef255972 (23 commits, 156 files, 1.24.7 → 1.25.2). Applied to ported code:

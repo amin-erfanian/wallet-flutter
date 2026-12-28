@@ -65,6 +65,13 @@ class GoalState {
         sortMode == GOAL_SORT_MODES['CUSTOM'] ? _byIndex : _byDate,
       );
 
+  /// the ones the user hasn't marked as reached; goals saved before the flag
+  /// existed don't have it
+  List<Rec> get unreachedGoals => [for (final goal in activeGoals) if (goal['isReached'] != true) goal];
+
+  /// the ones marked as reached, in the same order
+  List<Rec> get reachedGoals => [for (final goal in activeGoals) if (goal['isReached'] == true) goal];
+
   /// an existing goal by id, or null
   Rec? goalById(Object? id) {
     for (final goal in goals) {

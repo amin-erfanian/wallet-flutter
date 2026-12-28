@@ -16,6 +16,8 @@ import '../../schemas/goal_schema.dart';
 import '../../services/goal_service.dart' as goal_service;
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/error_reporter.dart';
+import '../../utilities/goal_utilities.dart' show goalEntryUnset;
+import '../../utilities/jalaali_calculations.dart' show getCurrentJalaaliDateTime;
 import '../../utilities/js_values.dart';
 import '../user/user_notifier.dart';
 import 'goal_state.dart';
@@ -144,6 +146,7 @@ class GoalNotifier extends Notifier<GoalState> {
       'id': ObjectId().toHexString(),
       'user': userId,
       'index': nextGoalIndex(),
+      'isReached': false,
       'createdAt': jsIsoString(),
       'lastModified': DateTime.now().millisecondsSinceEpoch,
       'isDeleted': false,
@@ -169,6 +172,77 @@ class GoalNotifier extends Notifier<GoalState> {
       for (final saved in state.goals) saved['id'] == validGoal['id'] ? validGoal : saved,
     ]);
     return validGoal;
+  }
+
+  /// The goal's currency changed: what its entries were worth when they were
+  /// recorded moves to the new one, at today's rate. [rate]: what one of the
+  /// old currency is in the new one.
+  Future<void> convertGoalEntryValues(Object? goalId, num rate) async {
+    if (!(rate > 0) || rate == 1) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final convertedById = {
+      for (final entry in state.goalEntries)
+        if (entry['goal'] == goalId && entry['isDeleted'] != true && entry['valueAtTime'] is num)
+          entry['id']: <String, dynamic>{
+            ..._toPlainGoal(entry),
+            'valueAtTime': (entry['valueAtTime'] as num) * rate,
+            'lastModified': now,
+          },
+    };
+    if (convertedById.isEmpty) return;
+
+    await idbPutMany('goalEntries', [...convertedById.values]);
+    state = state.copyWith(goalEntries: [for (final saved in state.goalEntries) convertedById[saved['id']] ?? saved]);
+  }
+
+  /// Marks the goal as reached and releases all it holds: an unset entry for
+  /// each source, so the history ends with them. The entries go first: if the
+  /// goal then fails to save, trying again finds nothing left to release.
+  /// [sources]: what the goal holds (GoalSavings.goalSources).
+  Future<Rec> markGoalReached(
+    Rec goal,
+    List<({String sourceType, String source, num amount, num? value})> sources,
+  ) async {
+    final now = DateTime.now();
+    final releases = <Rec>[
+      for (final held in sources)
+        {
+          'goal': goal['id'],
+          'type': goalEntryUnset,
+          'sourceType': held.sourceType,
+          'source': held.source,
+          'amount': held.amount,
+          'valueAtTime': held.value == null ? null : jsRound(held.value!),
+          'note': '',
+          'date': getCurrentJalaaliDateTime(now: now),
+          'isRelease': true,
+          'id': ObjectId().toHexString(),
+          'createdAt': jsIsoString(now),
+          'lastModified': now.millisecondsSinceEpoch,
+          'isDeleted': false,
+        },
+    ];
+    if (releases.isNotEmpty) {
+      await idbPutMany('goalEntries', releases);
+      state = state.copyWith(goalEntries: [...state.goalEntries, ...releases]);
+    }
+    return editGoal({...goal, 'isReached': true});
+  }
+
+  /// Puts a reached goal back among the active ones: without its release
+  /// entries (kept, marked deleted, to sync) it holds what it held before.
+  Future<Rec> unmarkGoalReached(Rec goal) async {
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final removedById = {
+      for (final entry in state.goalEntries)
+        if (entry['goal'] == goal['id'] && entry['isRelease'] == true && entry['isDeleted'] != true)
+          entry['id']: <String, dynamic>{..._toPlainGoal(entry), 'isDeleted': true, 'lastModified': now},
+    };
+    if (removedById.isNotEmpty) {
+      await idbPutMany('goalEntries', [...removedById.values]);
+      state = state.copyWith(goalEntries: [for (final saved in state.goalEntries) removedById[saved['id']] ?? saved]);
+    }
+    return editGoal({...goal, 'isReached': false});
   }
 
   /// Saves the user's custom order: each goal's index becomes its place in

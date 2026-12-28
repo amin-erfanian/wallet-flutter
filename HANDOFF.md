@@ -2,7 +2,7 @@
 
 > **To the next Claude session:** read this file first, then `MIGRATION_PLAN.md` (full plan + inventories) and `PROGRESS.md` (detailed checklist). Continue from "Next steps" below. Update this file and `PROGRESS.md` at the end of every work session.
 
-Last updated: 2026-12-27 (session 8)
+Last updated: 2026-12-28 (session 9)
 
 > **Session 6 ran on a different machine** (see section 6, "Machine B"): the repo is at `C:\Users\Server\Desktop\poolato\{client,wallet-flutter,server}` and **there is no Flutter SDK**. Session 6 code was written without the SDK; **the user then tested it on their side and reported it OK** (2026-12-23), and it was committed.
 
@@ -10,8 +10,8 @@ Last updated: 2026-12-27 (session 8)
 
 ## 1. What the project is
 
-- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v1.25.2 (versionCode 71)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
-  - **The port follows client commit `a3b78972`** (v2.0.0 + the debt export summary fix made in session 7). After a pull, diff from there (`git -C <client> diff --stat a3b78972 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
+- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v2.0.0 (versionCode 73)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
+  - **The port follows client commit `b81ab207`** (v2.0.0, develop; synced in session 9). After a pull, diff from there (`git -C <client> diff --stat b81ab207 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
 - **Server (read-only reference):** `c:\poolato\server` (Express + Mongoose). Models in `server/models`, routes in `server/routes`.
 - **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`. On machine B the folder is `wallet-flutter` next to `client`.
 - The user sends commands from `c:\poolato`. The user's global CLAUDE.md describes blocked networks and mirrors (see section 6).
@@ -145,11 +145,14 @@ Last updated: 2026-12-27 (session 8)
 
 **Session 8, part 4 (2026-12-27): Phases 13 and 14 DONE** (bank SMS auto-import; local backup, sync and support pages, pull to refresh), from client 2.0.0. Backup files work both ways with the Vue app. Upstream bugs found and kept are in PROGRESS.md. **Analyze clean, 258 tests pass, debug APK built. Not checked on a device yet.**
 
-**Phase status:** 0–14 and goals: code done, automated tests pass; 6–14, goals and the 2.0.0 sync still need the user's device test; 15 not started.
+**Session 9 (2026-12-28): client sync a3b78972..83ed5b5b and Phase 15 DONE** (legacy importer, release signing config, R8 rules), plus a review of all phases (PROGRESS.md). **Analyze clean, 277 tests pass, release APK built (see section 9). Not checked on a device yet.** After that APK: reached goals and the savings chart (also in the server and the client; see PROGRESS.md; 287 tests pass), so the APK must be rebuilt.
+
+**Phase status:** 0–15 and goals: code done, automated tests pass; 6–15, goals and the 2.0.0 syncs still need the user's device test.
 
 ## 5. Next steps, in order
 
-0. **The user's device test of the session 8 APK:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages; Phase 11: ticking and dragging notes, dragging checks, a check's transaction, the due calendar's scroll to a day, note and check notifications; Phase 12: the price refresh against the real server, dragging assets and favorites, a premium account's custom rates; Phase 13: the SMS permission, picking a sender, an SMS while the app is open and closed, tapping its notification; Phase 14: a backup in Documents and in a picked folder, sharing one, restoring a real file of the Vue app, pull to refresh, the support links. Fix what comes back, then go on with **Phase 15** (legacy data importer, release hardening).
+0. **Before a release:** (a) `android/key.properties` with the key of the published app (see PROGRESS.md, Phase 15), then rebuild; (b) **test the legacy import on a real device**: the old APK with real data, then this one installed over it, both signed with the same key; compare balances, transactions, reminders, login and settings; also a user who never logged in, and an update without network.
+1. **The user's device test:** Phase 9 notifications (permission, exact alarms, reboot, tapping one), Phase 7 charts / export / file picker / PDF text, Phase 8 drag and swipe, the Phase 10 pages; Phase 11: ticking and dragging notes, dragging checks, a check's transaction, the due calendar's scroll to a day, note and check notifications; Phase 12: the price refresh against the real server, dragging assets and favorites, a premium account's custom rates; Phase 13: the SMS permission, picking a sender, an SMS while the app is open and closed, tapping its notification; Phase 14: a backup in Documents and in a picked folder, sharing one, restoring a real file of the Vue app, pull to refresh, the support links. Session 9: the all-reminders page, the contact and category forms, the contact picker, contact transfers in the statistics. Fix what comes back.
 
 **The upstream rewrite changes Phase 4.** Wallet balances are now *derived*: `currentBalance = openingBalance + Σ transaction effects` (`client/src/modules/balance-ledger`). Port the new code; don't port from memory of 1.22.1.
 
@@ -169,7 +172,7 @@ Also open:
   - The initial sync overlay after a real login.
   - The bottom safe-area padding of sheets with 3-button navigation.
   - The keyboard over form sheets: the sheet route doesn't move for it. The note and check forms pad for it themselves (`sheetKeyboardInset` in `components/shared/form_fields.dart`); the older form sheets don't, so check that their lower fields stay reachable.
-- The Phase 0 device spike of reading the legacy IndexedDB is still open (Phase 15 needs it).
+- The Phase 0 device spike of reading the legacy IndexedDB was never run: item 0 (b) above replaces it.
 
 ## 6. Machine and build notes (important)
 
@@ -238,6 +241,7 @@ Also open:
 
 ## 9. Last build
 
+- 2026-12-28 (session 9): release APK OK (zarinpal env, 687 s, 85.1 MB, **debug-signed**: no key.properties). Output: `build/app/outputs/flutter-apk/app-release.apk`. Analyze clean, 277 tests pass. Don't start two `flutter test` runs at the same moment: they race on `build/unit_test_assets`.
 - 2026-12-27 (session 8, Phases 13–14): debug APK OK (zarinpal env), same output path. Analyze clean, 258 tests pass.
 - 2026-12-27 (session 8, Phase 12): debug APK OK (zarinpal env), same output path. Analyze clean, 179 tests pass.
 - 2026-12-27 (session 8, Phase 11): debug APK OK (zarinpal env), same output path. Analyze clean, 165 tests pass.

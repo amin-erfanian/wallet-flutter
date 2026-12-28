@@ -11,7 +11,9 @@ import '../stores/assets/assets_notifier.dart' show assetsProvider;
 import '../stores/goal/goal_notifier.dart';
 import '../stores/resource/resource_notifier.dart';
 import '../utilities/data_convertor_utilities.dart';
+import '../utilities/goal_timeline_utilities.dart';
 import '../utilities/goal_utilities.dart';
+import '../utilities/jalaali_calculations.dart' show getCurrentJalaaliDateTime;
 import '../utilities/js_values.dart';
 import 'use_main_currency.dart';
 
@@ -89,6 +91,14 @@ class GoalSource {
   /// the wallet's own colour
   String? get iconColor => details.color;
 }
+
+/// A source's part of a [GoalTimelineDay]; [color]: the legend colour.
+typedef GoalTimelineDayShare = ({String key, String name, String color, num value, int percent});
+
+/// What a goal held on a day with entries (goalTimeline).
+typedef GoalTimelineDay = ({String date, num total, bool isReached, List<GoalTimelineDayShare> shares});
+
+const _rialToman = ['تومان', 'ریال'];
 
 class GoalSavings {
   const GoalSavings({
@@ -217,13 +227,62 @@ class GoalSavings {
     }
   }
 
-  /// What the goal holds today, in its own currency.
-  num goalSavedAmount(Rec? goal) => goalSources(goal).fold<num>(0, (sum, s) => sum + (s.value ?? 0));
+  /// What the goal holds today, in its own currency. A reached goal holds
+  /// nothing anymore: what it held when it was reached.
+  num goalSavedAmount(Rec? goal) => goal?['isReached'] == true
+      ? goalState
+          .entriesOfGoal(goal!['id'])
+          .where((entry) => entry['isRelease'] == true)
+          .fold<num>(0, (sum, entry) => sum + _numOr0(entry['valueAtTime']))
+      : goalSources(goal).fold<num>(0, (sum, s) => sum + (s.value ?? 0));
 
   /// 0-100, whole percent.
   int goalProgress(Rec? goal) => goal == null
       ? 0
       : getGoalProgress(savedAmount: goalSavedAmount(goal), targetAmount: goal['targetAmount']);
+
+  /// What the goal held on each day with entries, and holds today unless it's
+  /// reached (see getGoalTimeline), with
+  /// each share's name, legend colour and percent. The sources it holds now
+  /// have the colours of [goalSources].
+  List<GoalTimelineDay> goalTimeline(Rec? goal) {
+    if (goal == null) return const [];
+    final currency = goal['currency'];
+    final points = getGoalTimeline(goalState.entriesOfGoal(goal['id']), (sourceType, source) {
+      final held = {'sourceType': sourceType, 'source': source};
+      final unit = sourceDetails(held).unit;
+      return (
+        price: valueInCurrency(held, 1, currency),
+        isFixed: sourceType == GoalSourceTypes.resource &&
+            unit.isNotEmpty &&
+            (unit == currency || (_rialToman.contains(unit) && _rialToman.contains(currency))),
+      );
+    }, today: getCurrentJalaaliDateTime());
+
+    final order = {
+      for (final source in goalSources(goal)) source.key,
+      for (final point in points)
+        for (final share in point.shares) share.key,
+    }.toList();
+    return [
+      for (final point in points)
+        (
+          date: point.date,
+          total: point.total,
+          isReached: point.isReached,
+          shares: [
+            for (final share in point.shares)
+              (
+                key: share.key,
+                name: sourceDetails({'sourceType': share.sourceType, 'source': share.source}).name,
+                color: _shareColors[order.indexOf(share.key) % _shareColors.length],
+                value: share.value,
+                percent: point.total != 0 ? jsRound(share.value / point.total * 100).toInt() : 0,
+              ),
+          ],
+        ),
+    ];
+  }
 
   /// How much of a wallet or an asset is set aside, by every goal or by one.
   /// [exceptEntryId] leaves out the entry being edited.

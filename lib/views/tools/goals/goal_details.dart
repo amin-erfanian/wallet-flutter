@@ -2,7 +2,8 @@
 // /tools/goals/:id): what the goal has saved (ring in its colour), the time
 // left, the wallets and assets holding it (a stacked bar + list), and its
 // history (newest first; tap one to edit it). ثبت تراکنش adds an entry, the
-// corner pen edits the goal.
+// corner pen edits the goal. The button under it marks the goal as reached
+// (isReached), which releases its money, or active again.
 //
 // The page keeps showing the goal once it's gone from the store: deleting it
 // from the edit sheet leaves the page itself. Gone any other way (deleted by
@@ -17,15 +18,19 @@ import '../../../components/common/base/base_sheet_header.dart';
 import '../../../composables/use_goal_savings.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../router/config/route_names.dart';
+import '../../../plugins/toast/toast.dart';
+import '../../../schemas/goal_schema.dart' show SchemaValidationError;
 import '../../../stores/goal/goal_notifier.dart';
 import '../../../theme/palette_tokens.dart' show iconColors;
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
 import '../../../utilities/bank_logo_utilities.dart';
 import '../../../utilities/data_convertor_utilities.dart';
+import '../../../utilities/error_reporter.dart';
 import '../../../utilities/goal_utilities.dart';
 import '../../../utilities/js_array.dart';
 import 'add_goal.dart';
+import 'goal_chart.dart';
 import 'goal_entry_form.dart';
 import 'goal_item.dart' show formatGoalAmount;
 import 'goal_progress_ring.dart';
@@ -42,6 +47,7 @@ class GoalDetailsView extends ConsumerStatefulWidget {
 class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
   late Map<String, dynamic>? _goal = ref.read(goalProvider).goalById(widget.goalId);
   bool _isEditGoalOpen = false;
+  bool _isSavingReached = false;
   bool _left = false;
 
   @override
@@ -90,6 +96,38 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
     await showGoalEntryForm(context, goal: goal, existingEntry: entry);
   }
 
+  // Marking the goal as reached releases what's set aside for it, with an
+  // entry for each source at the end of its history; taking it back removes
+  // those entries. No confirmation: the same button undoes it
+  Future<void> _toggleReached() async {
+    final goal = _goal;
+    if (goal == null || _isSavingReached) return;
+    final isReached = goal['isReached'] != true;
+    setState(() => _isSavingReached = true);
+    final store = ref.read(goalProvider.notifier);
+    try {
+      if (isReached) {
+        final held = ref.read(goalSavingsProvider).goalSources(goal);
+        await store.markGoalReached(goal, [
+          for (final s in held) (sourceType: s.sourceType, source: s.source, amount: s.amount, value: s.value),
+        ]);
+        toast.success(held.isEmpty
+            ? 'تبریک! به هدفتان رسیدید.'
+            : 'تبریک! به هدفتان رسیدید و مبلغ کنار گذاشته‌شده آزاد شد.');
+      } else {
+        await store.unmarkGoalReached(goal);
+        toast.success('هدف دوباره فعال شد.');
+      }
+    } on SchemaValidationError {
+      // toasted by the store
+    } catch (error, stack) {
+      reportError(error, stackTrace: stack);
+      toast.error('ذخیره تغییرات ناموفق بود. مجددا تلاش کنید.');
+    } finally {
+      if (mounted) setState(() => _isSavingReached = false);
+    }
+  }
+
   // the latest date first; on the same day, the latest recorded first
   List<Rec> _history(GoalState state) {
     final goal = _goal;
@@ -116,7 +154,9 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
     });
 
     final goal = _goal;
-    final color = goal == null ? null : p.icon('${goal['color']}');
+    final isReached = goal?['isReached'] == true;
+    // a reached goal is grayed out
+    final color = goal == null ? null : (isReached ? p.onSurfaceVariantLow : p.icon('${goal['color']}'));
 
     return ColoredBox(
       color: p.surface,
@@ -158,19 +198,33 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
                             children: [
                               _summary(p, goal, savings, color!),
                               SizedBox(height: space(5)),
-                              _shares(p, goal, savings),
-                              SizedBox(height: space(5)),
-                              _historyCard(p, _history(state), savings),
+                              ..._chart(p, goal, savings),
+                              // a reached goal has released its sources
+                              if (!isReached) ...[
+                                _shares(p, goal, savings),
+                                SizedBox(height: space(5)),
+                              ],
+                              _historyCard(p, _history(state), savings, isFixed: isReached),
                               SizedBox(height: space(5)),
                               const Spacer(),
-                              Padding(
-                                padding: EdgeInsets.only(top: space(4)),
-                                child: BaseButton(
+                              SizedBox(height: space(4)),
+                              // a reached goal has released its money: nothing to set aside
+                              if (!isReached) ...[
+                                BaseButton(
                                   key: const ValueKey('goal-new-entry'),
                                   isBlock: true,
                                   onPressed: () => _openEntry(),
                                   child: const Text('ثبت تراکنش'),
                                 ),
+                                SizedBox(height: space(2)),
+                              ],
+                              BaseButton(
+                                key: const ValueKey('goal-toggle-reached'),
+                                variant: ButtonVariant.tonal,
+                                isBlock: true,
+                                isLoading: _isSavingReached,
+                                onPressed: _toggleReached,
+                                child: Text(isReached ? 'برگرداندن به هدف‌های فعال' : 'به این هدف رسیدم'),
                               ),
                             ],
                           ),
@@ -238,7 +292,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(formatGoalRemainingDays('${goal['date']}'),
+              Text(goal['isReached'] == true ? 'محقق شده' : formatGoalRemainingDays('${goal['date']}'),
                   softWrap: false, style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant)),
               SizedBox(width: space(2)),
               Text('تاریخ هدف: ${formatGoalDate(goal['date'] as String?)}',
@@ -264,6 +318,33 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
 
   Widget _empty(PoolatoColors p, String text) =>
       Text(text, style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariantLow));
+
+  // what it held over time; a goal reached without any entry won't get one.
+  // A reached goal's keeps the goal's colour
+  List<Widget> _chart(PoolatoColors p, Rec goal, GoalSavings savings) {
+    final timeline = savings.goalTimeline(goal);
+    if (timeline.isEmpty && goal['isReached'] == true) return const [];
+    final main = ref.watch(mainCurrencyProvider);
+    return [
+      _card(
+        p,
+        title: Text('روند پس‌انداز', style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
+        children: [
+          if (timeline.isEmpty)
+            _empty(p, 'با ثبت اولین تراکنش، روند پس‌انداز این هدف اینجا نمایش داده می‌شود.')
+          else
+            GoalChart(
+            points: timeline,
+            target: goal['targetAmount'] is num ? goal['targetAmount'] as num : 0,
+            color: p.icon('${goal['color']}'),
+            currency: '${main.mainUnitOf(goal['currency']) ?? ''}',
+            formatAmount: (amount) => formatGoalAmount(amount, main, goal['currency']),
+          ),
+        ],
+      ),
+      SizedBox(height: space(5)),
+    ];
+  }
 
   // the wallets and assets holding part of the goal
   Widget _shares(PoolatoColors p, Rec goal, GoalSavings savings) {
@@ -349,8 +430,9 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
     );
   }
 
-  // every set and unset, newest first; tap one to edit it
-  Widget _historyCard(PoolatoColors p, List<Rec> history, GoalSavings savings) {
+  // every set and unset, newest first; tap one to edit it (not on a reached
+  // goal: its release entries have to match them)
+  Widget _historyCard(PoolatoColors p, List<Rec> history, GoalSavings savings, {required bool isFixed}) {
     return _card(
       p,
       title: Text('تاریخچه تراکنش', style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
@@ -361,14 +443,16 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (var i = 0; i < history.length; i++)
-                    _historyRow(p, history[i], savings, first: i == 0, last: i == history.length - 1),
+                    _historyRow(p, history[i], savings,
+                        first: i == 0, last: i == history.length - 1, isFixed: isFixed),
                 ],
               ),
             ],
     );
   }
 
-  Widget _historyRow(PoolatoColors p, Rec entry, GoalSavings savings, {required bool first, required bool last}) {
+  Widget _historyRow(PoolatoColors p, Rec entry, GoalSavings savings,
+      {required bool first, required bool last, required bool isFixed}) {
     final details = savings.sourceDetails(entry);
     final isUnset = entry['type'] == goalEntryUnset;
     // a bank logo keeps its own colors, other icons take the wallet's
@@ -377,7 +461,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
     return GestureDetector(
       key: ValueKey('goal-entry-${entry['id']}'),
       behavior: HitTestBehavior.opaque,
-      onTap: () => _openEntry(entry),
+      onTap: isFixed ? null : () => _openEntry(entry),
       child: Container(
         padding: EdgeInsets.only(top: first ? 0 : space(3), bottom: last ? 0 : space(3)),
         decoration: BoxDecoration(
@@ -397,7 +481,7 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(goalEntryTitles['${entry['type']}'] ?? '',
+                  Text(getGoalEntryTitle(entry),
                       style: PoolatoTypography.vLabelMedium.copyWith(color: p.onSurface)),
                   SizedBox(height: space(1)),
                   Text('${details.name} · ${formatEntryTime(entry)}',

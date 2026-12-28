@@ -14,6 +14,7 @@ import 'package:poolato/stores/resource/resource_notifier.dart';
 import 'package:poolato/theme/app_theme.dart';
 import 'package:poolato/utilities/goal_utilities.dart';
 import 'package:poolato/utilities/jalaali_calculations.dart';
+import 'package:poolato/views/tools/goals/goal_details.dart';
 import 'package:poolato/views/tools/goals/goal_entry_form.dart';
 import 'package:poolato/views/tools/goals/goals.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -122,6 +123,8 @@ Future<ProviderContainer> _mount(
 }
 
 Future<void> _submit(WidgetTester tester, String key) async {
+  await tester.ensureVisible(find.byKey(ValueKey(key)));
+  await tester.pumpAndSettle();
   await tester.runAsync(() async {
     await tester.tap(find.byKey(ValueKey(key)));
     // the save (and the 800ms tick before closing) run on the real clock
@@ -292,6 +295,178 @@ void main() {
     expect(find.text('ماشین'), findsOneWidget);
     expect(find.text('1 هدف فعال'), findsOneWidget);
     expect(find.text('0%'), findsOneWidget);
+  });
+
+  testWidgets('reached goals: hidden behind a link, out of the summary, kept in the order and in the DB', (tester) async {
+    late List<Rec> goals;
+    final container = await _mount(tester, view: const GoalsView(), setup: (container) async {
+      final store = container.read(goalProvider.notifier);
+      goals = [for (final title in ['یک', 'دو', 'سه']) await store.createGoal(_goalInput(title))];
+      await store.createGoalEntry(_entryInput(goals[1]['id'], 'a', 1000));
+      store.setSortMode('custom');
+    });
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pumpAndSettle();
+    // nothing is reached: no link
+    expect(find.byKey(const ValueKey('goals-toggle-reached')), findsNothing);
+    expect(find.text('3 هدف فعال'), findsOneWidget);
+    expect(find.text('33% میانگین پیشرفت'), findsOneWidget);
+
+    final store = container.read(goalProvider.notifier);
+    await tester.runAsync(() => store.markGoalReached(goals[1], const []));
+    await tester.pumpAndSettle();
+    expect(find.text('دو'), findsNothing);
+    expect(find.text('2 هدف فعال'), findsOneWidget);
+    expect(find.text('0% میانگین پیشرفت'), findsOneWidget);
+    expect(find.text('نمایش محقق‌شده‌ها (1)'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('goals-toggle-reached')));
+    await tester.pumpAndSettle();
+    expect(find.text('دو'), findsOneWidget);
+    expect(find.text('محقق شده'), findsOneWidget);
+
+    // dragging the active ones leaves the reached one in its place
+    final list = tester.widgetList<ReorderableListView>(find.byType(ReorderableListView)).first;
+    await tester.runAsync(() async {
+      list.onReorderItem!(1, 0);
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pumpAndSettle();
+    expect(container.read(goalProvider).activeGoals.map((g) => g['title']), ['سه', 'دو', 'یک']);
+
+    await tester.runAsync(() async {
+      final stored = await idbGetGoals();
+      expect({for (final g in stored) g['title']: g['isReached']}, {'یک': false, 'دو': true, 'سه': false});
+    });
+  });
+
+  testWidgets('goal details: mark as reached and take it back', (tester) async {
+    late Rec goal;
+    final container = await _mount(
+      tester,
+      setup: (container) async {
+        goal = await container.read(goalProvider.notifier).createGoal(_goalInput('ماشین'));
+        await container.read(goalProvider.notifier).createGoalEntry(_entryInput(goal['id'], 'a', 1000));
+      },
+      open: (context, container) => Navigator.of(context).push<Object?>(MaterialPageRoute<Object?>(
+        builder: (_) => Scaffold(body: GoalDetailsView(goalId: '${goal['id']}')),
+      )),
+    );
+    bool isReached() => container.read(goalProvider).goalById(goal['id'])!['isReached'] == true;
+    const walletA = {'sourceType': 'resource', 'source': 'a'};
+    num free() => container.read(goalSavingsProvider).freeAmount(walletA);
+    expect(isReached(), isFalse);
+    expect(free(), 4000);
+    expect(find.byKey(const ValueKey('goal-new-entry')), findsOneWidget);
+
+    await _submit(tester, 'goal-toggle-reached');
+    expect(isReached(), isTrue);
+    expect(find.text('محقق شده'), findsOneWidget);
+    expect(find.text('برگرداندن به هدف‌های فعال'), findsOneWidget);
+    expect(find.byKey(const ValueKey('goal-new-entry')), findsNothing);
+    // its money is free again: the history ends with an entry releasing it,
+    // and what it had saved still shows
+    expect(free(), 5000);
+    final savings = container.read(goalSavingsProvider);
+    final reached = container.read(goalProvider).goalById(goal['id']);
+    expect(savings.goalSources(reached), isEmpty);
+    expect(savings.goalSavedAmount(reached), 1000);
+    expect(savings.goalProgress(reached), 100);
+    final release = container.read(goalProvider).entriesOfGoal(goal['id']).last;
+    expect([release['type'], release['amount'], release['source'], release['isRelease']], ['unset', 1000, 'a', true]);
+    expect(find.text('آزاد شدن با رسیدن به هدف'), findsOneWidget);
+    expect(find.textContaining('سهم منابع'), findsNothing);
+    // the history can't be edited now
+    await tester.tap(find.text('کنار گذاشتن'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.byType(GoalEntryForm), findsNothing);
+
+    await _submit(tester, 'goal-toggle-reached');
+    expect(isReached(), isFalse);
+    expect(free(), 4000);
+    expect(container.read(goalProvider).entriesOfGoal(goal['id']), hasLength(1));
+    expect(find.textContaining('سهم منابع'), findsOneWidget);
+    expect(find.text('به این هدف رسیدم'), findsOneWidget);
+    // the toasts
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('goal details: the savings chart, its tooltip, and its end when the goal is reached', (tester) async {
+    late Rec goal;
+    final container = await _mount(
+      tester,
+      setup: (container) async {
+        final store = container.read(goalProvider.notifier);
+        goal = await store.createGoal(_goalInput('ماشین'));
+      },
+      open: (context, container) => Navigator.of(context).push<Object?>(MaterialPageRoute<Object?>(
+        builder: (_) => Scaffold(body: GoalDetailsView(goalId: '${goal['id']}')),
+      )),
+    );
+    final chart = find.byKey(const ValueKey('goal-chart'));
+    final tooltip = find.byKey(const ValueKey('goal-chart-tooltip'));
+    final hint = find.textContaining('با ثبت اولین تراکنش');
+    expect(chart, findsNothing);
+    expect(hint, findsOneWidget);
+
+    // entries of one day only (today): a point in the middle
+    final store = container.read(goalProvider.notifier);
+    late Rec first;
+    await tester.runAsync(() async {
+      first = await store.createGoalEntry({..._entryInput(goal['id'], 'a', 200), 'date': getCurrentJalaaliDateTime()});
+    });
+    await tester.pumpAndSettle();
+    expect(chart, findsOneWidget);
+    expect(hint, findsNothing);
+    expect(container.read(goalSavingsProvider).goalTimeline(goal), hasLength(1));
+    expect(tester.takeException(), isNull);
+
+    await tester.runAsync(() async {
+      await store.editGoalEntry({...first, 'date': '1405/1/1'});
+      await store.createGoalEntry({..._entryInput(goal['id'], 'b', 300), 'date': '1405/3/1'});
+    });
+    await tester.pumpAndSettle();
+    expect(chart, findsOneWidget);
+    expect(tooltip, findsNothing);
+
+    Finder inTooltip(String text) => find.descendant(of: tooltip, matching: find.text(text));
+    final box = tester.getRect(chart);
+    await tester.tapAt(box.centerRight - const Offset(10, 0));
+    await tester.pumpAndSettle();
+    expect(inTooltip('500 تومان'), findsOneWidget);
+    expect(inTooltip('wb'), findsOneWidget);
+    expect(inTooltip('60%'), findsOneWidget);
+    await tester.tapAt(box.centerLeft + const Offset(10, 0));
+    await tester.pumpAndSettle();
+    expect(inTooltip('200 تومان'), findsOneWidget);
+    expect(inTooltip('wb'), findsNothing);
+    expect(tester.getRect(tooltip).left, greaterThanOrEqualTo(box.left));
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    expect(tooltip, findsNothing);
+
+    await _submit(tester, 'goal-toggle-reached');
+    expect(chart, findsOneWidget);
+    final timeline = container
+        .read(goalSavingsProvider)
+        .goalTimeline(container.read(goalProvider).goalById(goal['id']));
+    expect(timeline.last.isReached, isTrue);
+    expect(timeline.last.total, 500);
+    await tester.pump(const Duration(seconds: 10));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a new currency converts what the entries were worth', (tester) async {
+    final container = await _mount(tester, view: const SizedBox());
+    final store = container.read(goalProvider.notifier);
+    await tester.runAsync(() async {
+      final goal = await store.createGoal(_goalInput('ماشین'));
+      await store.createGoalEntry({..._entryInput(goal['id'], 'a', 200), 'valueAtTime': 200});
+      await store.createGoalEntry({..._entryInput(goal['id'], 'b', 5), 'valueAtTime': null});
+      await store.convertGoalEntryValues(goal['id'], 10);
+    });
+    expect(container.read(goalProvider).goalEntries.map((e) => e['valueAtTime']), [2000, null]);
   });
 
   testWidgets('entry form: pick a wallet, an amount over what is free is refused, then set aside', (tester) async {

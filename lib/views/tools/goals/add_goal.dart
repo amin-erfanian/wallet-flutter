@@ -161,6 +161,11 @@ class _AddGoalState extends ConsumerState<AddGoal> {
       final savedGoal = _isEditing
           ? await store.editGoal({...widget.existingGoal!, ..._goal})
           : await store.createGoal(_goal);
+      final oldCurrency = widget.existingGoal?['currency'];
+      if (_isEditing && savedGoal['currency'] != oldCurrency) {
+        final rate = ref.read(mainCurrencyProvider).convertToCurrency(1, oldCurrency, savedGoal['currency']);
+        await store.convertGoalEntryValues(savedGoal['id'], rate);
+      }
       if (mounted) setState(() => _isLoadingComplete = true);
       await Future<void>.delayed(const Duration(milliseconds: 800));
       navigator.pop<AddGoalResult>((event: _isEditing ? 'goal:updated' : 'goal:added', goal: savedGoal));

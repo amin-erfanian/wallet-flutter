@@ -53,6 +53,10 @@ const Map<String, String> goalEntryTitles = {
   'unset': 'آزاد کردن',
 };
 
+/// The title of a line of the history.
+String getGoalEntryTitle(Map<String, dynamic> entry) =>
+    entry['isRelease'] == true ? 'آزاد شدن با رسیدن به هدف' : goalEntryTitles['${entry['type']}'] ?? '';
+
 String _pad2(Object v) => '$v'.padLeft(2, '0');
 
 /// "12:00 - 1405/08/08" (the time is local, from createdAt).

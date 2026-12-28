@@ -43,7 +43,8 @@ class GoalItem extends ConsumerWidget {
     // a toman goal shows rial when rial is the main currency, and back
     final main = ref.watch(mainCurrencyProvider);
     final shownCurrency = '${main.mainUnitOf(goal['currency']) ?? ''}';
-    final color = p.icon('${goal['color']}');
+    // a reached goal is grayed out
+    final color = goal['isReached'] == true ? p.onSurfaceVariantLow : p.icon('${goal['color']}');
     // the goal's color at a tenth, for the icon and badge backgrounds
     final tint = color.withValues(alpha: 0.1);
     const duration = Duration(milliseconds: 250);
@@ -103,7 +104,7 @@ class GoalItem extends ConsumerWidget {
                       ),
                       SizedBox(height: space(1)),
                       Text(
-                        formatGoalDeadline(goal['date'] as String?),
+                        goal['isReached'] == true ? 'محقق شده' : formatGoalDeadline(goal['date'] as String?),
                         style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant),
                       ),
                     ],
