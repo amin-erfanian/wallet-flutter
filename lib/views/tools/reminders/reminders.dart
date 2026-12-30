@@ -10,15 +10,16 @@ import '../../../components/common/base/base_return_header.dart';
 import '../../../components/view_component/reminder/reminder_widgets.dart';
 import '../../../index_db/checks.dart';
 import '../../../index_db/loans.dart';
-import '../../../index_db/simple_stores.dart' show idbGetContacts, idbGetNotes;
+import '../../../index_db/simple_stores.dart' show idbGetContacts, idbGetNotes, idbGetResources;
 import '../../../layout/page_layout.dart';
 import '../../../stores/reminder/reminder_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
+import '../../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../../utilities/error_reporter.dart';
 import '../../../utilities/reminder_list_utilities.dart';
 
-typedef _Items = ({List<Rec> loans, List<Rec> checks, List<Rec> contacts, List<Rec> notes});
+typedef _Items = ({List<Rec> loans, List<Rec> checks, List<Rec> contacts, List<Rec> notes, List<Rec> creditWallets});
 
 class RemindersView extends ConsumerStatefulWidget {
   const RemindersView({super.key});
@@ -39,9 +40,16 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
 
   Future<void> _loadItems() async {
     try {
-      final (loans, checks, contacts, notes) =
-          await (idbGetLoans(), idbGetPopulatedChecks(), idbGetContacts(), idbGetNotes()).wait;
-      if (mounted) setState(() => _items = (loans: loans, checks: checks, contacts: contacts, notes: notes));
+      final (loans, checks, contacts, notes, resources) =
+          await (idbGetLoans(), idbGetPopulatedChecks(), idbGetContacts(), idbGetNotes(), idbGetResources()).wait;
+      if (!mounted) return;
+      setState(() => _items = (
+            loans: loans,
+            checks: checks,
+            contacts: contacts,
+            notes: notes,
+            creditWallets: resources.where(isCreditWallet).toList(),
+          ));
     } catch (error, stack) {
       reportError(error, stackTrace: stack, context: {'where': '[Reminders] reading the items failed'});
     }
@@ -58,7 +66,11 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
     final groups = items == null
         ? const <ReminderGroup>[]
         : getReminderGroups(reminders,
-            loans: items.loans, checks: items.checks, contacts: items.contacts, notes: items.notes);
+            loans: items.loans,
+            checks: items.checks,
+            contacts: items.contacts,
+            notes: items.notes,
+            creditWallets: items.creditWallets);
 
     final children = <Widget>[
       if (items != null && groups.isEmpty) _empty(p),

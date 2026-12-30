@@ -10,6 +10,7 @@
 //   smsReaderService.updateTrackedNumbersFromResources (Phase 13)
 // - [ResourceNotifier.onWalletDeleted] =
 //   draftTransactionsStore.reconcileDraftResources (Phase 13)
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -19,16 +20,21 @@ import '../../composables/use_main_currency.dart';
 import '../../constants/resource_sort.dart';
 import '../../index_db/simple_stores.dart';
 import '../../libs/object_id.dart';
+import '../../modules/balance_ledger/balance_ledger.dart' show roundBalance;
 import '../../modules/event_bus/event_bus.dart';
 import '../../modules/storage_manager/local_storage.dart';
 import '../../plugins/toast/toast.dart';
 import '../../schemas/resource_schema.dart';
+import '../../services/reminder_scheduler.dart';
 import '../../services/resource_service.dart' as resource_service;
 import '../../utilities/bank_logo_utilities.dart';
+import '../../utilities/credit_bill_utilities.dart' show getOpeningDebt;
+import '../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/error_reporter.dart';
 import '../../utilities/is_premium_user_utilities.dart';
 import '../../utilities/js_values.dart';
+import '../reminder/reminder_notifier.dart';
 import '../user/user_notifier.dart';
 import 'resource_state.dart';
 
@@ -43,10 +49,14 @@ final sortedResourcesProvider = Provider<List<Rec>>((ref) {
   return state.sortedResources(mainCurrency.convertToMainCurrency);
 });
 
+/// getters.js `creditWallets`. Their statements are `creditStatementsProvider`
+/// in the transaction store.
+final creditWalletsProvider = Provider<List<Rec>>((ref) => ref.watch(resourceProvider).creditWallets);
+
 /// getters.js `selectedResource`.
 final selectedResourceProvider = Provider<Rec?>((ref) {
   final id = ref.watch(resourceProvider.select((s) => s.selectedResourceId));
-  for (final r in ref.watch(sortedResourcesProvider)) {
+  for (final r in [...ref.watch(sortedResourcesProvider), ...ref.watch(creditWalletsProvider)]) {
     if (r['id'] == id) return r;
   }
   return null;
@@ -90,6 +100,16 @@ void _writeBankLogoMigratedIds(Set<String> ids) {
 num _numberOfTyped(Object? value, {bool isUndefined = false}) {
   if (isUndefined) return double.nan;
   return jsNum(jsNumber(removeCommas(value)));
+}
+
+/// An edited credit wallet's balances: what was owed when it was added is part
+/// of its form, so its opening balance follows it, and the balance moves with
+/// it.
+Rec _creditBalances(Object? credit, Rec stored) {
+  num balanceOf(String key) => jsNumber(jsTruthy(stored[key]) ? stored[key] : 0);
+  final openingBalance = roundBalance(0 - getOpeningDebt(credit));
+  final change = openingBalance - balanceOf('openingBalance');
+  return {'openingBalance': openingBalance, 'currentBalance': roundBalance(balanceOf('currentBalance') + change)};
 }
 
 class ResourceNotifier extends Notifier<ResourceState> {
@@ -264,6 +284,7 @@ class ResourceNotifier extends Notifier<ResourceState> {
           ? jsNum(jsNumber(storedBalance))
           : _numberOfTyped(resource['currentBalance'], isUndefined: !resource.containsKey('currentBalance')),
       'openingBalance': storedResource != null ? storedResource['openingBalance'] : resource['openingBalance'],
+      if (storedResource != null && isCreditWallet(resource)) ..._creditBalances(resource['credit'], storedResource),
       'lastModified': DateTime.now().millisecondsSinceEpoch,
     };
     try {
@@ -280,6 +301,8 @@ class ResourceNotifier extends Notifier<ResourceState> {
       allResources: state.allResources.isNotEmpty ? state.allResources.map(replace).toList() : null,
     );
     await _updateTrackedNumbers();
+    // a new settlement day or name changes its reminders
+    if (isCreditWallet(validResource)) unawaited(rescheduleReminders());
   }
 
   Future<void> deleteResource(Rec resource) async {
@@ -318,6 +341,10 @@ class ResourceNotifier extends Notifier<ResourceState> {
           : null,
     );
     await _updateTrackedNumbers();
+    // its reminders go with it; that reschedules too
+    if (isCreditWallet(resource)) {
+      await ref.read(reminderProvider.notifier).deleteTargetReminders({'type': 'credit', 'id': resourceId});
+    }
     // Pending SMS drafts of this wallet must not stay attached to it
     await onWalletDeleted?.call();
   }

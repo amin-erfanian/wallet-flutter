@@ -6,6 +6,7 @@
 import '../../constants/resource_sort.dart';
 import '../../index_db/simple_stores.dart' show Rec;
 import '../../modules/storage_manager/local_storage.dart';
+import '../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
 
@@ -50,10 +51,16 @@ class ResourceState {
 
   // ---------- getters (getters.js) ----------
 
+  /// Credit wallets hold no money, only what's owed to a service: they're
+  /// apart from the others, so no total or wallet picker counts them unless it
+  /// asks for them.
+  List<Rec> get creditWallets =>
+      jsSorted(resourceList.where((r) => r['isDeleted'] != true && isCreditWallet(r)), compareByIndex);
+
   /// [convertToMainCurrency] = useMainCurrency().convertToMainCurrency (only
   /// used when sorting by balance).
   List<Rec> sortedResources(num Function(num amount, Object? currency) convertToMainCurrency) {
-    final resources = resourceList.where((r) => r['isDeleted'] != true);
+    final resources = resourceList.where((r) => r['isDeleted'] != true && !isCreditWallet(r));
 
     // Highest balance first, compared in the main currency. Only orders the
     // list, the wallets' indexes are left as they are

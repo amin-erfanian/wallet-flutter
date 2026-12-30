@@ -275,6 +275,9 @@ class _PoolatoAppState extends ConsumerState<PoolatoApp> with WidgetsBindingObse
       }
       return (wallets: wallets, contacts: contacts);
     };
+    SyncRegistry.onSynced = () {
+      if (widget.container.read(creditWalletsProvider).isNotEmpty) unawaited(rescheduleReminders());
+    };
     SyncRegistry.needsBalanceMigration = () async {
       final (resources, contacts) = await (idbGetResources(), idbGetContacts()).wait;
       return resources.any((r) => isWalletResource(r) && !hasOpeningBalance(r)) ||

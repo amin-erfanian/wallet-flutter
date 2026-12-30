@@ -2,7 +2,7 @@
 
 > **To the next Claude session:** read this file first, then `MIGRATION_PLAN.md` (full plan + inventories) and `PROGRESS.md` (detailed checklist). Continue from "Next steps" below. Update this file and `PROGRESS.md` at the end of every work session.
 
-Last updated: 2026-12-30 (session 10)
+Last updated: 2026-12-30 (session 11)
 
 > **Session 6 ran on a different machine** (see section 6, "Machine B"): the repo is at `C:\Users\Server\Desktop\poolato\{client,wallet-flutter,server}` and **there is no Flutter SDK**. Session 6 code was written without the SDK; **the user then tested it on their side and reported it OK** (2026-12-23), and it was committed.
 
@@ -10,8 +10,8 @@ Last updated: 2026-12-30 (session 10)
 
 ## 1. What the project is
 
-- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v2.1.1 (versionCode 75)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
-  - **The port follows client commit `91af2c56`** (v2.1.1, develop; synced in session 10). After a pull, diff from there (`git -C <client> diff --stat 91af2c56 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
+- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v2.2.0 (versionCode 76)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
+  - **The port follows client commit `426b0bc2`** (v2.2.0, develop; synced in session 11). After a pull, diff from there (`git -C <client> diff --stat 426b0bc2 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
 - **Server (read-only reference):** `c:\poolato\server` (Express + Mongoose). Models in `server/models`, routes in `server/routes`.
 - **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`. On machine B the folder is `wallet-flutter` next to `client`.
 - The user sends commands from `c:\poolato`. The user's global CLAUDE.md describes blocked networks and mirrors (see section 6).
@@ -76,6 +76,7 @@ Last updated: 2026-12-30 (session 10)
 - **Settings page:** some items are wired through `SettingsHooks` (in `views/tools/settings/settings.dart`): `toggleReminder` and `rescheduleDaily` (Phase 9). Fill those in when the related feature is ported.
 - **Page headers (1.25):** `BaseReturnHeader` is the surface-coloured header with a round back button (`BaseHeaderButton`, 40px, `active` = green toggle, `hasShadow`); put actions in `appendCorner` as `BaseHeaderButton`s spaced `space(3)`. New pages use it; don't draw white icons on a primary header any more.
 - **Account pages (1.25):** `views/tools/account/` (`account`, `edit_profile`, `change_password`, shared `account_input` / `account_avatar`) replace the old profile panel and `views/auth/change_password_view.dart`. Routes `/tools/account`, `/tools/account/edit`, `/tools/account/password`. Delete-data moved to settings (`delete_data.dart`). `PlusCard` (`components/shared/plus_card.dart`) is on the tools and account pages; its star loops, so widget tests that stay on those pages set `FakeAccessibilityFeatures(disableAnimations: true)` (the card honours reduced motion).
+- **Credit wallets (2.2):** a wallet with `type: 'credit'`. Its balance is what's owed, as a negative number, so `sortedResourcesProvider` (totals, pickers) leaves it out; use `creditWalletsProvider`. Bills are never stored: `getCreditStatement` (`utilities/credit_bill_utilities.dart`) works them out from the transactions, and `creditStatementsProvider` has one per wallet. A purchase keeps its plan in the transaction's `credit`; its down payment is a separate transfer with `credit: {purchaseId}`, kept in step by `addCreditPurchase` / `editCreditPurchase` / `deleteDownPayments`. `credit` is stored in the `extras` column (no schema change). `CreditRepaymentField` writes into the form model's `repayment`.
 - **`UserFacingError`** (`utilities/user_facing_error.dart`) = JS `error.isUserFacing`: the error already told the user (toast / paywall), so callers don't report or toast it again. `PremiumPurchaseError` and `SchemaValidationError` implement it.
 - **`forceCurrency`** on `showAddTransaction` / `showEditTransaction` (`utilities/transaction_currency_utilities.dart`): only wallets in that currency can be used (loan installments, Phase 9). `showAddTransaction(onTransactionAdded: (snapshot, saved) …)` hands back the saved transaction with its id.
 
@@ -149,6 +150,8 @@ Last updated: 2026-12-30 (session 10)
 **Session 9 (2026-12-28): client sync a3b78972..83ed5b5b and Phase 15 DONE** (legacy importer, release signing config, R8 rules), plus a review of all phases (PROGRESS.md). **Analyze clean, 277 tests pass, release APK built (see section 9). Not checked on a device yet.** After that APK: reached goals and the savings chart (also in the server and the client; see PROGRESS.md; 287 tests pass), so the APK must be rebuilt.
 
 **Session 10 (2026-12-30):** applied the client pull 2.0.0 → 2.1.1 (new page frame, floating footer, category page; list in PROGRESS.md), redrew the statistics doughnut like the client's and fixed `BaseSelect` in RTL. Main screens were rendered to images and looked at. **Analyze clean, 293 tests pass. No APK built, not checked on a device.**
+
+**Session 11 (2026-12-30):** applied the client pull 2.1.1 → 2.2.0 (credit wallets; list in PROGRESS.md). Fixed two layout bugs, the first from session 10: on the loans page the header took the whole height, so the content was below the screen, and short pages (loans, a check's page) were centered instead of starting under their header. The new screens were rendered to images and looked at. **Analyze clean, 318 tests pass. No APK built, not checked on a device.**
 
 **Phase status:** 0–15 and goals: code done, automated tests pass; 6–15, goals and the 2.0.0 syncs still need the user's device test.
 

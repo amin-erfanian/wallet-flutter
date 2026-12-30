@@ -63,7 +63,7 @@ class PageLayout extends StatelessWidget {
               ),
             ),
           ),
-          LayoutId(id: _Slot.header, child: header),
+          LayoutId(id: _Slot.header, child: KeyedSubtree(key: const ValueKey('page-header'), child: header)),
         ],
       ),
     );
@@ -90,10 +90,9 @@ class _BodyConstraints extends BoxConstraints {
 class _PageLayoutDelegate extends MultiChildLayoutDelegate {
   @override
   void performLayout(Size size) {
-    final header = layoutChild(
-      _Slot.header,
-      BoxConstraints(minWidth: size.width, maxWidth: size.width, maxHeight: size.height),
-    );
+    // no height limit, so a header with a Column takes only what it needs
+    // instead of the whole page
+    final header = layoutChild(_Slot.header, BoxConstraints.tightFor(width: size.width));
     layoutChild(_Slot.body, _BodyConstraints(size, header.height));
     positionChild(_Slot.body, Offset.zero);
     positionChild(_Slot.header, Offset.zero);

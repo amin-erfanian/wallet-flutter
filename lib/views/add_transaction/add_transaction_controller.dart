@@ -13,6 +13,8 @@
 import '../../composables/use_main_currency.dart';
 import '../../components/shared/resource_bottom_sheet_component.dart' show isContactParty;
 import '../../plugins/toast/toast.dart';
+import '../../utilities/credit_repayment_utilities.dart';
+import '../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/jalaali_calculations.dart';
 import '../../utilities/js_values.dart';
@@ -108,6 +110,13 @@ class AddTransactionController extends TransactionFormModel {
   // ---------- add-transaction-view ----------
 
   @override
+  String get amountLabel => isCreditPurchase ? 'مبلغ خرید' : 'مبلغ';
+
+  // a debt isn't settled with credit
+  @override
+  bool get withCredit => _settlement == null;
+
+  @override
   List<String>? get walletCurrencies {
     final currency = _settlement?['currency'];
     if (!jsTruthy(currency)) return null;
@@ -161,6 +170,7 @@ class AddTransactionController extends TransactionFormModel {
       'commissionAmount': prefill['commissionAmount'] ?? base['commissionAmount'],
     };
     _settlementAmount = _settlement != null ? '${_transaction['amount']}' : null;
+    _dropCreditResource();
   }
 
   /// main.component's immediate watchers on a new model (opened, prefilled).
@@ -227,6 +237,11 @@ class AddTransactionController extends TransactionFormModel {
     notifyListeners();
   }
 
+  // credit is only for buying
+  void _dropCreditResource() {
+    if (type != 'expense' && isCreditWallet(resource)) _setResourceValue(_defaults.defaultResource);
+  }
+
   void _typeChanged(String? oldType) {
     final newType = type;
     // main.component: a category of another type is dropped
@@ -240,6 +255,7 @@ class AddTransactionController extends TransactionFormModel {
       _transaction['category'] = 'transfer';
     }
     if (oldType == null) return;
+    _dropCreditResource();
     // add-transaction-view: a changed type takes its default category
     if (newType != 'transfer') {
       _transaction['destination'] = null;
@@ -414,7 +430,11 @@ class AddTransactionController extends TransactionFormModel {
 
   @override
   bool get canHaveCommission =>
-      (type == 'expense' || type == 'transfer') && !isTransferFromContact && !isContactResource;
+      (type == 'expense' || type == 'transfer') &&
+      // what a service charges comes from its installments
+      !isCreditPurchase &&
+      !isTransferFromContact &&
+      !isContactResource;
 
   @override
   bool get canSave {
@@ -495,6 +515,18 @@ class AddTransactionController extends TransactionFormModel {
   }
 
   // ---------- save ----------
+
+  /// What a purchase on a credit wallet is saved with, null for anything else.
+  CreditPurchaseFields? creditPurchaseFields() {
+    if (!isCreditPurchase || repayment == null) return null;
+    final main = _defaults.mainCurrency;
+    final walletUnit = _transaction['currency'];
+    return getCreditPurchaseFields(
+      _transaction,
+      repayment!,
+      (value) => jsNum(jsRound(main.convertToCurrency(value, main.shownUnitOf(walletUnit), walletUnit) * 100) / 100),
+    );
+  }
 
   /// The payload the store gets.
   Rec buildPayload() {

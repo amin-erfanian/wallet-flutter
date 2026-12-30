@@ -8,6 +8,8 @@
 // Hooks for stores ported later (null until then):
 //   [TransactionNotifier.checkForBudgetLimit]  budgets (Phase 8)
 //   [TransactionNotifier.refreshContacts]       contacts (Phase 10)
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -19,13 +21,16 @@ import '../../modules/balance_ledger/balance_ledger.dart'
     show computeNewerEffects, isWalletResource, roundBalance, sortNewestFirst, NewerEffect;
 import '../../plugins/toast/toast.dart';
 import '../../schemas/transaction_schema.dart';
+import '../../services/reminder_scheduler.dart';
 import '../../services/transaction_service.dart' as transaction_service;
 import '../../utilities/compare_jalaali_date_utilities.dart';
+import '../../utilities/credit_bill_utilities.dart';
 import '../../utilities/data_convertor_utilities.dart';
 import '../../utilities/error_reporter.dart';
 import '../../utilities/get_formatted_date.dart' show jalaaliDateToComparable;
 import '../../utilities/jalaali_calculations.dart';
 import '../../utilities/js_values.dart';
+import '../reminder/reminder_notifier.dart';
 import '../resource/resource_notifier.dart';
 import '../user/user_notifier.dart';
 import 'transaction_state.dart';
@@ -216,6 +221,15 @@ final selectedResourceTransactionsProvider = Provider<List<Rec>>((ref) {
       .toList();
 });
 
+/// resource getters.js `creditStatements`: each credit wallet's limits left,
+/// bills and installments, by its id.
+final creditStatementsProvider = Provider<Map<Object?, CreditStatement>>((ref) {
+  final wallets = ref.watch(creditWalletsProvider);
+  if (wallets.isEmpty) return const {};
+  final transactions = ref.watch(transactionProvider.select((s) => s.transactionList));
+  return {for (final wallet in wallets) wallet['id']: getCreditStatement(wallet, transactions)};
+});
+
 class TransactionNotifier extends Notifier<TransactionState> {
   /// budgetStore.checkForBudgetLimit (Phase 8).
   static void Function(Ref ref, Rec transaction)? checkForBudgetLimit;
@@ -228,9 +242,23 @@ class TransactionNotifier extends Notifier<TransactionState> {
 
   String? get _userId => ref.read(userProvider).get<String>('id');
 
+  // A credit wallet's reminders carry its bill's amount, and there are none
+  // while nothing is owed: a purchase or a payment changes them
+  void _refreshCreditReminders(List<Rec?> transactions) {
+    final reminders = ref.read(reminderProvider).reminders;
+    if (!reminders.any((r) => (r['target'] as Map?)?['type'] == 'credit')) return;
+
+    final creditIds = {for (final wallet in ref.read(creditWalletsProvider)) wallet['id']};
+    bool isOnCredit(Object? side) => creditIds.contains(_idOf(side) ?? side);
+    if (transactions.any((t) => isOnCredit(t?['resource']) || isOnCredit(t?['destination']))) {
+      unawaited(rescheduleReminders());
+    }
+  }
+
   // Reloads the balances shown by the stores after a write
   Future<void> _refreshBalances(List<Rec?> transactions) async {
     await ref.read(resourceProvider.notifier).getResourceList();
+    _refreshCreditReminders(transactions);
     if (transactions.any(_touchesContact)) await refreshContacts?.call(ref);
   }
 
@@ -387,6 +415,85 @@ class TransactionNotifier extends Notifier<TransactionState> {
     await _saveWithBalances(validTransaction, 'deleteTransaction');
     state = state.copyWith(transactionList: state.transactionList.where((t) => t['id'] != transactionId).toList());
     await _refreshBalances([validTransaction]);
+
+    // a purchase on credit takes its down payment with it
+    await deleteDownPayments(transactionId);
+  }
+
+  /// The transfers made as this purchase's down payment; one, normally.
+  List<Rec> getDownPayments(Object? purchaseId) => [
+        for (final t in state.transactionList)
+          if (t['credit'] is Map && purchaseId != null && t['credit']['purchaseId'] == purchaseId) t,
+      ];
+
+  Future<void> deleteDownPayments(Object? purchaseId) async {
+    for (final transfer in getDownPayments(purchaseId)) {
+      await deleteTransfer(transfer);
+    }
+  }
+
+  /// Records a purchase on a credit wallet, and its down payment as a transfer
+  /// from [source] into the wallet. Both or neither are kept. The purchase's
+  /// credit has the plan (buildPurchasePlan).
+  Future<Rec?> addCreditPurchase(Rec purchase, Rec? source) async {
+    final saved = await addTransaction(purchase);
+    if (saved == null) return null;
+    try {
+      await _saveDownPayment(saved, source);
+    } catch (_) {
+      await deleteTransaction(saved);
+      rethrow;
+    }
+    return saved;
+  }
+
+  /// Edits an expense that is, or was, a purchase on a credit wallet, along
+  /// with its down payment.
+  Future<void> editCreditPurchase(Rec purchase, Rec oldPurchase, Rec? source) async {
+    await editTransaction(purchase, oldPurchase);
+
+    Object? downPaymentOf(Rec t) => t['credit'] is Map ? t['credit']['downPayment'] : null;
+    final downPayment = getDownPayments(purchase['id']).firstOrNull;
+    final isSameDownPayment = downPayment != null &&
+        downPaymentOf(purchase) == downPaymentOf(oldPurchase) &&
+        purchase['date'] == oldPurchase['date'] &&
+        _idOf(purchase['resource']) == _idOf(oldPurchase['resource']) &&
+        source?['id'] == _idOf(downPayment['resource']);
+    // a transfer the user changed by hand stays as it is
+    if (!isSameDownPayment) await _saveDownPayment(purchase, source);
+  }
+
+  // Makes the purchase's down payment match its plan
+  Future<void> _saveDownPayment(Rec purchase, Rec? source) async {
+    final credit = purchase['credit'];
+    final amount = jsNumber(credit is Map ? credit['downPayment'] : null);
+    if (!jsTruthy(amount)) {
+      await deleteDownPayments(purchase['id']);
+      return;
+    }
+
+    final note = '${purchase['description'] ?? ''}'.trim();
+    final transfer = <String, dynamic>{
+      'type': 'transfer',
+      'category': 'transfer',
+      'resource': source,
+      'resourceType': 'wallet',
+      'destination': purchase['resource'],
+      'destinationType': 'wallet',
+      'currency': purchase['currency'],
+      'amount': jsNum(amount),
+      'date': purchase['date'],
+      'description': ['پیش‌پرداخت', if (note.isNotEmpty) note].join(' '),
+      'hasCommission': false,
+      'commissionAmount': '',
+      'credit': {'purchaseId': purchase['id']},
+    };
+    final existing = getDownPayments(purchase['id']).firstOrNull;
+    if (existing != null) {
+      await editTransfer({...existing, ...transfer}, existing);
+    } else {
+      await makeTransfer(transfer);
+    }
   }
 
   Future<void> editTransfer(Rec transfer, Rec? oldTransfer) async {
@@ -462,6 +569,9 @@ class TransactionNotifier extends Notifier<TransactionState> {
     await _saveWithBalances(validTransfer, 'deleteTransfer');
     state = state.copyWith(transactionList: state.transactionList.where((t) => t['id'] != transactionId).toList());
     await _refreshBalances([validTransfer]);
+
+    // it may be a purchase on credit, deleted from the edit form's transfer tab
+    await deleteDownPayments(transactionId);
   }
 
   Future<Rec?> makeTransfer(Rec transferModel) async {

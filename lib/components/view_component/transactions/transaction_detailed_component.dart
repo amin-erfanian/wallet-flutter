@@ -12,9 +12,11 @@ import '../../../stores/user/user_notifier.dart';
 import '../../../theme/palette_tokens.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
+import '../../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../../utilities/data_convertor_utilities.dart';
 import '../../../utilities/js_values.dart';
 import '../../common/base/base_icon.dart';
+import '../tools/credit/credit_provider_logo.dart';
 
 const List<String> _rialToman = ['تومان', 'ریال'];
 const Map<String, String> _amountTypeExpression = {'expense': 'برداشت', 'income': 'دریافت', 'transfer': 'مبلغ'};
@@ -98,7 +100,10 @@ class TransactionDetailed extends ConsumerWidget {
             children: [
               Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis)),
               SizedBox(width: space(1)),
-              iconCircle(item?['icon'], item?['color']),
+              if (isCreditWallet(item))
+                CreditProviderLogo.of(item!, size: 24)
+              else
+                iconCircle(item?['icon'], item?['color']),
             ],
           ),
         );

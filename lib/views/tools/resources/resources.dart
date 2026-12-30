@@ -9,7 +9,8 @@
 // order (the Vue FLIP animation). Transfer opens add transaction on its
 // transfer tab. Tapping a wallet opens its own page (route resource-detail,
 // resource_detail.dart). Adding and transferring live in the header; only a
-// first wallet gets a button below (2.0).
+// first wallet gets a button below (2.0). Chips filter the wallets by type;
+// credit wallets have their own list below the others, and their own page.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,7 @@ import '../../../components/common/base/base_header_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/options.dart';
+import '../../../components/view_component/tools/credit/credit_wallets_list.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/resource_sort.dart';
 import '../../../layout/page_layout.dart';
@@ -33,8 +35,16 @@ import '../../add_resource/add_non_bank_resource.dart';
 import '../../add_resource/add_resource_view.dart';
 import '../../add_resource/resource_form_parts.dart';
 import '../../add_transaction/add_transaction_view.dart';
+import 'credit_wallet_detail.dart';
 import 'currencies_breakdown.dart';
 import 'resource_detail.dart';
+
+const List<({String key, String label})> _typeFilters = [
+  (key: 'all', label: 'همه'),
+  (key: 'bank', label: 'بانکی'),
+  (key: 'cash', label: 'غیربانکی'),
+  (key: 'credit', label: 'اعتباری'),
+];
 
 const List<String> _rialToman = ['ریال', 'تومان'];
 
@@ -68,6 +78,16 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
 
   /// The dragged order, shown until the store has the new indexes.
   List<Map<String, dynamic>>? _draggedList;
+
+  // wallets by type; credit wallets have their own list
+  String _typeFilter = 'all';
+  bool get _isCreditFilter => _typeFilter == 'credit';
+
+  // wallets without a type are bank wallets
+  bool _isTypeShown(Map<String, dynamic> resource) =>
+      _typeFilter == 'all' || (resource['type'] ?? 'bank') == _typeFilter;
+
+  void _addResource() => showAddResourceFlow(context, ref, initialType: _isCreditFilter ? 'credit' : null);
 
   bool get _isReorderActive => ref.read(resourceProvider).sortMode == RESOURCE_SORT_MODES['CUSTOM'];
 
@@ -171,8 +191,11 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     final totalBalance = ref.watch(totalBalanceProvider);
     final mainCurrency = ref.watch(mainCurrencyProvider);
     final sortMode = ref.watch(resourceProvider.select((s) => s.sortMode));
-    final isReorderActive = sortMode == RESOURCE_SORT_MODES['CUSTOM'];
-    final resourceList = _draggedList ?? sortedResources;
+    // a drag saves the whole list's order, so there's none while filtered
+    final isReorderActive = sortMode == RESOURCE_SORT_MODES['CUSTOM'] && _typeFilter == 'all';
+    final hasCreditWallets = ref.watch(creditWalletsProvider).isNotEmpty;
+    final allResources = _draggedList ?? sortedResources;
+    final resourceList = _typeFilter == 'all' ? allResources : allResources.where(_isTypeShown).toList();
 
     final mainCurrencyName = mainCurrency.mainCurrency?['name'];
     final hasOtherThanMain = totalBalance.keys.any((c) => !_rialToman.contains(c));
@@ -214,7 +237,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
               icon: 'add',
               label: 'افزودن کیف پول',
               hasShadow: false,
-              onPressed: () => showAddResourceFlow(context, ref),
+              onPressed: _addResource,
             ),
             SizedBox(width: space(3)),
             BaseHeaderButton(
@@ -246,19 +269,28 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
                 Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
             header: Padding(
               padding: EdgeInsets.only(bottom: space(4)),
-              child: _summary(
-                p,
-                totalBalanceAmount: totalBalanceAmount,
-                mainCurrencyName: mainCurrencyName,
-                hasOtherThanMain: hasOtherThanMain,
-                onBreakdown: () => showCurrenciesBreakdown(
-                  context,
-                  currencyBreakdownList: _currencyBreakdownList(totalBalance, mainCurrency),
-                  mainCurrencyName: mainCurrencyName == null ? null : '$mainCurrencyName',
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _filters(p),
+                  if (!_isCreditFilter) ...[
+                    SizedBox(height: space(4)),
+                    _summary(
+                      p,
+                      totalBalanceAmount: totalBalanceAmount,
+                      mainCurrencyName: mainCurrencyName,
+                      hasOtherThanMain: hasOtherThanMain,
+                      onBreakdown: () => showCurrenciesBreakdown(
+                        context,
+                        currencyBreakdownList: _currencyBreakdownList(totalBalance, mainCurrency),
+                        mainCurrencyName: mainCurrencyName == null ? null : '$mainCurrencyName',
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            footer: resourceList.isEmpty ? _empty(p) : null,
+            footer: _footer(p, hasWallets: resourceList.isNotEmpty, hasCreditWallets: hasCreditWallets),
             itemBuilder: (context, index) {
               final resource = resourceList[index];
               final id = resource['id'];
@@ -281,6 +313,58 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     );
   }
 
+  Widget? _footer(PoolatoColors p, {required bool hasWallets, required bool hasCreditWallets}) {
+    if (_isCreditFilter || (_typeFilter == 'all' && hasCreditWallets)) {
+      return Padding(
+        padding: EdgeInsets.only(top: hasWallets ? space(4) : 0),
+        child: CreditWalletsList(
+          onOpenWallet: (wallet) => openCreditWalletDetail(context, wallet['id']),
+          onAddWallet: _addResource,
+        ),
+      );
+    }
+    if (hasWallets) return null;
+    if (_typeFilter == 'all') return _empty(p);
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: space(10), horizontal: space(6)),
+      child: Text('کیف پولی از این نوع نداری',
+          textAlign: TextAlign.center, style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
+    );
+  }
+
+  Widget _filters(PoolatoColors p) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final filter in _typeFilters) ...[
+              if (filter != _typeFilters.first) SizedBox(width: space(2)),
+              Semantics(
+                button: true,
+                selected: filter.key == _typeFilter,
+                child: GestureDetector(
+                  key: ValueKey('resources-filter-${filter.key}'),
+                  onTap: () => setState(() => _typeFilter = filter.key),
+                  child: Container(
+                    height: 32,
+                    alignment: Alignment.center,
+                    padding: EdgeInsets.symmetric(horizontal: space(3.5)),
+                    decoration: BoxDecoration(
+                      color: filter.key == _typeFilter ? p.onSurface : p.surfaceContainer,
+                      border: Border.all(
+                          color: filter.key == _typeFilter ? p.onSurface : p['surface-outline-variant']),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(filter.label,
+                        style: PoolatoTypography.vLabelMedium.copyWith(
+                            color: filter.key == _typeFilter ? p.surfaceContainer : p.onSurfaceVariant)),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+
   Widget _resourceCard(
     PoolatoColors p,
     Map<String, dynamic> resource,
@@ -289,6 +373,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
     bool isReorderActive,
   ) {
     const duration = Duration(milliseconds: 250);
+    final showDragHandle = _showDragHandle && _typeFilter == 'all';
     return GestureDetector(
       key: ValueKey('resource-${resource['id']}'),
       behavior: HitTestBehavior.opaque,
@@ -306,17 +391,17 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
             // slides the content instead of jumping
             AnimatedContainer(
               duration: duration,
-              width: _showDragHandle ? 22 + space(3) : 0,
+              width: showDragHandle ? 22 + space(3) : 0,
               child: AnimatedOpacity(
                 duration: duration,
-                opacity: _showDragHandle ? 1 : 0,
+                opacity: showDragHandle ? 1 : 0,
                 child: UnconstrainedBox(
                   constrainedAxis: Axis.vertical,
                   alignment: AlignmentDirectional.centerStart,
                   clipBehavior: Clip.hardEdge,
                   child: ReorderableDragStartListener(
                     index: index,
-                    enabled: isReorderActive && _showDragHandle,
+                    enabled: isReorderActive && showDragHandle,
                     child: Padding(
                       padding: EdgeInsetsDirectional.only(end: space(3)),
                       child: BaseIcon('drag', size: 22, color: p.textOnMain30),
@@ -472,7 +557,7 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
             BaseButton(
               key: const ValueKey('resources-add'),
               prependIcon: 'add',
-              onPressed: () => showAddResourceFlow(context, ref),
+              onPressed: _addResource,
               child: const Text('افزودن کیف پول'),
             ),
           ],

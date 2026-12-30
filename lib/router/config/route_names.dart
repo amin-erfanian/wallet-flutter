@@ -33,6 +33,7 @@ class RouteNames {
   static const palette = 'palette';
   static const resources = 'resources';
   static const resourceDetail = 'resource-detail';
+  static const creditWalletDetail = 'credit-wallet-detail';
   static const notes = 'notes';
   static const goals = 'goals';
   static const goalDetails = 'goal-details';

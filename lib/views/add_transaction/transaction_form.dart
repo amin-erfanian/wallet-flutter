@@ -25,11 +25,15 @@ import '../../components/shared/commission_type_bottom_sheet_component.dart';
 import '../../components/shared/currencies_bottom_sheet_component.dart';
 import '../../components/shared/frequent_categories_component.dart';
 import '../../components/shared/resource_bottom_sheet_component.dart';
+import '../../components/view_component/add_transaction/credit_repayment_field.dart';
+import '../../components/view_component/tools/credit/credit_provider_logo.dart';
 import '../../constants/currencies.dart';
 import '../../index_db/simple_stores.dart' show Rec;
 import '../../stores/shared/shared_notifier.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
+import '../../utilities/credit_repayment_utilities.dart';
+import '../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../utilities/get_formatted_date.dart';
 
 /// What the form shows and how its inputs change it.
@@ -53,6 +57,20 @@ abstract class TransactionFormModel extends ChangeNotifier {
   String get commissionType;
   bool get canSave;
   String get debtHint;
+
+  /// How a purchase on credit is paid back, kept by [CreditRepaymentField].
+  CreditRepayment? repayment;
+
+  bool get isCreditPurchase => type == 'expense' && isCreditWallet(resource);
+
+  /// The purchase being edited.
+  Object? get transactionId => null;
+
+  /// The amount box's label.
+  String get amountLabel => 'مبلغ';
+
+  /// Credit wallets are offered: to buy with, or (for a transfer) to pay.
+  bool get withCredit => true;
 
   /// only wallets in these currencies (settling a debt)
   List<String>? get walletCurrencies => null;
@@ -150,6 +168,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
       context,
       title: _m.type == 'income' ? 'به حساب' : 'از حساب',
       types: const ['wallet', 'contact'],
+      withCredit: _m.withCredit && _m.type == 'expense',
       walletCurrencies: _m.walletCurrencies,
       selectedResource: _m.resource,
     );
@@ -161,6 +180,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
       context,
       title: 'به حساب',
       types: const ['wallet', 'contact'],
+      withCredit: _m.withCredit,
       walletCurrencies: _m.walletCurrencies,
       selectedResource: _m.destination,
     );
@@ -223,9 +243,21 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
         placeholder: 'انتخاب کنید',
         value: '${m.resource?['name'] ?? ''}',
         hint: m.debtHint,
+        prepend: m.isCreditPurchase ? CreditProviderLogo.of(m.resource!, size: 24) : null,
         append: const _SelectChevron(),
         onChanged: (_) {},
       ),
+      if (m.isCreditPurchase)
+        CreditRepaymentField(
+          key: ValueKey(m.resource!['id']),
+          wallet: m.resource!,
+          amount: m.amount,
+          currency: m.shownCurrency,
+          date: m.date,
+          initial: m.repayment,
+          transactionId: m.transactionId,
+          onChanged: (repayment) => m.repayment = repayment,
+        ),
       if (m.type == 'transfer')
         BaseTextInputNew(
           name: 'destination',
@@ -338,7 +370,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('مبلغ', style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
+          Text(m.amountLabel, style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
           SizedBox(height: space(2)),
           Row(
             children: [

@@ -49,10 +49,11 @@ Future<void> showRemindersSheet(
   String dueDate = '',
   bool allowDate = false,
   bool daily = false,
+  int? max,
 }) async {
   final toEdit = start.step == 'edit' ? reminders.where((r) => r['id'] == start.id).firstOrNull : null;
   // the page offers no add past the limit, so this isn't reached
-  if (toEdit == null && !canAddReminder(reminders, isDaily: daily)) return;
+  if (toEdit == null && !canAddReminder(reminders, isDaily: daily, max: max)) return;
   await showPoolatoSheet<void>(
     context,
     mutedHandle: true,

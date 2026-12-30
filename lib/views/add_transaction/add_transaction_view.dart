@@ -118,17 +118,24 @@ class _AddTransactionViewState extends ConsumerState<AddTransactionView> {
       toast.error(currencyError);
       return;
     }
+    final purchase = controller.creditPurchaseFields();
+    if (purchase?.error != null) {
+      toast.error(purchase!.error!);
+      return;
+    }
     controller.setLoading(loading: true);
-    final payload = controller.buildPayload();
+    final payload = {...controller.buildPayload(), ...?purchase?.fields};
     final snapshot = {...payload};
     final store = ref.read(transactionProvider.notifier);
     final navigator = Navigator.of(context);
     try {
       // the saved transaction (with its id) goes along, so the caller can
       // link to it
-      final saved = controller.type == 'transfer'
-          ? await store.makeTransfer(payload)
-          : await store.addTransaction(payload);
+      final saved = purchase != null
+          ? await store.addCreditPurchase(payload, purchase.source)
+          : controller.type == 'transfer'
+              ? await store.makeTransfer(payload)
+              : await store.addTransaction(payload);
       widget.onTransactionAdded?.call(snapshot, saved);
       controller.setLoading(complete: true);
       await Future<void>.delayed(const Duration(milliseconds: 800));

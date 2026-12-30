@@ -236,7 +236,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(width: 26, height: 26, child: BaseIcon('books', size: 26)),
+            BaseIcon('books', size: 26, color: p.onSurface),
             SizedBox(width: space(2)),
             Text(
               '${formatNumberWithCommas(total)} ${mainCurrencyName ?? ''}',

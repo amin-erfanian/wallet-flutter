@@ -47,6 +47,7 @@ import '../../views/transactions/transactions_view.dart';
 import '../../views/tools/tx_messages/tx_messages_view.dart';
 import '../../views/tx_messages_list/tx_messages_list_view.dart';
 import '../../views/tools/palette/palette.dart';
+import '../../views/tools/resources/credit_wallet_detail.dart';
 import '../../views/tools/resources/resource_detail.dart';
 import '../../views/tools/resources/resources.dart';
 import '../../views/tools/reminders/reminders.dart';
@@ -77,6 +78,7 @@ void registerViews() {
     RouteNames.budgetDetail: (state) => BudgetDetailView(budgetId: state.pathParameters['id'] ?? ''),
     RouteNames.quickAccessSettings: (state) => const QuickAccessSettings(),
     RouteNames.resourceDetail: (state) => ResourceDetailView(resourceId: state.pathParameters['id'] ?? ''),
+    RouteNames.creditWalletDetail: (state) => CreditWalletDetailView(walletId: state.pathParameters['id'] ?? ''),
     RouteNames.importTx: (state) => const ImportTxView(),
     RouteNames.palette: (state) => const PaletteView(),
     RouteNames.settings: (state) => const SettingsView(),

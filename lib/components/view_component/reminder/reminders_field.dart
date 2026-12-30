@@ -30,9 +30,11 @@ class _RemindersList extends StatelessWidget {
     this.gap = 6,
     this.daily = false,
     this.otherCount = 0,
+    this.max,
   });
 
   final int otherCount;
+  final int? max;
 
   final double gap;
   final bool daily;
@@ -56,6 +58,7 @@ class _RemindersList extends StatelessWidget {
         dueDate: dueDate,
         allowDate: allowDate,
         daily: daily,
+        max: max,
       );
 
   Future<void> _openAdd(BuildContext context) async {
@@ -78,7 +81,7 @@ class _RemindersList extends StatelessWidget {
           onOpen: () => _openSheet(context, (step: 'edit', id: reminder['id'])),
           onRemove: () => onChanged([for (final r in reminders) if (r['id'] != reminder['id']) r]),
         ),
-      if (canAddReminder(reminders, isDaily: daily))
+      if (canAddReminder(reminders, isDaily: daily, max: max))
         ReminderAddButton(onPressed: () => _openAdd(context)),
       if (hint.isNotEmpty)
         Padding(
@@ -155,6 +158,7 @@ class RemindersCard extends ConsumerWidget {
     this.dueDate = '',
     this.allowDate = false,
     this.titleStyle,
+    this.max,
   });
 
   /// { type: 'loan', id }
@@ -165,6 +169,9 @@ class RemindersCard extends ConsumerWidget {
   final String dueNoun;
   final String dueDate;
   final bool allowDate;
+
+  /// how many it can have, when not the usual number
+  final int? max;
 
   /// the card's title style (.reminders-card__title, set by its page)
   final TextStyle? titleStyle;
@@ -189,6 +196,7 @@ class RemindersCard extends ConsumerWidget {
       dueNoun: dueNoun,
       dueDate: dueDate,
       allowDate: allowDate,
+      max: max,
       ),
     );
   }

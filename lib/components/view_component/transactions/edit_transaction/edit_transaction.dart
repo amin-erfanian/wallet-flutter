@@ -20,6 +20,8 @@ import '../../../../stores/resource/resource_notifier.dart';
 import '../../../../stores/shared/shared_notifier.dart';
 import '../../../../stores/transaction/transaction_notifier.dart';
 import '../../../../theme/poolato_colors.dart';
+import '../../../../utilities/credit_repayment_utilities.dart';
+import '../../../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../../../utilities/data_convertor_utilities.dart';
 import '../../../../utilities/jalaali_calculations.dart';
 import '../../../../utilities/js_values.dart';
@@ -50,7 +52,7 @@ Future<void> showEditTransaction(BuildContext context, Map<String, dynamic> tran
 
 class EditTransactionController extends TransactionFormModel {
   EditTransactionController(Rec transaction,
-      {required String commissionType, this.forceCurrency, MainCurrency? currencies})
+      {required String commissionType, this.forceCurrency, MainCurrency? currencies, Rec? downPaymentSource})
       : _model = {...transaction},
         // ignore: prefer_initializing_formals
         _commissionType = commissionType,
@@ -59,6 +61,7 @@ class EditTransactionController extends TransactionFormModel {
     // typed in the main one when that's the other one of toman and rial
     final unit = _model['currency'];
     final shown = _currencies.shownUnitOf(unit);
+    repayment = toRepayment(transaction, downPaymentSource, (value) => _convertAmount(value, unit, shown));
     _model['amount'] = _currencies.convertTypedAmount(_model['amount'], unit, shown);
     _model['commissionAmount'] = _currencies.convertTypedAmount(_model['commissionAmount'], unit, shown);
     // the amount watcher (immediate): shown with commas
@@ -78,19 +81,35 @@ class EditTransactionController extends TransactionFormModel {
   bool removeLoading = false;
   bool isLoadingComplete = false;
 
+  num _convertAmount(num value, Object? from, Object? to) =>
+      jsNum(jsRound(_currencies.convertToCurrency(value, from, to) * 100) / 100);
+
+  @override
+  Object? get transactionId => _model['id'];
+
+  /// What a purchase on a credit wallet is saved with, null for anything else.
+  CreditPurchaseFields? creditPurchaseFields() {
+    if (!isCreditPurchase || repayment == null) return null;
+    final unit = _storedUnit;
+    return getCreditPurchaseFields(
+        _model, repayment!, (value) => _convertAmount(value, _currencies.shownUnitOf(unit), unit));
+  }
+
   /// The edited transaction as it's shown (amounts in the shown unit).
   Rec get model => _model;
+
+  // the unit of the wallet it now belongs to (storedUnitOf)
+  Object? get _storedUnit {
+    for (final v in [resource?['currency'], destination?['currency'], _model['currency']]) {
+      if (jsTruthy(v)) return v;
+    }
+    return null;
+  }
 
   /// The edited transaction as the store gets it: back in the unit of the
   /// wallet it now belongs to (toStored).
   Rec get storedModel {
-    Object? unit;
-    for (final v in [resource?['currency'], destination?['currency'], _model['currency']]) {
-      if (jsTruthy(v)) {
-        unit = v;
-        break;
-      }
-    }
+    final unit = _storedUnit;
     final shown = _currencies.shownUnitOf(unit);
     return {
       ..._model,
@@ -127,10 +146,11 @@ class EditTransactionController extends TransactionFormModel {
   // an income or expense with a contact records a debt / claim
   bool get _isContactResource => type != 'transfer' && isContactParty(resource);
 
-  // as in the add form, no commission when a contact pays
+  // as in the add form, no commission when a contact pays, and a credit
+  // purchase's comes from its installments
   @override
   bool get canHaveCommission =>
-      (type == 'expense' && !_isContactResource) || (type == 'transfer' && !_isTransferFromContact);
+      (type == 'expense' && !_isContactResource && !isCreditPurchase) || (type == 'transfer' && !_isTransferFromContact);
 
   @override
   bool get canPickCurrency => false;
@@ -183,6 +203,8 @@ class EditTransactionController extends TransactionFormModel {
       _model['commissionAmount'] = '';
     }
     if (oldType == null || oldType == newType) return;
+    // credit is only for buying
+    if (newType != 'expense' && isCreditWallet(_model['resource'])) _model['resource'] = null;
     if (newType == 'transfer') _model['category'] = 'transfer';
     if (oldType == 'transfer' && newType != 'transfer') _model['destination'] = null;
   }
@@ -336,7 +358,16 @@ class _EditTransactionState extends ConsumerState<EditTransaction> {
     commissionType: ref.read(sharedProvider).commissionType,
     forceCurrency: widget.forceCurrency,
     currencies: ref.read(mainCurrencyProvider),
+    downPaymentSource: _downPaymentSource(),
   );
+
+  // the wallet a purchase's down payment was paid from
+  Rec? _downPaymentSource() {
+    final transfer =
+        ref.read(transactionProvider.notifier).getDownPayments(widget.transaction['id']).firstOrNull;
+    final source = transfer?['resource'];
+    return source is Map ? Map<String, dynamic>.from(source) : null;
+  }
 
   @override
   void initState() {
@@ -360,10 +391,16 @@ class _EditTransactionState extends ConsumerState<EditTransaction> {
   Future<void> _run({required bool remove}) async {
     final c = _controller;
     if (c.editLoading || c.removeLoading) return;
+    CreditPurchaseFields? purchase;
     if (!remove) {
       final currencyError = c.currencyError;
       if (currencyError.isNotEmpty) {
         toast.error(currencyError);
+        return;
+      }
+      purchase = c.creditPurchaseFields();
+      if (purchase?.error != null) {
+        toast.error(purchase!.error!);
         return;
       }
     }
@@ -371,13 +408,25 @@ class _EditTransactionState extends ConsumerState<EditTransaction> {
     final store = ref.read(transactionProvider.notifier);
     final navigator = Navigator.of(context);
     final transfer = c.type == 'transfer';
+    final old = widget.transaction;
+    final wasPurchase = old['credit'] is Map && jsTruthy(old['credit']['kind']);
+    final edited = {
+      ...c.storedModel,
+      ...?purchase?.fields,
+      // one that's no longer bought on credit has no plan to pay back; a
+      // transfer keeps the purchase it's the down payment of
+      if (purchase == null && (wasPurchase || !transfer) && old['credit'] != null) 'credit': null,
+    };
     try {
       if (remove) {
         await (transfer ? store.deleteTransfer(c.storedModel) : store.deleteTransaction(c.storedModel));
       } else if (transfer) {
-        await store.editTransfer(c.storedModel, widget.transaction);
+        await store.editTransfer(edited, old);
+        if (wasPurchase) await store.deleteDownPayments(edited['id']);
+      } else if (purchase != null || wasPurchase) {
+        await store.editCreditPurchase(edited, old, purchase?.source);
       } else {
-        await store.editTransaction(c.storedModel, widget.transaction);
+        await store.editTransaction(edited, old);
       }
       c.setLoading(complete: true);
       await ref.read(resourceProvider.notifier).getResourceList();

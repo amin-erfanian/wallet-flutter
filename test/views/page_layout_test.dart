@@ -49,6 +49,15 @@ void main() {
     await endApp(tester, container);
   });
 
+  testWidgets('a short page starts right under its header', (tester) async {
+    final container = await bootApp(tester, usualPhone);
+    routerOf(tester).go('/tools/loan');
+    await tester.pumpAndSettle();
+    final header = tester.getBottomLeft(byKey('page-header')).dy;
+    expect(tester.getTopLeft(byKey('installments-month-next')).dy, closeTo(header + 16, 2));
+    await endApp(tester, container);
+  });
+
   testWidgets('a category opens on its own page and leaves the statistics as they were', (tester) async {
     final container = await bootApp(tester, usualPhone);
     // the dashboard's: the last 30 days, whatever the filter is

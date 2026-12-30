@@ -50,6 +50,10 @@ void main() {
         routerOf(tester).go(path);
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull, reason: path);
+        // a header that takes the whole page pushes its content out of sight
+        for (final header in tester.widgetList(byKey('page-header'))) {
+          expect(tester.getSize(find.byWidget(header)).height, lessThan(320), reason: '$path header');
+        }
         await scrollThrough(tester);
         expect(tester.takeException(), isNull, reason: '$path scrolled');
       }

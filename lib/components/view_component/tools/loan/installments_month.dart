@@ -5,7 +5,8 @@
 // arrow turns red when an overdue installment lies that way), then the
 // month's installments in sections: overdue, not due yet, paid. A section
 // in several currencies sums in the main currency; its ⓘ shows the totals
-// currency by currency. A row opens its installment.
+// currency by currency. A row opens its installment. A credit wallet's bill of
+// a month is one row too; it opens the wallet's page.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,8 +14,11 @@ import '../../../../composables/use_main_currency.dart';
 import '../../../../constants/currencies.dart';
 import '../../../../constants/jalaali_data.dart';
 import '../../../../stores/loan/loan_notifier.dart';
+import '../../../../stores/resource/resource_notifier.dart' show creditWalletsProvider;
+import '../../../../stores/transaction/transaction_notifier.dart' show creditStatementsProvider;
 import '../../../../theme/poolato_colors.dart';
 import '../../../../theme/typography.dart';
+import '../../../../utilities/credit_wallet_utilities.dart';
 import '../../../../utilities/data_convertor_utilities.dart';
 import '../../../../utilities/jalaali_calculations.dart';
 import '../../../../utilities/js_values.dart';
@@ -22,6 +26,8 @@ import '../../../../utilities/loan_overview_utilities.dart' show daysFromToday;
 import '../../../common/base/base_button.dart';
 import '../../../common/base/base_icon.dart';
 import '../../../common/base/base_modal.dart';
+import '../../../../views/tools/resources/credit_wallet_detail.dart' show openCreditWalletDetail;
+import '../credit/credit_provider_logo.dart';
 
 List<int> _parseDate(String date) => date.split('/').map((p) => int.tryParse(p) ?? 0).toList();
 
@@ -61,6 +67,30 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
   String get _monthTitle {
     final m = _shownMonth.month;
     return '${m >= 1 && m <= 12 ? JALAALI_MONTH_NAMES[m - 1] : ''} ${_shownMonth.year}';
+  }
+
+  // The loans' installments and the credit wallets' bills by month. A bill is
+  // one row, however many purchases are in it, shaped like an installment
+  List<LoanMonth> _paymentsByMonth() {
+    final months = {for (final m in ref.watch(loanProvider).loanPaymentsByMonth) m.key: [...m.payments]};
+    final statements = ref.watch(creditStatementsProvider);
+    for (final wallet in ref.watch(creditWalletsProvider)) {
+      for (final bill in statements[wallet['id']]!.bills) {
+        months.putIfAbsent(bill.month, () => []).add({
+          'loanId': 'credit-${wallet['id']}',
+          'creditWallet': wallet,
+          'title': wallet['name'],
+          'currency': wallet['currency'],
+          'amount': bill.remaining != 0 ? bill.remaining : bill.amount,
+          'date': bill.dueDate,
+          'rangeText': formatSettlementRange(bill.dueDate, settlementOf(wallet['credit'])),
+          'currentPayment': 1,
+          'totalPaymentsCount': 1,
+          'paidPayments': [if (bill.remaining == 0) 1],
+        });
+      }
+    }
+    return [for (final e in months.entries) (key: e.key, payments: e.value)];
   }
 
   bool _isPaid(Rec item) => (item['paidPayments'] as List? ?? const []).contains(item['currentPayment']);
@@ -177,7 +207,7 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final main = ref.watch(mainCurrencyProvider);
-    final months = ref.watch(loanProvider).loanPaymentsByMonth;
+    final months = _paymentsByMonth();
 
     // the months with an unpaid installment past its date, so the arrow
     // toward them stands out
@@ -425,6 +455,7 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
     final status = '${item['status']}';
     final isPaid = status == 'paid';
     final loanColor = p.iconOrPrimary(item['color']);
+    final creditWallet = item['creditWallet'] as Rec?;
     final borderColor = switch (status) {
       'overdue' => p.error,
       'today' => p['on-info-container'],
@@ -442,7 +473,9 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
       child: GestureDetector(
         key: ValueKey('installment-row-${item['loanId']}-${item['currentPayment']}'),
         behavior: HitTestBehavior.opaque,
-        onTap: () => widget.onOpenInstallment(item),
+        onTap: () => creditWallet != null
+            ? openCreditWalletDetail(context, creditWallet['id'])
+            : widget.onOpenInstallment(item),
         child: Container(
           padding: EdgeInsets.all(space(3)),
           decoration: BoxDecoration(
@@ -452,17 +485,20 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isPaid ? p.surfaceContainerHigh : loanColor.withValues(alpha: 0.12),
+              if (creditWallet != null)
+                CreditProviderLogo.of(creditWallet)
+              else
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isPaid ? p.surfaceContainerHigh : loanColor.withValues(alpha: 0.12),
+                  ),
+                  child: BaseIcon(jsTruthy(item['icon']) ? '${item['icon']}' : 'miscellaneous',
+                      size: 20, color: isPaid ? p.onSurfaceVariant : loanColor),
                 ),
-                child: BaseIcon(jsTruthy(item['icon']) ? '${item['icon']}' : 'miscellaneous',
-                    size: 20, color: isPaid ? p.onSurfaceVariant : loanColor),
-              ),
               SizedBox(width: space(3)),
               Expanded(
                 child: Column(
@@ -474,7 +510,10 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
                         overflow: TextOverflow.ellipsis,
                         style: PoolatoTypography.vTitleSmall.copyWith(color: isPaid ? p.onSurfaceVariant : p.onSurface)),
                     SizedBox(height: space(0.5)),
-                    Text('قسط ${item['currentPayment']} از ${item['totalPaymentsCount']} · ${_dayAndMonth('${item['date']}')}',
+                    Text(
+                        creditWallet != null
+                            ? 'مهلت ${item['rangeText']}'
+                            : 'قسط ${item['currentPayment']} از ${item['totalPaymentsCount']} · ${_dayAndMonth('${item['date']}')}',
                         style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
                   ],
                 ),

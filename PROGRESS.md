@@ -319,7 +319,13 @@ Upstream changes from the 1.24.3 pull that land in them (port the new versions d
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **91af2c56** (develop, v2.1.1, versionCode 75; Flutter is 2.1.1+76). After the next pull, diff from there: `git -C <client> diff --stat 91af2c56 HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **426b0bc2** (develop, v2.2.0, versionCode 76; Flutter is 2.2.0+77). After the next pull, diff from there: `git -C <client> diff --stat 426b0bc2 HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-30 (session 11; automated tests only, device test pending): 91af2c56..426b0bc2 (2.1.1 → 2.2.0). Applied:
+  - **credit wallets**: add/edit form (`add_credit_resource.dart`, state in `credit_form.dart`), the wallets page's type filters and credit list, the wallet's page (`/tools/resources/credit/:id`: next bill and its payment, later bills, installment purchases, reminders, terms), purchases in the add and edit forms (`credit_repayment_field.dart`), monthly bills among the installments, payment reminders ('credit' target, 3 at most) also on the reminders page.
+  - **dashboard**: the header's icons use the header icon color.
+  - Flutter-only fixes: `PageLayout` gives the header no height limit (the loans page was pushed below the screen since session 10); the loans page and a check's page start under the header when they're short.
+  - Tests: `credit_bill_test.dart` (the client's), `credit_wallets_test.dart` (screens), header height checked on every page in `phase_screens_test.dart`.
+  - Not applied: `dashboard-sync`'s color (desktop only), server and web push parts. The client also had uncommitted work on the services' logos (`credit-wallet` images) at this point: port it once it's committed.
 - 2026-12-30 (session 10; automated tests only, device test pending): 9beb3e4f..91af2c56 (2.0.0 → 2.1.1). Applied:
   - **page frame**: every page with a return header is on `PageLayout` (`layout/page_layout.dart`): content scrolls behind the header and fades (`scroll_fade.dart`); header buttons are `GlassContainer`s; the return header is one arrow + title pill that goes back.
   - **footer**: `floating_footer.dart`, icons only (tests: keys `footer-*`), tap or drag, only on `footerRoutes`. New footer and back icons.

@@ -14,8 +14,11 @@ import '../constants/reminder.dart';
 import '../index_db/database_provider.dart';
 import '../index_db/loans.dart';
 import '../index_db/reminders.dart';
-import '../index_db/simple_stores.dart' show Rec, idbGetContacts, idbGetNotes;
+import '../index_db/simple_stores.dart' show Rec, idbGetContacts, idbGetNotes, idbGetResources;
+import '../index_db/transactions.dart' show idbGetTransactions;
 import '../modules/storage_manager/local_storage.dart';
+import '../utilities/credit_bill_utilities.dart';
+import '../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../utilities/error_reporter.dart';
 import '../utilities/reminder_utilities.dart';
 import 'notification_service.dart';
@@ -242,6 +245,38 @@ List<ScheduledNotification> buildDueNotifications(
   ];
 }
 
+// a credit wallet's bills, worked out from its transactions; those are only
+// read when a wallet has reminders
+Future<List<ScheduledNotification>> buildCreditNotifications(
+    List<Rec> reminders, ReminderWindow window, MainCurrency main) async {
+  final byWallet = _groupByTarget(_ofType(reminders, 'credit'));
+  if (byWallet.isEmpty) return const [];
+
+  final (resources, transactions) = await (idbGetResources(), idbGetTransactions()).wait;
+  return [
+    for (final wallet in resources)
+      if (isCreditWallet(wallet) && wallet['isDeleted'] != true && byWallet.containsKey(wallet['id']))
+        for (final occurrence in getCreditReminderOccurrences(
+            getCreditStatement(wallet, transactions), byWallet[wallet['id']]!, window))
+          () {
+            final content = getCreditReminderContent(wallet, occurrence, main);
+            return ScheduledNotification(
+              id: toNotificationId('${occurrence.reminder['id']}:${occurrence.bill.month}'),
+              at: occurrence.fireAt,
+              title: content.title,
+              body: content.body,
+              extra: {
+                'type': 'reminder',
+                'target': 'credit',
+                'walletId': wallet['id'],
+                'reminderId': occurrence.reminder['id'],
+                'route': '/tools/resources/credit/${wallet['id']}',
+              },
+            );
+          }(),
+  ];
+}
+
 /// Makes the device's pending notifications match the saved reminders for
 /// the next few weeks. Android only: the PWA gets its reminders from the
 /// server.
@@ -270,6 +305,7 @@ Future<void> _syncPendingNotifications() async {
     ...buildNoteNotifications(notes.where(alive).toList(), active, window),
     ...buildCheckNotifications(checks.where(alive).toList(), active, window, main),
     ...buildDueNotifications(contacts.where(alive).toList(), active, window, main),
+    ...await buildCreditNotifications(active, window, main),
   ];
   // stable, like the JS sort
   final indexed = [for (var i = 0; i < all.length; i++) (i, all[i])]

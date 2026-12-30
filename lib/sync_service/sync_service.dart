@@ -40,6 +40,10 @@ class SyncRegistry {
   /// prepareBalances() check: some wallet/contact still lacks an opening
   /// balance (data from before derived balances). Set in Phase 5.
   static Future<bool> Function()? needsBalanceMigration;
+
+  /// After every sync: transactions made on another device change the credit
+  /// wallets' bills, so their reminders are scheduled again.
+  static void Function()? onSynced;
 }
 
 /// Progress weights of the JS sync (they roughly follow how long each step
@@ -138,6 +142,8 @@ Future<bool> _syncAll() async {
   if (migrated.contacts > 0) {
     await SyncRegistry.group1['contacts']?.call().catchError((Object e) => debugPrint('$e'));
   }
+
+  SyncRegistry.onSynced?.call();
 
   return isSyncComplete;
 }

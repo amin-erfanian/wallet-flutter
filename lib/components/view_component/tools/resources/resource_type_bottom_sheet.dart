@@ -1,5 +1,5 @@
 // Port of components/view-component/tools/resources/resource-type-bottom-sheet.vue.
-// Picks the type of a new wallet (bank / cash); completes with it, or null.
+// Picks the type of a new wallet (bank / cash / credit); completes with it, or null.
 import 'package:flutter/material.dart';
 
 import '../../../../theme/poolato_colors.dart';
@@ -10,6 +10,7 @@ import '../../../common/base/base_button.dart';
 const List<({String type, String label, String description})> resourceTypes = [
   (type: 'bank', label: 'بانکی', description: 'ثبت خودکار تراکنش‌ها از طریق پیامک بانک'),
   (type: 'cash', label: 'غیربانکی', description: 'پشتیبانی از انواع ارزهای غیر ریالی'),
+  (type: 'credit', label: 'اعتباری', description: 'خرید ماهانه و اقساطی با اسنپ‌پی، دیجی‌پی و ...'),
 ];
 
 Future<String?> showResourceTypeBottomSheet(BuildContext context, {String type = 'bank'}) {

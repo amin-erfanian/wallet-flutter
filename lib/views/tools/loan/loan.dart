@@ -135,7 +135,9 @@ class _LoanViewState extends ConsumerState<LoanView> {
           ),
         ),
       ),
-      builder: (context, insets) => Center(
+      builder: (context, insets) => Align(
+        // a short page stays under its header
+        alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: kMaxWidth),
           child: SingleChildScrollView(

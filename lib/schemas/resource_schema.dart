@@ -37,8 +37,8 @@ void validateResource(Map<String, dynamic> resource) {
   }
 
   final type = resource['type'];
-  if (type != null && !['bank', 'cash'].contains(type)) {
-    throw const SchemaValidationError('Type must be either "bank" or "cash"');
+  if (type != null && !['bank', 'cash', 'credit'].contains(type)) {
+    throw const SchemaValidationError('Unknown wallet type');
   }
 
   final smsPhoneNumbers = resource['smsPhoneNumbers'];
@@ -51,6 +51,17 @@ void validateResource(Map<String, dynamic> resource) {
   }
   if (_missing(resource['color'])) {
     throw const SchemaValidationError('Color is required.');
+  }
+
+  // a credit wallet's service, limits, settlement days and what was owed
+  // when it was added
+  if (type == 'credit') {
+    final credit = resource['credit'];
+    if (credit is! Map ||
+        credit['settlement'] == null ||
+        (credit['monthly'] == null && credit['installment'] == null)) {
+      throw const SchemaValidationError('مشخصات کیف اعتباری کامل نیست.');
+    }
   }
 }
 

@@ -1,13 +1,15 @@
 // GENERATED from client/src/constants/reminder.js by js2dart.mjs. Data identical to the Vue app.
 // ignore_for_file: constant_identifier_names
 
-const REMINDER_TARGETS = ['loan', 'debt', 'check', 'note', 'daily'];
+const REMINDER_TARGETS = ['loan', 'debt', 'check', 'note', 'credit', 'daily'];
 
 const DAILY_TARGET = {'type': 'daily', 'id': 'daily'};
 
 const MAX_REMINDERS = 5;
 
 const MAX_DAILY_REMINDERS = 3;
+
+const MAX_CREDIT_REMINDERS = 3;
 
 const FREE_REMINDERS = 1;
 

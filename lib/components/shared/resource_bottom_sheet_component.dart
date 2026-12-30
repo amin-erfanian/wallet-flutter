@@ -10,12 +10,14 @@ import '../../theme/palette_tokens.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
 import '../../utilities/bank_logo_utilities.dart';
+import '../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../views/add_resource/add_resource_view.dart';
 import '../common/base/base_bottom_sheet.dart';
 import '../common/base/base_button.dart';
 import '../common/base/base_icon.dart';
 import '../common/base/base_tab_switcher.dart';
 import '../common/base/base_text_input_new.dart';
+import '../view_component/tools/credit/credit_provider_logo.dart';
 import 'selectable_tile.dart';
 
 /// Filled in by Phase 10 (contacts store). Until then the contact tab isn't
@@ -43,6 +45,7 @@ Future<Map<String, dynamic>?> showResourceBottomSheet(
   String title = 'از حساب',
   List<String> types = const ['wallet'],
   List<String>? walletCurrencies,
+  bool withCredit = false,
   Map<String, dynamic>? selectedResource,
 }) {
   return showPoolatoSheet<Map<String, dynamic>>(
@@ -53,6 +56,7 @@ Future<Map<String, dynamic>?> showResourceBottomSheet(
       title: title,
       types: types,
       walletCurrencies: walletCurrencies,
+      withCredit: withCredit,
       selectedResource: selectedResource,
     ),
   );
@@ -64,6 +68,7 @@ class ResourceBottomSheet extends ConsumerStatefulWidget {
     this.title = 'از حساب',
     this.types = const ['wallet'],
     this.walletCurrencies,
+    this.withCredit = false,
     this.selectedResource,
   });
 
@@ -74,6 +79,10 @@ class ResourceBottomSheet extends ConsumerStatefulWidget {
 
   /// only wallets in these currencies, e.g. settling a debt in dollars
   final List<String>? walletCurrencies;
+
+  /// credit wallets too, after the others: for a purchase, or a transfer that
+  /// pays the service
+  final bool withCredit;
   final Map<String, dynamic>? selectedResource;
 
   @override
@@ -133,14 +142,17 @@ class _ResourceBottomSheetState extends ConsumerState<ResourceBottomSheet> {
   Widget build(BuildContext context) {
     final p = context.palette;
     final isWallet = _selectedType == 'wallet';
-    final sortedResources = ref.watch(sortedResourcesProvider);
+    final wallets = [
+      ...ref.watch(sortedResourcesProvider),
+      if (widget.withCredit) ...ref.watch(creditWalletsProvider),
+    ];
     final contactsListenable = ResourceSheetHooks.sortedContacts;
     final List<Map<String, dynamic>> items;
     if (isWallet) {
       final currencies = widget.walletCurrencies;
       items = currencies == null
-          ? sortedResources
-          : sortedResources.where((r) => currencies.contains(r['currency'])).toList();
+          ? wallets
+          : wallets.where((r) => currencies.contains(r['currency'])).toList();
     } else {
       items = contactsListenable == null ? const [] : ref.watch(contactsListenable);
     }
@@ -232,7 +244,10 @@ class _ResourceBottomSheetState extends ConsumerState<ResourceBottomSheet> {
       onTap: () => Navigator.of(context).pop(item),
       child: Row(
         children: [
-          BaseIcon('${item['icon']}', size: 24, color: isBankLogo ? null : iconColors['${item['color']}']),
+          if (isCreditWallet(item))
+            CreditProviderLogo.of(item, size: 24)
+          else
+            BaseIcon('${item['icon']}', size: 24, color: isBankLogo ? null : iconColors['${item['color']}']),
           SizedBox(width: space(2)),
           Expanded(
             child: Text(

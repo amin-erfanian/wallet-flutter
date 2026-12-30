@@ -6,6 +6,7 @@
 import '../composables/use_main_currency.dart';
 import '../constants/reminder.dart';
 import '../libs/jalaali.dart' as jalaali;
+import 'credit_bill_utilities.dart';
 import 'data_convertor_utilities.dart';
 import 'get_formatted_date.dart';
 import 'js_values.dart';
@@ -161,8 +162,9 @@ bool isSameReminder(Rec a, Rec b) {
 bool hasDuplicateReminder(List<Rec> reminders, Rec candidate) =>
     reminders.any((r) => r['id'] != candidate['id'] && isSameReminder(r, candidate));
 
-bool canAddReminder(List<Object?> reminders, {bool isDaily = false}) =>
-    reminders.length < (isDaily ? MAX_DAILY_REMINDERS : MAX_REMINDERS);
+/// [max]: how many it can have, when not the usual number.
+bool canAddReminder(List<Object?> reminders, {bool isDaily = false, int? max}) =>
+    reminders.length < (max ?? (isDaily ? MAX_DAILY_REMINDERS : MAX_REMINDERS));
 
 /// A new daily reminder's time: one that isn't taken yet.
 String getFreeDailyTime(List<Rec> reminders) => DAILY_DEFAULT_TIMES.firstWhere(
@@ -356,6 +358,31 @@ NotificationContent getDueReminderContent(Rec? contact, Rec due, ReminderOccurre
 /// "احتشام · چهارشنبه 10 دی 1405", under the reminder form's title.
 String getDueReminderSubtitle(Rec? contact, Rec? due) =>
     [contact?['name'], formatJalaaliFullDate(due?['date'] as String?)].where(jsTruthy).join(' · ');
+
+typedef CreditReminderOccurrence = ({Rec reminder, CreditBill bill, DateTime fireAt});
+
+/// Every time a credit wallet's reminders fire between from and to: one per
+/// reminder and bill with something left to pay, counted from the bill's last
+/// day.
+List<CreditReminderOccurrence> getCreditReminderOccurrences(
+        CreditStatement? statement, List<Rec> reminders, ReminderWindow window) =>
+    [
+      for (final bill in getUnpaidBills(statement))
+        for (final reminder in reminders)
+          if (getFireDate(bill.dueDate, offsetDays: reminder['offsetDays'], time: reminder['time']) case final fireAt
+              when _inWindow(fireAt, window))
+            (reminder: reminder, bill: bill, fireAt: fireAt),
+    ];
+
+/// "💳 مهلت پرداخت اسنپ‌پی: فردا، 5 بهمن" / "4,750,000 تومان برای پرداخت مانده."
+NotificationContent getCreditReminderContent(Rec wallet, CreditReminderOccurrence occurrence, MainCurrency main) {
+  final offsetDays = jsNumber(occurrence.reminder['offsetDays']);
+  final dateText = formatJalaaliFullDate(occurrence.bill.dueDate, showDayName: false, showYear: false);
+  final body = '${_formatMoney(main, occurrence.bill.remaining, wallet['currency'])} برای پرداخت مانده.';
+
+  if (offsetDays == 0) return (title: '💳 امروز آخرین مهلت پرداخت ${wallet['name']} است', body: body);
+  return (title: '💳 مهلت پرداخت ${wallet['name']}: ${_when(offsetDays)}، $dateText', body: body);
+}
 
 /// DAILY_REMINDER_CONTENT
 const NotificationContent dailyReminderContent = (

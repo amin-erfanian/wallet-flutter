@@ -47,6 +47,7 @@ const Map<String, String> routeTitles = {
   RouteNames.palette: 'زمینه',
   RouteNames.resources: 'منابع مالی',
   RouteNames.resourceDetail: 'منابع مالی',
+  RouteNames.creditWalletDetail: 'کیف اعتباری',
   RouteNames.notes: 'منابع مالی', // same (wrong) title as routes.js
   RouteNames.loan: 'اقساط',
   RouteNames.loanDetail: 'جزئیات تسهیلات',
@@ -205,6 +206,7 @@ List<RouteBase> buildRoutes() => [
               _route(name, name),
             _route('resources', RouteNames.resources, routes: [
               _route(':id', RouteNames.resourceDetail),
+              _route('credit/:id', RouteNames.creditWalletDetail),
             ]),
             _route('assets', RouteNames.assets, routes: [
               _route(':key', RouteNames.assetDetail),

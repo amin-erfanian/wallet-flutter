@@ -29,6 +29,7 @@ Map<String, List<_Target>> _getTargets({
   required List<Rec> checks,
   required List<Rec> contacts,
   required List<Rec> notes,
+  required List<Rec> creditWallets,
 }) =>
     {
       'daily': [
@@ -42,6 +43,17 @@ Map<String, List<_Target>> _getTargets({
             route: '/tools/loan/${loan['id']}',
             due: null,
             occurrences: (list, window) => getLoanReminderOccurrences(loan, list, window),
+          ),
+      ],
+      // they go on for every month's bill, so none is ever past
+      'credit': [
+        for (final wallet in creditWallets)
+          (
+            id: wallet['id'],
+            title: '${wallet['name'] ?? ''}',
+            route: '/tools/resources/credit/${wallet['id']}',
+            due: null,
+            occurrences: null,
           ),
       ],
       'check': [
@@ -80,6 +92,7 @@ Map<String, List<_Target>> _getTargets({
 const List<({String key, String title, String icon})> _groups = [
   (key: 'daily', title: 'روزانه', icon: 'clock.outline'),
   (key: 'loan', title: 'وام و قسط', icon: 'loan.outline'),
+  (key: 'credit', title: 'کیف اعتباری', icon: 'credit-card'),
   (key: 'check', title: 'چک', icon: 'check.outline'),
   (key: 'debt', title: 'بدهی و طلب', icon: 'people.outline'),
   (key: 'note', title: 'یادداشت', icon: 'note.outline'),
@@ -98,14 +111,20 @@ List<ReminderGroup> getReminderGroups(
   required List<Rec> checks,
   required List<Rec> contacts,
   required List<Rec> notes,
+  List<Rec> creditWallets = const [],
   DateTime? now,
 }) {
   final from = now ?? DateTime.now();
   final ReminderWindow window =
       (from: from, to: DateTime(from.year + _farYears, from.month, from.day, from.hour, from.minute));
   List<Rec> live(List<Rec> items) => [for (final i in items) if (!jsTruthy(i['isDeleted'])) i];
-  final targets =
-      _getTargets(loans: live(loans), checks: live(checks), contacts: live(contacts), notes: live(notes));
+  final targets = _getTargets(
+    loans: live(loans),
+    checks: live(checks),
+    contacts: live(contacts),
+    notes: live(notes),
+    creditWallets: live(creditWallets),
+  );
 
   final byTarget = <String, List<Rec>>{};
   for (final reminder in reminders) {
