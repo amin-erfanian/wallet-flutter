@@ -15,6 +15,7 @@ import '../../../components/general/flip_reorder.dart';
 import '../../../components/general/options.dart';
 import '../../../components/shared/form_fields.dart';
 import '../../../constants/note.dart';
+import '../../../layout/page_layout.dart';
 import '../../../stores/note/note_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
@@ -134,87 +135,77 @@ class _NotesViewState extends ConsumerState<NotesView> with TickerProviderStateM
     int count(String status) => notes.where((n) => n['status'] == status).length;
     String? sortIcon(String mode) => state.sortMode == mode ? 'tick' : null;
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'یادداشت‌ها',
-            returnPath: '/tools',
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BaseHeaderButton(
-                  key: const ValueKey('notes-header-add'),
-                  icon: 'add',
-                  label: 'افزودن یادداشت',
-                  onPressed: () => showNoteFormSheet(context),
-                ),
-                SizedBox(width: space(3)),
-                Options(
-                  size: 40,
-                  iconSize: 20,
-                  triggerColor: p.surfaceContainer,
-                  iconColor: p.onSurface,
-                  options: [
-                    OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
-                      OptionItem(key: 'date', text: 'بر اساس تاریخ', icon: sortIcon('date')),
-                      OptionItem(key: 'priority', text: 'بر اساس اولویت', icon: sortIcon('priority')),
-                      OptionItem(key: 'custom', text: 'دستی', icon: sortIcon('custom')),
-                    ]),
-                  ],
-                  onOptionClick: _handleMenuAction,
-                ),
-              ],
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'یادداشت‌ها',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('notes-header-add'),
+              icon: 'add',
+              label: 'افزودن یادداشت',
+              onPressed: () => showNoteFormSheet(context),
             ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                  child: Padding(
-                    padding: EdgeInsets.all(space(4)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        BaseTabSwitcher(
-                          // the default is lighter than this page's background
-                          backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
-                          value: _activeStatus,
-                          tabs: [
-                            for (final status in _statusTabs)
-                              (key: status, label: '${NOTE_STATUS_MAPPER[status]} (${count(status)})'),
-                          ],
-                          onChanged: _switchTab,
-                        ),
-                        SizedBox(height: space(3)),
-                        AnimatedBuilder(
-                          animation: _tab,
-                          builder: (context, child) {
-                            final t = Curves.ease.transform(_tab.value);
-                            // In RTL the next tab is on the left, so its notes
-                            // come in from the left
-                            final isLeaving = _tab.status == AnimationStatus.reverse;
-                            final side = isLeaving == _isForward ? 24.0 : -24.0;
-                            return Opacity(
-                              opacity: t,
-                              child: Transform.translate(offset: Offset(side * (1 - t), 0), child: child),
-                            );
-                          },
-                          child: _notes(p, state.sortMode, [
-                            for (final n in notes)
-                              if (n['status'] == _shownStatus) n,
-                          ]),
-                        ),
-                      ],
-                    ),
+            SizedBox(width: space(3)),
+            Options(
+              options: [
+                OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
+                  OptionItem(key: 'date', text: 'بر اساس تاریخ', icon: sortIcon('date')),
+                  OptionItem(key: 'priority', text: 'بر اساس اولویت', icon: sortIcon('priority')),
+                  OptionItem(key: 'custom', text: 'دستی', icon: sortIcon('custom')),
+                ]),
+              ],
+              onOptionClick: _handleMenuAction,
+            ),
+          ],
+        ),
+      ),
+      builder: (context, insets) => SingleChildScrollView(
+        padding: insets,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxWidth),
+            child: Padding(
+              padding: EdgeInsets.all(space(4)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BaseTabSwitcher(
+                    // the default is lighter than this page's background
+                    backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
+                    value: _activeStatus,
+                    tabs: [
+                      for (final status in _statusTabs)
+                        (key: status, label: '${NOTE_STATUS_MAPPER[status]} (${count(status)})'),
+                    ],
+                    onChanged: _switchTab,
                   ),
-                ),
+                  SizedBox(height: space(3)),
+                  AnimatedBuilder(
+                    animation: _tab,
+                    builder: (context, child) {
+                      final t = Curves.ease.transform(_tab.value);
+                      // In RTL the next tab is on the left, so its notes
+                      // come in from the left
+                      final isLeaving = _tab.status == AnimationStatus.reverse;
+                      final side = isLeaving == _isForward ? 24.0 : -24.0;
+                      return Opacity(
+                        opacity: t,
+                        child: Transform.translate(offset: Offset(side * (1 - t), 0), child: child),
+                      );
+                    },
+                    child: _notes(p, state.sortMode, [
+                      for (final n in notes)
+                        if (n['status'] == _shownStatus) n,
+                    ]),
+                  ),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

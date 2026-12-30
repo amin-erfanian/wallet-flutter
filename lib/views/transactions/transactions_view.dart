@@ -10,10 +10,10 @@
 // Statistics: income / expense / remaining in the main currency (the bar
 // chart above them collapses on tap), then the category doughnut (expense or
 // income, tap a slice to show it in the middle) and the categories (swipe
-// left to leave one out of the chart; tap to see its transactions).
+// left to leave one out of the chart; tap to open its page).
 //
-// chart.js → fl_chart (not pixel identical). The doughnut's height (300px)
-// stands in for the canvas size chart.js picked.
+// The bar chart is fl_chart's; the doughnut is drawn like chart.js draws it
+// (doughnut_chart.dart). Its height is the canvas size chart.js picks (300px).
 import 'dart:async';
 
 import 'package:fl_chart/fl_chart.dart';
@@ -26,17 +26,16 @@ import '../../components/common/base/base_icon.dart';
 import '../../components/common/base/base_select.dart';
 import '../../components/common/base/base_skeleton.dart';
 import '../../components/common/base/base_text_input.dart';
+import '../../components/common/doughnut_chart.dart';
 import '../../components/general/options.dart';
 import '../../components/general/swipe_action.dart';
 import '../../components/shared/day_currencies_sheet.dart';
 import '../../components/shared/titled_transaction_list.dart' show paletteColor;
-import '../../components/view_component/dashboard/widgets/most_spent_categories.dart' show CategoryTransactionsPage;
 import '../../components/view_component/transactions/edit_transaction/edit_transaction.dart';
 import '../../components/view_component/transactions/filter/periodic_filter_component.dart';
 import '../../components/view_component/transactions/filter/transaction_filters_component.dart';
 import '../../components/view_component/transactions/transaction_detailed_component.dart';
 import '../../composables/use_main_currency.dart';
-import '../../constants/transfer_categories.dart';
 import '../../stores/category/category_notifier.dart';
 import '../../stores/filter/filter_notifier.dart';
 import '../../stores/transaction/transaction_filter_getters.dart';
@@ -49,6 +48,7 @@ import '../../utilities/is_premium_user_utilities.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
 import '../../utilities/transaction_balance_utilities.dart';
+import 'category_view.dart' show openCategoryTransactions;
 import 'exporter.dart';
 
 const int _batchSize = 5;
@@ -112,29 +112,6 @@ List<StatCategory> groupByCategory(
 }
 
 num _sumOfGroups(Iterable<StatCategory> groups) => groups.fold<num>(0, (sum, c) => sum + c.expense);
-
-/// The head category a tapped group opens: a transfer category like the ones
-/// of the tree, with its contacts as its subcategories (the commissions have
-/// none), else null.
-Rec? transferHeadCategory(StatCategory group) {
-  final id = group.category['id'];
-  final transferCategory = TRANSFER_CATEGORIES.where((c) => c['id'] == id).firstOrNull;
-  if (transferCategory == null) return null;
-  final contacts = <Object?, Rec>{};
-  if (id != TRANSFER_FEE['id']) {
-    for (final t in group.transactions) {
-      final contact = getTransferContact(t);
-      if (contact == null) continue;
-      contacts[contact['id']] = {
-        'id': contact['id'],
-        'name': contact['name'],
-        'icon': contact['icon'],
-        'parentId': id,
-      };
-    }
-  }
-  return {...transferCategory, 'isTransfer': true, 'subCategories': contacts.values.toList()};
-}
 
 class TransactionsView extends ConsumerStatefulWidget {
   const TransactionsView({super.key, this.initialDisplayType});
@@ -236,6 +213,8 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // the floating footer's room
+    final bottom = MediaQuery.paddingOf(context).bottom;
     final filterState = ref.watch(filterProvider);
     final filtered = ref.watch(filteredTransactionsProvider);
     final transactionList = ref.watch(transactionProvider.select((s) => s.transactionList));
@@ -293,7 +272,9 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                                   ),
                                 ),
                                 SizedBox(width: space(2)),
+                                // as large as the filter next to it
                                 Options(
+                                  size: 60,
                                   options: menuOptions,
                                   onOptionClick: (key) => _handleMenuAction(key, listSearched),
                                 ),
@@ -312,8 +293,8 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                       ..._listSlivers(p, listSearched)
                     else
                       SliverPadding(
-                        padding: EdgeInsets.fromLTRB(space(2), space(2), space(2), space(4)),
-                        sliver: SliverToBoxAdapter(child: _statistics(p, filtered, filterState)),
+                        padding: EdgeInsets.fromLTRB(space(2), space(2), space(2), space(4) + bottom),
+                        sliver: SliverToBoxAdapter(child: _statistics(p, filtered)),
                       ),
                   ],
                 ),
@@ -413,7 +394,8 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     final groups = groupTransactionsByDate(listSearched);
     final visible = groups.take(_currentIndex + _batchSize).toList();
     final hasMoreGroups = _currentIndex + _batchSize < groups.length;
-    final padding = EdgeInsets.fromLTRB(space(2), space(2), space(2), space(4));
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final padding = EdgeInsets.fromLTRB(space(2), space(2), space(2), space(4) + bottom);
 
     if (isFetching && visible.isEmpty) {
       return [
@@ -431,7 +413,9 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: Center(
+          child: Container(
+            alignment: Alignment.center,
+            padding: EdgeInsets.only(bottom: bottom),
             child: Text('تراکنشی وجود ندارد',
                 style: PoolatoTypography.titleSmall.copyWith(color: p.textOnMain40)),
           ),
@@ -565,7 +549,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     return paletteColor(name) ?? _fallbackCategoryColor;
   }
 
-  Widget _statistics(PoolatoColors p, List<Rec> filtered, FilterState filterState) {
+  Widget _statistics(PoolatoColors p, List<Rec> filtered) {
     final main = ref.watch(mainCurrencyProvider);
     final mainName = '${main.mainCurrency?['name'] ?? ''}';
     final categoryState = ref.watch(categoryProvider);
@@ -670,7 +654,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      Positioned.fill(child: _doughnut(p, shown, categoryMap, totalSelected)),
+                      Positioned.fill(child: _doughnut(p, shown, categoryMap)),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 200),
                         child: categories.isEmpty
@@ -706,7 +690,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
                 ),
               ),
               for (var i = 0; i < categories.length; i++)
-                _categoryRow(p, categories[i], categoryMap, mainName, totalSelected, filterState,
+                _categoryRow(p, categories[i], categoryMap, mainName, totalSelected,
                     last: i == categories.length - 1),
             ],
           ),
@@ -754,52 +738,16 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     );
   }
 
-  Widget _doughnut(PoolatoColors p, List<StatCategory> shown, Map<String, Rec> categoryMap, num totalSelected) {
-    final border = p.surfaceContainer;
-    return LayoutBuilder(builder: (context, constraints) {
-      final radius = constraints.biggest.shortestSide / 2;
-      // cutout 80%
-      final thickness = radius * 0.2;
-      final sections = shown.isEmpty
-          ? [
-              for (var i = 0; i < 5; i++)
-                PieChartSectionData(
-                  value: 0.2,
-                  color: const Color(0xFFB3B3B3),
-                  radius: thickness,
-                  showTitle: false,
-                  borderSide: BorderSide(color: border, width: 3),
-                ),
-            ]
-          : [
-              for (final c in shown)
-                PieChartSectionData(
-                  value: double.parse((c.expense / totalSelected * 100).toStringAsFixed(2)),
-                  color: _categoryColor(c.category, categoryMap),
-                  radius: thickness,
-                  showTitle: false,
-                  borderSide: BorderSide(color: border, width: 3),
-                ),
-            ];
-      return PieChart(
-        PieChartData(
-          sections: sections,
-          centerSpaceRadius: radius - thickness,
-          sectionsSpace: 0,
-          startDegreeOffset: -90,
-          pieTouchData: PieTouchData(
-            enabled: shown.isNotEmpty,
-            touchCallback: (event, response) {
-              if (event is! FlTapUpEvent) return;
-              final index = response?.touchedSection?.touchedSectionIndex ?? -1;
-              if (index < 0 || index >= shown.length) return;
-              setState(() => _clickedCategoryKey = shown[index].key);
-            },
-          ),
-        ),
+  Widget _doughnut(PoolatoColors p, List<StatCategory> shown, Map<String, Rec> categoryMap) => DoughnutChart(
+        borderColor: p.surfaceContainer,
+        slices: shown.isEmpty
+            ? [for (var i = 0; i < 5; i++) (value: 0.2, color: const Color(0xFFB3B3B3))]
+            : [
+                for (final c in shown)
+                  (value: c.expense.toDouble(), color: _categoryColor(c.category, categoryMap)),
+              ],
+        onSliceTap: shown.isEmpty ? null : (index) => setState(() => _clickedCategoryKey = shown[index].key),
       );
-    });
-  }
 
   Widget _chartData(
     PoolatoColors p,
@@ -847,8 +795,7 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     StatCategory category,
     Map<String, Rec> categoryMap,
     String mainName,
-    num totalSelected,
-    FilterState filterState, {
+    num totalSelected, {
     required bool last,
   }) {
     final showInChart = !_hiddenCategories.contains(category.key);
@@ -862,7 +809,8 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
       rightAction: BaseIcon(showInChart ? 'eye-slash' : 'eye', color: p.textOnMain10),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: () => _showCategoryTransactions(category, filterState),
+        // its own page, over this one
+        onTap: () => openCategoryTransactions(context, category.category['id'], type: _categoryChartType),
         child: Container(
           padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(5)),
           decoration: BoxDecoration(
@@ -914,57 +862,6 @@ class _TransactionsViewState extends ConsumerState<TransactionsView> {
     );
   }
 
-  void _showCategoryTransactions(StatCategory category, FilterState filterState) {
-    final type = _categoryChartType;
-    Rec? head = transferHeadCategory(category);
-    if (head == null) {
-      for (final c in ref.read(categoryProvider).allCategoriesTree) {
-        if (c['id'] == category.category['id']) head = c;
-      }
-    }
-    final isTransfer = head?['isTransfer'] == true;
-    final headId = category.category['id'];
-    final date = filterState.date;
-    Navigator.of(context).push(PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 400),
-      reverseTransitionDuration: const Duration(milliseconds: 400),
-      pageBuilder: (_, _, _) => Consumer(builder: (context, ref, _) {
-        final main = ref.watch(mainCurrencyProvider);
-        final groups = groupByCategory(
-          ref.watch(filteredTransactionsProvider),
-          type,
-          ref.watch(categoryProvider.select((s) => s.categoryMap)),
-          main,
-        );
-        // the group as it is now: a transaction may be edited on the page
-        final current = groups.where((g) => g.key == category.key).firstOrNull;
-        return CategoryTransactionsPage(
-          headCategory: head ?? category.category,
-          transactions: current?.transactions ?? const [],
-          periodText: '${date['from']} - ${date['to']}',
-          // there is nothing to pick for the commissions
-          canOpenSubCategories: headId != TRANSFER_FEE['id'],
-          totalTextOf: (_, transactions) {
-            num total = 0;
-            for (final t in transactions) {
-              final amount = isTransfer
-                  ? getTransferParts(t).where((part) => part.category['id'] == headId).firstOrNull?.amount ?? 0
-                  : jsNumber(t['amount']);
-              total += main.convertToMainCurrency(amount, getTransactionCurrency(t));
-            }
-            if (!jsTruthy(total)) return '';
-            final label = isTransfer ? 'مجموع' : (type == 'expense' ? 'کل هزینه' : 'کل درآمد');
-            return '$label: ${formatNumberWithCommas(jsNum(jsRound(total * 100) / 100))} ${main.mainCurrency?['name'] ?? ''}';
-          },
-        );
-      }),
-      transitionsBuilder: (_, animation, _, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: animation, curve: const Cubic(0.54, 0.35, 0.29, 0.99))),
-        child: child,
-      ),
-    ));
-  }
 }
 
 /// transactionsInCurrentDateScope (not fromStart): every transaction in the

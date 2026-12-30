@@ -17,6 +17,7 @@ import '../../../components/view_component/transactions/edit_transaction/edit_tr
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/check.dart';
 import '../../../index_db/transactions.dart' show idbGetPopulatedTransaction, idbGetTransactionById;
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/check/check_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -255,49 +256,42 @@ class _CheckDetailViewState extends ConsumerState<CheckDetailView> {
                 ? null
                 : _askCard(p, check);
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          header,
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(24)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _infoCard(p, check),
-                      // deposited or collected: the money moved, so it has a
-                      // transaction
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: transactionCard == null
-                            ? const SizedBox(width: double.infinity)
-                            : Padding(
-                                key: ValueKey(_transaction != null),
-                                padding: EdgeInsets.only(top: space(3)),
-                                child: transactionCard,
-                              ),
-                      ),
-                      // a settled check has nothing left to remind of
-                      if (!const ['collected', 'returned', 'bounced'].contains(check['status'])) ...[
-                        SizedBox(height: space(3)),
-                        RemindersCard(
-                          target: {'type': 'check', 'id': check['id']},
-                          subtitle: getCheckReminderSubtitle(check),
-                          dueDate: '${check['due']}',
+    return PageLayout(
+      header: header,
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(24)) + insets,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _infoCard(p, check),
+                // deposited or collected: the money moved, so it has a
+                // transaction
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: transactionCard == null
+                      ? const SizedBox(width: double.infinity)
+                      : Padding(
+                          key: ValueKey(_transaction != null),
+                          padding: EdgeInsets.only(top: space(3)),
+                          child: transactionCard,
                         ),
-                      ],
-                    ],
-                  ),
                 ),
-              ),
+                // a settled check has nothing left to remind of
+                if (!const ['collected', 'returned', 'bounced'].contains(check['status'])) ...[
+                  SizedBox(height: space(3)),
+                  RemindersCard(
+                    target: {'type': 'check', 'id': check['id']},
+                    subtitle: getCheckReminderSubtitle(check),
+                    dueDate: '${check['due']}',
+                  ),
+                ],
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

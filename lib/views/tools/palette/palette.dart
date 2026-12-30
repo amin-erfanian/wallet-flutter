@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../components/common/base/base_choice.dart';
 import '../../../components/common/base/base_return_header.dart';
+import '../../../layout/page_layout.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/palette_tokens.dart';
 import '../../../theme/poolato_colors.dart';
@@ -100,57 +101,53 @@ class PaletteView extends ConsumerWidget {
 
     final title = PoolatoTypography.labelMedium.copyWith(color: p.textOnMain10);
 
-    return Column(
-      children: [
-        const BaseReturnHeader(title: 'تنظیم زمینه', returnPath: '/tools'),
-        Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kMaxWidth),
-              child: ListView(
-                padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(8)),
-                children: [
-                  Container(
-                    padding: EdgeInsets.all(space(4)),
-                    decoration: card(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('حالت نمایش', style: title),
-                        SizedBox(height: space(3)),
-                        themeItem('dark', 'حالت شب'),
-                        themeItem('light', 'حالت روز'),
-                        themeItem('system', 'بر اساس حالت گوشی', last: true),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: space(5)),
-                  Container(
-                    padding: EdgeInsets.all(space(4)),
-                    decoration: card(),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('زمینه رنگی برنامه', style: title),
-                        SizedBox(height: space(3)),
-                        GridView.count(
-                          crossAxisCount: 2,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 16,
-                          crossAxisSpacing: 16,
-                          childAspectRatio: 0.85,
-                          children: [for (final key in paletteNames) paletteItem(key)],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'تنظیم زمینه', returnPath: '/tools'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ListView(
+            padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(8)) + insets,
+            children: [
+              Container(
+                padding: EdgeInsets.all(space(4)),
+                decoration: card(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('حالت نمایش', style: title),
+                    SizedBox(height: space(3)),
+                    themeItem('dark', 'حالت شب'),
+                    themeItem('light', 'حالت روز'),
+                    themeItem('system', 'بر اساس حالت گوشی', last: true),
+                  ],
+                ),
               ),
-            ),
+              SizedBox(height: space(5)),
+              Container(
+                padding: EdgeInsets.all(space(4)),
+                decoration: card(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('زمینه رنگی برنامه', style: title),
+                    SizedBox(height: space(3)),
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 16,
+                      crossAxisSpacing: 16,
+                      childAspectRatio: 0.85,
+                      children: [for (final key in paletteNames) paletteItem(key)],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

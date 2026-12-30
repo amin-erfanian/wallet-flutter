@@ -12,6 +12,7 @@ import '../../../components/common/base/base_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/common/base/base_text_input.dart';
+import '../../../layout/page_layout.dart';
 import '../../../plugins/vee_validate/rules.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -93,31 +94,27 @@ class _SupportViewState extends ConsumerState<SupportView> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const BaseReturnHeader(title: 'ارتباط با ما و پشتیبانی ', returnPath: '/tools'),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.all(space(4)),
-            children: [
-              for (final support in supportWays)
-                Padding(
-                  padding: EdgeInsets.only(bottom: space(5)),
-                  child: GestureDetector(
-                    key: ValueKey('support-${support.icon}'),
-                    onTap: () => _openSupport(support),
-                    child: Container(
-                      padding: EdgeInsets.all(space(4)),
-                      decoration: _card(),
-                      child: _heading(support.icon, support.heading, support.details),
-                    ),
-                  ),
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'ارتباط با ما و پشتیبانی ', returnPath: '/tools'),
+      builder: (context, insets) => ListView(
+        padding: EdgeInsets.all(space(4)) + insets,
+        children: [
+          for (final support in supportWays)
+            Padding(
+              padding: EdgeInsets.only(bottom: space(5)),
+              child: GestureDetector(
+                key: ValueKey('support-${support.icon}'),
+                onTap: () => _openSupport(support),
+                child: Container(
+                  padding: EdgeInsets.all(space(4)),
+                  decoration: _card(),
+                  child: _heading(support.icon, support.heading, support.details),
                 ),
-              _form(),
-            ],
-          ),
-        ),
-      ],
+              ),
+            ),
+          _form(),
+        ],
+      ),
     );
   }
 

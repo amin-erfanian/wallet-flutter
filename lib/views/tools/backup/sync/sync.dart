@@ -9,6 +9,7 @@ import '../../../../components/common/base/base_button.dart';
 import '../../../../components/common/base/base_return_header.dart';
 import '../../../../components/common/base/base_toggle.dart';
 import '../../../../components/general/pull_to_refresh.dart' show showSyncLoginHint;
+import '../../../../layout/page_layout.dart';
 import '../../../../modules/event_bus/event_bus.dart';
 import '../../../../modules/storage_manager/local_storage.dart';
 import '../../../../stores/user/user_notifier.dart';
@@ -85,85 +86,81 @@ class _SyncViewState extends ConsumerState<SyncView> {
     final isActive = user['syncActivation'] == true;
     final title = PoolatoTypography.labelMedium.copyWith(color: p.textOnMain10);
 
-    return Column(
-      children: [
-        const BaseReturnHeader(title: 'همگام سازی', returnPath: '/tools'),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(8)),
-            children: [
-              _container([
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'همگام سازی', returnPath: '/tools'),
+      builder: (context, insets) => ListView(
+        padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(8)) + insets,
+        children: [
+          _container([
+            _item(
+              Text('فعال سازی', style: title),
+              BaseToggle(
+                key: const ValueKey('sync-activation-switch'),
+                checked: isActive,
+                onChanged: store.setSyncActivation,
+              ),
+            ),
+            _hint(
+              'همگام سازی اطلاعات به معنای انتقال و ذخیره سازی اطلاعات شما در سرورهای پولاتو بوده که به صورت کاملا رمز نگاری شده ذخیره می‌شوند.',
+            ),
+            _hint(
+              'این ذخیره سازی به شما کمک میکند بتوانید به طور همزمان بر روی چند دستگاه از برنامه استفاده کنید و اطلاعات رو در دستگاه‌های مختلف با یکدیگر همگام کنید.',
+            ),
+            _hint(
+              'همچنین این ذخیره سازی اطلاعات می‌تواند به عنوان پشتیبان گیری امن بر روی سرور‌های پولاتو در اختیار شما باشد تا پس از خروج از برنامه همچنان به اطلاعات خود دسترسی داشته باشید.',
+            ),
+          ]),
+          SizedBox(height: space(5)),
+          _container([
+            _item(
+              const Text('آخرین بروزرسانی'),
+              Text(_lastSyncPhrase,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.textOnMain30)),
+            ),
+            Padding(
+              padding: EdgeInsets.only(top: space(2)),
+              child: BaseButton(
+                key: const ValueKey('sync-now'),
+                isBlock: true,
+                prependIcon: 'sync',
+                isLoading: _isSyncing,
+                onPressed: _handleDataSync,
+                child: const Text('همگام سازی اطلاعات'),
+              ),
+            ),
+          ]),
+          SizedBox(height: space(5)),
+          _container([
+            Text('تنظیمات همگام سازی', style: title),
+            Column(
+              children: [
                 _item(
-                  Text('فعال سازی', style: title),
+                  const Text('کشیدن به پایین برای همگام‌سازی'),
                   BaseToggle(
-                    key: const ValueKey('sync-activation-switch'),
-                    checked: isActive,
-                    onChanged: store.setSyncActivation,
+                    key: const ValueKey('pull-to-refresh-switch'),
+                    checked: user['pullToRefreshEnabled'] == true,
+                    disabled: !isActive,
+                    onChanged: store.setPullToRefreshEnabled,
                   ),
+                  hint: 'با فعال بودن این گزینه، با کشیدن صفحه به پایین می‌تونین داده‌هاتون رو همگام کنین.',
+                  hasBorder: true,
                 ),
-                _hint(
-                  'همگام سازی اطلاعات به معنای انتقال و ذخیره سازی اطلاعات شما در سرورهای پولاتو بوده که به صورت کاملا رمز نگاری شده ذخیره می‌شوند.',
-                ),
-                _hint(
-                  'این ذخیره سازی به شما کمک میکند بتوانید به طور همزمان بر روی چند دستگاه از برنامه استفاده کنید و اطلاعات رو در دستگاه‌های مختلف با یکدیگر همگام کنید.',
-                ),
-                _hint(
-                  'همچنین این ذخیره سازی اطلاعات می‌تواند به عنوان پشتیبان گیری امن بر روی سرور‌های پولاتو در اختیار شما باشد تا پس از خروج از برنامه همچنان به اطلاعات خود دسترسی داشته باشید.',
-                ),
-              ]),
-              SizedBox(height: space(5)),
-              _container([
                 _item(
-                  const Text('آخرین بروزرسانی'),
-                  Text(_lastSyncPhrase,
-                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: p.textOnMain30)),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(top: space(2)),
-                  child: BaseButton(
-                    key: const ValueKey('sync-now'),
-                    isBlock: true,
-                    prependIcon: 'sync',
-                    isLoading: _isSyncing,
-                    onPressed: _handleDataSync,
-                    child: const Text('همگام سازی اطلاعات'),
+                  const Text('همگام‌سازی خودکار هنگام باز کردن برنامه'),
+                  BaseToggle(
+                    key: const ValueKey('auto-sync-switch'),
+                    checked: user['autoSyncEnabled'] == true,
+                    disabled: !isActive,
+                    onChanged: store.setAutoSyncEnabled,
                   ),
+                  hint:
+                      'با فعال کردن همگام‌سازی خودکار، هر بار که برنامه رو باز می‌کنین، داده‌هاتون به‌صورت خودکار با سرور همگام میشه.',
                 ),
-              ]),
-              SizedBox(height: space(5)),
-              _container([
-                Text('تنظیمات همگام سازی', style: title),
-                Column(
-                  children: [
-                    _item(
-                      const Text('کشیدن به پایین برای همگام‌سازی'),
-                      BaseToggle(
-                        key: const ValueKey('pull-to-refresh-switch'),
-                        checked: user['pullToRefreshEnabled'] == true,
-                        disabled: !isActive,
-                        onChanged: store.setPullToRefreshEnabled,
-                      ),
-                      hint: 'با فعال بودن این گزینه، با کشیدن صفحه به پایین می‌تونین داده‌هاتون رو همگام کنین.',
-                      hasBorder: true,
-                    ),
-                    _item(
-                      const Text('همگام‌سازی خودکار هنگام باز کردن برنامه'),
-                      BaseToggle(
-                        key: const ValueKey('auto-sync-switch'),
-                        checked: user['autoSyncEnabled'] == true,
-                        disabled: !isActive,
-                        onChanged: store.setAutoSyncEnabled,
-                      ),
-                      hint:
-                          'با فعال کردن همگام‌سازی خودکار، هر بار که برنامه رو باز می‌کنین، داده‌هاتون به‌صورت خودکار با سرور همگام میشه.',
-                    ),
-                  ],
-                ),
-              ]),
-            ],
-          ),
-        ),
-      ],
+              ],
+            ),
+          ]),
+        ],
+      ),
     );
   }
 

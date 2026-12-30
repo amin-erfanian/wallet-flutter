@@ -9,8 +9,10 @@ import 'package:go_router/go_router.dart';
 
 import '../../components/common/base/base_header_button.dart';
 import '../../components/common/base/base_icon.dart';
+import '../../components/common/scroll_fade.dart';
 import '../../components/shared/plus_card.dart';
 import '../../constants/tools_tiles.dart';
+import '../../layout/page_layout.dart';
 import '../../router/config/route_names.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
@@ -52,57 +54,61 @@ class ToolsView extends StatelessWidget {
       (key: 'profile', icon: 'user.outline', label: 'پروفایل', route: RouteNames.account),
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kMaxWidth),
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-            child: ListView(
-              padding: EdgeInsets.zero,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(space(6), space(6), space(6), space(2)),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text('ابزار', style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
-                      ),
-                      SizedBox(width: space(4)),
-                      for (var i = 0; i < headerActions.length; i++) ...[
-                        if (i > 0) SizedBox(width: space(3)),
-                        BaseHeaderButton(
-                          key: ValueKey('tools-header-${headerActions[i].key}'),
-                          icon: headerActions[i].icon,
-                          label: headerActions[i].label,
-                          onPressed: () => context.pushNamed(headerActions[i].route),
-                        ),
-                      ],
-                    ],
+    return PageLayout(
+      // stays at the top; the page fades out behind it
+      header: ScrollFade(
+        color: p.surface,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxWidth),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(space(6), space(6), space(6), space(2)),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('ابزار', style: PoolatoTypography.vTitleMedium.copyWith(color: p.onSurface)),
                   ),
-                ),
-                Padding(
-                  padding: EdgeInsets.all(space(6)),
-                  child: LayoutBuilder(builder: (context, constraints) {
-                    // flex-basis: calc(50% - space(3)), gap space(6)
-                    final width = (constraints.maxWidth - space(6)) / 2;
-                    return Wrap(
-                      spacing: space(6),
-                      runSpacing: space(6),
-                      children: [
-                        const PlusCard(),
-                        for (final tile in tiles)
-                          _ToolTile(
-                            width: width,
-                            tile: tile,
-                            onTap: () => _redirectTo(context, tile['redirectUrl']),
-                          ),
-                      ],
-                    );
-                  }),
-                ),
-              ],
+                  SizedBox(width: space(4)),
+                  for (var i = 0; i < headerActions.length; i++) ...[
+                    if (i > 0) SizedBox(width: space(3)),
+                    BaseHeaderButton(
+                      key: ValueKey('tools-header-${headerActions[i].key}'),
+                      icon: headerActions[i].icon,
+                      label: headerActions[i].label,
+                      onPressed: () => context.pushNamed(headerActions[i].route),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+      builder: (context, insets) => SingleChildScrollView(
+        padding: insets,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxWidth),
+            child: Padding(
+              padding: EdgeInsets.all(space(6)),
+              child: LayoutBuilder(builder: (context, constraints) {
+                // flex-basis: calc(50% - space(3)), gap space(6)
+                final width = (constraints.maxWidth - space(6)) / 2;
+                return Wrap(
+                  spacing: space(6),
+                  runSpacing: space(6),
+                  children: [
+                    const PlusCard(),
+                    for (final tile in tiles)
+                      _ToolTile(
+                        width: width,
+                        tile: tile,
+                        onTap: () => _redirectTo(context, tile['redirectUrl']),
+                      ),
+                  ],
+                );
+              }),
             ),
           ),
         ),

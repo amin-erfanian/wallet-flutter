@@ -17,6 +17,7 @@ import '../../../components/shared/icon_palette_bottom_sheet_component.dart';
 import '../../../components/view_component/tools/categories/category_form_sheet.dart';
 import '../../../components/view_component/tools/categories/category_type_selector.dart';
 import '../../../constants/icons.dart' as icon_sets;
+import '../../../layout/page_layout.dart';
 import '../../../stores/category/category_notifier.dart';
 import '../../../theme/palette_tokens.dart' show iconColors;
 import '../../../theme/poolato_colors.dart';
@@ -131,61 +132,57 @@ class _CategoryListViewState extends ConsumerState<CategoryListView> {
     final typedCategories = _draggedCategories ??
         jsSorted(categoryTree.where((c) => c['type'] == _selectedType), compareByIndex);
 
-    return Column(
-      children: [
-        BaseReturnHeader(
-          title: 'دسته‌بندی‌ها',
-          returnPath: '/tools',
-          appendCorner: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              BaseHeaderButton(
-                key: const ValueKey('category-add'),
-                icon: 'add',
-                label: 'افزودن دسته‌بندی',
-                onPressed: () => showAddCategory(context, selectedType: _selectedType),
-              ),
-              SizedBox(width: space(3)),
-              BaseHeaderButton(
-                key: const ValueKey('category-reorder'),
-                icon: 'sort',
-                label: 'تغییر ترتیب',
-                active: _isReorderActive,
-                onPressed: _toggleReorderButtons,
-              ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: ReorderableListView.builder(
-            padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(4)),
-            buildDefaultDragHandles: false,
-            header: Padding(
-              padding: EdgeInsets.only(bottom: space(4)),
-              child: CategoryTypeSelector(
-                type: _selectedType,
-                onChanged: (type) => setState(() => _selectedType = type),
-                incomeColor: p.primary,
-                backgroundColor: p.surfaceContainer,
-                hasShadow: true,
-                buttonPadding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(4)),
-              ),
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'دسته‌بندی‌ها',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('category-add'),
+              icon: 'add',
+              label: 'افزودن دسته‌بندی',
+              onPressed: () => showAddCategory(context, selectedType: _selectedType),
             ),
-            itemCount: typedCategories.length,
-            onReorderItem: (oldIndex, newIndex) => _updateOrder(typedCategories, oldIndex, newIndex),
-            proxyDecorator: (child, index, animation) =>
-                Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
-            itemBuilder: (context, index) {
-              final category = typedCategories[index];
-              return Padding(
-                key: ValueKey(category['id']),
-                padding: EdgeInsets.only(bottom: index == typedCategories.length - 1 ? 0 : space(2)),
-                child: _categoryItem(p, category, index),
-              );
-            },
+            SizedBox(width: space(3)),
+            BaseHeaderButton(
+              key: const ValueKey('category-reorder'),
+              icon: 'sort',
+              label: 'تغییر ترتیب',
+              active: _isReorderActive,
+              onPressed: _toggleReorderButtons,
+            ),
+          ],
+        ),
+      ),
+      builder: (context, insets) => ReorderableListView.builder(
+        padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(4)) + insets,
+        buildDefaultDragHandles: false,
+        header: Padding(
+          padding: EdgeInsets.only(bottom: space(4)),
+          child: CategoryTypeSelector(
+            type: _selectedType,
+            onChanged: (type) => setState(() => _selectedType = type),
+            incomeColor: p.primary,
+            backgroundColor: p.surfaceContainer,
+            hasShadow: true,
+            buttonPadding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(4)),
           ),
         ),
-      ],
+        itemCount: typedCategories.length,
+        onReorderItem: (oldIndex, newIndex) => _updateOrder(typedCategories, oldIndex, newIndex),
+        proxyDecorator: (child, index, animation) =>
+            Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+        itemBuilder: (context, index) {
+          final category = typedCategories[index];
+          return Padding(
+            key: ValueKey(category['id']),
+            padding: EdgeInsets.only(bottom: index == typedCategories.length - 1 ? 0 : space(2)),
+            child: _categoryItem(p, category, index),
+          );
+        },
+      ),
     );
   }
 

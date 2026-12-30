@@ -20,7 +20,11 @@ import '../../../theme/typography.dart';
 import '../../../utilities/data_convertor_utilities.dart';
 
 class PremiumContent extends ConsumerStatefulWidget {
-  const PremiumContent({super.key, this.messageTitle, this.onClose});
+  const PremiumContent({super.key, this.messageTitle, this.onClose, this.insets = EdgeInsets.zero});
+
+  /// The room to leave for the page's header and end (page_layout.dart).
+  final EdgeInsets insets;
+
   final String? messageTitle;
   final VoidCallback? onClose;
 
@@ -177,7 +181,7 @@ class _PremiumContentState extends ConsumerState<PremiumContent> {
       children: [
         Expanded(
           child: ListView(
-            padding: EdgeInsets.all(space(4)),
+            padding: EdgeInsets.all(space(4)) + EdgeInsets.only(top: widget.insets.top),
             children: [
               Column(
                 children: [
@@ -240,7 +244,7 @@ class _PremiumContentState extends ConsumerState<PremiumContent> {
         ),
         Container(
           width: double.infinity,
-          padding: EdgeInsets.fromLTRB(space(4), space(4), space(4), space(8)),
+          padding: EdgeInsets.fromLTRB(space(4), space(4), space(4), space(8) + widget.insets.bottom),
           decoration: BoxDecoration(
             color: p.surface,
             boxShadow: [BoxShadow(color: p.background.withValues(alpha: 0.4), offset: const Offset(0, -10), blurRadius: 10)],

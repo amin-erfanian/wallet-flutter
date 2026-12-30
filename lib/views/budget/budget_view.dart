@@ -34,6 +34,7 @@ import '../../components/view_component/transactions/filter/periodic_filter_comp
 import '../../composables/use_main_currency.dart';
 import '../../composables/use_tweened_number.dart';
 import '../../constants/budget_sort.dart';
+import '../../layout/page_layout.dart';
 import '../../router/config/route_names.dart';
 import '../../stores/budget_filter/budget_filter_notifier.dart';
 import '../../stores/budgets/budget_notifier.dart';
@@ -297,119 +298,106 @@ class _BudgetViewState extends ConsumerState<BudgetView> with SingleTickerProvid
       const OptionItem(key: 'settings', text: 'تنظیمات بودجه', icon: 'settings'),
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'بودجه‌بندی',
-            returnPath: '/tools',
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BaseHeaderButton(
-                  key: const ValueKey('budget-header-add'),
-                  icon: 'add',
-                  label: 'افزودن بودجه',
-                  onPressed: () => showAddBudget(context, period: filterDate),
-                ),
-                SizedBox(width: space(3)),
-                // matches the round header buttons
-                Options(
-                  size: 40,
-                  iconSize: 20,
-                  triggerColor: p.surfaceContainer,
-                  iconColor: p.onSurface,
-                  hasShadow: true,
-                  options: menuOptions,
-                  onOptionClick: _handleMenuAction,
-                ),
-              ],
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'بودجه‌بندی',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('budget-header-add'),
+              icon: 'add',
+              label: 'افزودن بودجه',
+              onPressed: () => showAddBudget(context, period: filterDate),
             ),
-          ),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ListView(
-                  padding: EdgeInsets.all(space(4)),
+            SizedBox(width: space(3)),
+            Options(
+              options: menuOptions,
+              onOptionClick: _handleMenuAction,
+            ),
+          ],
+        ),
+      ),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ListView(
+            padding: EdgeInsets.all(space(4)) + insets,
+            children: [
+              _summary(p, most, totals, spentFor, remainingFor),
+              SizedBox(height: space(4)),
+              PeriodicFilter(
+                filter: filterState.budgetFilter,
+                store: ref.read(budgetFilterProvider.notifier),
+                hasShadow: false,
+              ),
+              SizedBox(height: space(4)),
+              // a month's budgets as one block: the old month's slide out the
+              // way the month moved, the new month's come in after
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 380),
+                reverseDuration: const Duration(milliseconds: 200),
+                switchInCurve: const Cubic(0.2, 0.8, 0.3, 1),
+                switchOutCurve: Curves.easeIn,
+                layoutBuilder: (current, previous) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [...previous, ?current],
+                ),
+                transitionBuilder: (child, animation) {
+                  final isIncoming = child.key == ValueKey('budget-month-$_monthKey');
+                  final dx = isIncoming ? -32.0 * _monthDirection : 28.0 * _monthDirection;
+                  return FadeTransition(
+                    opacity: animation,
+                    child: AnimatedBuilder(
+                      animation: animation,
+                      builder: (_, inner) =>
+                          Transform.translate(offset: Offset(dx * (1 - animation.value), 0), child: inner),
+                      child: child,
+                    ),
+                  );
+                },
+                child: Column(
+                  key: ValueKey('budget-month-$_monthKey'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _summary(p, most, totals, spentFor, remainingFor),
-                    SizedBox(height: space(4)),
-                    PeriodicFilter(
-                      filter: filterState.budgetFilter,
-                      store: ref.read(budgetFilterProvider.notifier),
-                      hasShadow: false,
-                    ),
-                    SizedBox(height: space(4)),
-                    // a month's budgets as one block: the old month's slide out the
-                    // way the month moved, the new month's come in after
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 380),
-                      reverseDuration: const Duration(milliseconds: 200),
-                      switchInCurve: const Cubic(0.2, 0.8, 0.3, 1),
-                      switchOutCurve: Curves.easeIn,
-                      layoutBuilder: (current, previous) => Stack(
-                        alignment: Alignment.topCenter,
-                        children: [...previous, ?current],
+              AnimatedBuilder(
+                animation: _flip,
+                builder: (context, _) => ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  buildDefaultDragHandles: false,
+                  itemCount: currentMonthBudgets.length,
+                  onReorderItem: (oldIndex, newIndex) => _updateOrder(currentMonthBudgets, oldIndex, newIndex),
+                  proxyDecorator: (child, index, animation) =>
+                      Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+                  itemBuilder: (context, index) {
+                    final budget = currentMonthBudgets[index];
+                    final id = budget['id'];
+                    final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
+                    return Padding(
+                      key: ValueKey(id),
+                      padding: EdgeInsets.only(bottom: space(4)),
+                      child: Transform.translate(
+                        offset: Offset(0, _flip.isAnimating ? offset : 0),
+                        child: KeyedSubtree(
+                          key: _cardKey(id),
+                          child: _budgetCard(p, budget, index, categoryMap, isReorderActive, main),
+                        ),
                       ),
-                      transitionBuilder: (child, animation) {
-                        final isIncoming = child.key == ValueKey('budget-month-$_monthKey');
-                        final dx = isIncoming ? -32.0 * _monthDirection : 28.0 * _monthDirection;
-                        return FadeTransition(
-                          opacity: animation,
-                          child: AnimatedBuilder(
-                            animation: animation,
-                            builder: (_, inner) =>
-                                Transform.translate(offset: Offset(dx * (1 - animation.value), 0), child: inner),
-                            child: child,
-                          ),
-                        );
-                      },
-                      child: Column(
-                        key: ValueKey('budget-month-$_monthKey'),
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                    AnimatedBuilder(
-                      animation: _flip,
-                      builder: (context, _) => ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        padding: EdgeInsets.zero,
-                        buildDefaultDragHandles: false,
-                        itemCount: currentMonthBudgets.length,
-                        onReorderItem: (oldIndex, newIndex) => _updateOrder(currentMonthBudgets, oldIndex, newIndex),
-                        proxyDecorator: (child, index, animation) =>
-                            Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
-                        itemBuilder: (context, index) {
-                          final budget = currentMonthBudgets[index];
-                          final id = budget['id'];
-                          final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
-                          return Padding(
-                            key: ValueKey(id),
-                            padding: EdgeInsets.only(bottom: space(4)),
-                            child: Transform.translate(
-                              offset: Offset(0, _flip.isAnimating ? offset : 0),
-                              child: KeyedSubtree(
-                                key: _cardKey(id),
-                                child: _budgetCard(p, budget, index, categoryMap, isReorderActive, main),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    _addCard(p, filterDate),
-                    if (currentMonthBudgets.isEmpty) _noContent(p),
-                        ],
-                      ),
-                    ),
+                    );
+                  },
+                ),
+              ),
+              _addCard(p, filterDate),
+              if (currentMonthBudgets.isEmpty) _noContent(p),
                   ],
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

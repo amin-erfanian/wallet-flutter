@@ -9,12 +9,15 @@
 // settings page.
 // The notifications panel of the Vue page has no way to open it (its header
 // button is gone), so it is not ported.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../components/common/base/base_header_button.dart';
 import '../../components/common/base/base_icon.dart';
+import '../../components/common/glass_container.dart';
 import '../../components/general/action_bottom_sheet.dart';
 import '../../components/view_component/dashboard/banners/premium_finishing.dart';
 import '../../components/view_component/dashboard/resource_carousel_component.dart';
@@ -136,6 +139,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                           padding: EdgeInsets.only(bottom: space(5)),
                           child: Row(
                             children: [
+                              // as far from its side as the buttons are from theirs
+                              SizedBox(width: space(5)),
                               _booksPill(p, totalBalanceInMainCurrency, mainCurrencyName, hasOtherThanMain, totalBalance,
                                   mainCurrency),
                               Expanded(
@@ -197,8 +202,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                             ]
                           else
                             _noWidget(p),
-                          // margin-bottom: 20px (the 36px overlap is left below too)
-                          const SizedBox(height: 20),
+                          // the end of the page (the 36px overlap is left below too)
+                          SizedBox(height: math.max(0, MediaQuery.paddingOf(context).bottom - 36)),
                         ],
                       ),
                     ),
@@ -212,8 +217,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     );
   }
 
-  // same height and colours as the round header buttons; flush with the
-  // right edge, rounded on the left
+  // same height and surface as the round header buttons
   Widget _booksPill(
     PoolatoColors p,
     num total,
@@ -225,14 +229,10 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
     return GestureDetector(
       key: const ValueKey('dashboard-books'),
       onTap: () => context.pushNamed(RouteNames.resources),
-      child: Container(
+      child: GlassContainer(
         height: 40,
-        padding: EdgeInsetsDirectional.only(start: space(2), end: space(4)),
-        decoration: BoxDecoration(
-          color: p.surfaceContainer,
-          borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
-          boxShadow: const [BoxShadow(color: Color(0x0D000000), offset: Offset(0, 4), blurRadius: 20)],
-        ),
+        padding: EdgeInsetsDirectional.only(start: space(3), end: space(4)),
+        shadow: kHeaderGlassShadow,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -9,6 +9,7 @@ import '../../../components/common/base/base_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/view_component/tools/messages/info.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../services/sms_reader_service.dart';
 import '../../../stores/resource/resource_notifier.dart';
@@ -55,67 +56,60 @@ class _TxMessagesViewState extends ConsumerState<TxMessagesView> {
     final isTxMessagesWidgetActive = widgets is List && widgets.any((w) => w is Map && w['key'] == 'tx-messages');
 
     final text = PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain10);
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'تنظیم پیامک‌های بانکی', returnPath: '/', appendCorner: MessagesInfo()),
-          Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ListView(
-                  padding: EdgeInsets.all(space(4)),
-                  children: bankResources.isEmpty
-                      ? [_empty(p)]
-                      : [
-                          Padding(
-                            padding: EdgeInsets.all(space(4)),
-                            child: Column(
-                              children: [
-                                Text(
-                                  'برای تنظیم خواندن پیامک بانکی، باید خواندن پیامک کیف پول را فعال کرده و برای آن سرشماره انتخاب کنید.',
-                                  textAlign: TextAlign.center,
-                                  style: text,
-                                ),
-                                if (!smsReaderService.isNative)
-                                  Text('این قابلیت تنها در نسخه اندروید پشتیبانی می‌شود.',
-                                      textAlign: TextAlign.center, style: text),
-                              ],
-                            ),
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'تنظیم پیامک‌های بانکی', returnPath: '/', appendCorner: MessagesInfo()),
+      builder: (context, insets) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ListView(
+            padding: EdgeInsets.all(space(4)) + insets,
+            children: bankResources.isEmpty
+                ? [_empty(p)]
+                : [
+                    Padding(
+                      padding: EdgeInsets.all(space(4)),
+                      child: Column(
+                        children: [
+                          Text(
+                            'برای تنظیم خواندن پیامک بانکی، باید خواندن پیامک کیف پول را فعال کرده و برای آن سرشماره انتخاب کنید.',
+                            textAlign: TextAlign.center,
+                            style: text,
                           ),
-                          if (!isTxMessagesWidgetActive)
-                            Container(
-                              margin: EdgeInsets.only(top: space(3)),
-                              padding: EdgeInsets.all(space(4)),
-                              decoration: _card(p),
-                              child: Column(
-                                spacing: space(2),
-                                children: [
-                                  Text(
-                                    'برای مشاهده پیامک‌های شناسایی شده، ویجت پیامک‌های جدید را به داشبورد اضافه کنید.',
-                                    textAlign: TextAlign.center,
-                                    style: text,
-                                  ),
-                                  BaseButton(
-                                    key: const ValueKey('messages-add-widget'),
-                                    isBlock: true,
-                                    size: ButtonSize.medium,
-                                    onPressed: () => context.pushNamed(RouteNames.dashboardSettings),
-                                    child: const Text('اضافه کردن ویجت پیامک‌ها'),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          for (final resource in bankResources)
-                            Padding(padding: EdgeInsets.only(top: space(3)), child: _resource(p, resource)),
+                          if (!smsReaderService.isNative)
+                            Text('این قابلیت تنها در نسخه اندروید پشتیبانی می‌شود.',
+                                textAlign: TextAlign.center, style: text),
                         ],
-                ),
-              ),
-            ),
+                      ),
+                    ),
+                    if (!isTxMessagesWidgetActive)
+                      Container(
+                        margin: EdgeInsets.only(top: space(3)),
+                        padding: EdgeInsets.all(space(4)),
+                        decoration: _card(p),
+                        child: Column(
+                          spacing: space(2),
+                          children: [
+                            Text(
+                              'برای مشاهده پیامک‌های شناسایی شده، ویجت پیامک‌های جدید را به داشبورد اضافه کنید.',
+                              textAlign: TextAlign.center,
+                              style: text,
+                            ),
+                            BaseButton(
+                              key: const ValueKey('messages-add-widget'),
+                              isBlock: true,
+                              size: ButtonSize.medium,
+                              onPressed: () => context.pushNamed(RouteNames.dashboardSettings),
+                              child: const Text('اضافه کردن ویجت پیامک‌ها'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    for (final resource in bankResources)
+                      Padding(padding: EdgeInsets.only(top: space(3)), child: _resource(p, resource)),
+                  ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -22,6 +22,7 @@ import '../../../components/general/loading_circle_tick.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/currencies.dart';
 import '../../../index_db/simple_stores.dart';
+import '../../../layout/page_layout.dart';
 import '../../../modules/balance_ledger/balance_ledger.dart' show roundBalance, sortNewestFirst;
 import '../../../modules/transaction_exporter/transaction_exporter.dart';
 import '../../../plugins/toast/toast.dart';
@@ -504,88 +505,81 @@ class _ImportTxViewState extends ConsumerState<ImportTxView> {
     }
 
     final gap = SizedBox(height: space(4));
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'انتقال تراکنش‌ها به پولاتو', returnPath: '/tools'),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: CustomScrollView(
-                  slivers: [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(
-                        padding: EdgeInsets.fromLTRB(space(6), space(6), space(6), space(4)),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Text('قالب فایل اکسل انتخابی باید مشابه قالب آماده شده باشد',
-                                textAlign: TextAlign.center, style: heading),
-                            Text('برای دریافت فایل روی دکمه زیر کلیک کنید', textAlign: TextAlign.center, style: heading),
-                            gap,
-                            BaseButton(
-                              key: const ValueKey('import-template'),
-                              isBlock: true,
-                              onPressed: _downloadTemplate,
-                              child: const Text('دریافت قالب اکسل'),
-                            ),
-                            gap,
-                            Text(
-                              'جهت بازیابی تراکنش‌ها از طریق فایل اکسل، لطفا فایل مورد نظر خودتون رو انتخاب و بارگذاری کنید',
-                              textAlign: TextAlign.center,
-                              style: heading,
-                            ),
-                            gap,
-                            BaseButton(
-                              key: const ValueKey('import-upload'),
-                              isBlock: true,
-                              backgroundColor: p.secondary,
-                              onPressed: _openRestoreFilePicker,
-                              child: const Text('بارگذاری فایل اکسل'),
-                            ),
-                            gap,
-                            summary('read', 'کل تراکنش های خوانده شده', read.length),
-                            gap,
-                            summary('accepted', 'تراکنش‌های قابل ثبت', accepted.length),
-                            gap,
-                            summary('problematic', 'تراکنش‌های دارای مشکل', problematic.length, error: true),
-                            gap,
-                            const Spacer(),
-                            BaseButton(
-                              key: const ValueKey('import-confirm'),
-                              isBlock: true,
-                              disabled: accepted.isEmpty,
-                              isLoading: _isLoading,
-                              loading: LoadingCircleTick(isLoadingComplete: _isLoadingComplete),
-                              onPressed: () => _confirmImport(accepted),
-                              child: Text('تایید و ثبت ${accepted.length} تراکنش'),
-                            ),
-                            SizedBox(height: space(2)),
-                            Row(
-                              children: [
-                                BaseIcon('info', size: 16, color: p['warning']),
-                                SizedBox(width: space(1)),
-                                Expanded(
-                                  child: Text(
-                                    'تراکنش‌های ثبت‌شده در موجودی کیف پول حساب می‌شوند. اگر ستون مانده پر شده باشد، برای یکسان شدن موجودی با بانک، مغایرت‌گیری پیشنهاد می‌شود.',
-                                    style: TextStyle(fontFamily: kFontFamily, fontSize: 10, color: p.textOnMain10),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'انتقال تراکنش‌ها به پولاتو', returnPath: '/tools'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(space(6), space(6), space(6), space(4)) + insets,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('قالب فایل اکسل انتخابی باید مشابه قالب آماده شده باشد',
+                          textAlign: TextAlign.center, style: heading),
+                      Text('برای دریافت فایل روی دکمه زیر کلیک کنید', textAlign: TextAlign.center, style: heading),
+                      gap,
+                      BaseButton(
+                        key: const ValueKey('import-template'),
+                        isBlock: true,
+                        onPressed: _downloadTemplate,
+                        child: const Text('دریافت قالب اکسل'),
                       ),
-                    ),
-                  ],
+                      gap,
+                      Text(
+                        'جهت بازیابی تراکنش‌ها از طریق فایل اکسل، لطفا فایل مورد نظر خودتون رو انتخاب و بارگذاری کنید',
+                        textAlign: TextAlign.center,
+                        style: heading,
+                      ),
+                      gap,
+                      BaseButton(
+                        key: const ValueKey('import-upload'),
+                        isBlock: true,
+                        backgroundColor: p.secondary,
+                        onPressed: _openRestoreFilePicker,
+                        child: const Text('بارگذاری فایل اکسل'),
+                      ),
+                      gap,
+                      summary('read', 'کل تراکنش های خوانده شده', read.length),
+                      gap,
+                      summary('accepted', 'تراکنش‌های قابل ثبت', accepted.length),
+                      gap,
+                      summary('problematic', 'تراکنش‌های دارای مشکل', problematic.length, error: true),
+                      gap,
+                      const Spacer(),
+                      BaseButton(
+                        key: const ValueKey('import-confirm'),
+                        isBlock: true,
+                        disabled: accepted.isEmpty,
+                        isLoading: _isLoading,
+                        loading: LoadingCircleTick(isLoadingComplete: _isLoadingComplete),
+                        onPressed: () => _confirmImport(accepted),
+                        child: Text('تایید و ثبت ${accepted.length} تراکنش'),
+                      ),
+                      SizedBox(height: space(2)),
+                      Row(
+                        children: [
+                          BaseIcon('info', size: 16, color: p['warning']),
+                          SizedBox(width: space(1)),
+                          Expanded(
+                            child: Text(
+                              'تراکنش‌های ثبت‌شده در موجودی کیف پول حساب می‌شوند. اگر ستون مانده پر شده باشد، برای یکسان شدن موجودی با بانک، مغایرت‌گیری پیشنهاد می‌شود.',
+                              style: TextStyle(fontFamily: kFontFamily, fontSize: 10, color: p.textOnMain10),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -39,7 +39,7 @@ class BaseSheetHeader extends StatelessWidget {
               child: SizedBox(
                 width: 40,
                 height: 40,
-                child: Center(child: BaseIcon('arrow-right', size: 24, color: p.textOnMain10)),
+                child: Center(child: BaseIcon('back', size: 22, color: p.textOnMain10)),
               ),
             ),
           ),

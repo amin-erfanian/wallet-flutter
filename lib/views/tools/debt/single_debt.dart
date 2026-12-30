@@ -18,6 +18,7 @@ import '../../../components/view_component/tools/debt/debt_transaction_item.dart
 import '../../../components/view_component/transactions/edit_transaction/edit_transaction.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/jalaali_data.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/contacts/contacts_notifier.dart';
 import '../../../stores/debt/debt_notifier.dart';
@@ -646,35 +647,28 @@ class _SingleDebtViewState extends ConsumerState<SingleDebtView> {
           ];
 
     // the header stays put; only the content under it scrolls
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          header,
-          Expanded(
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: SingleChildScrollView(
-                key: const ValueKey('single-debt-main'),
-                padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(8)),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: gapped([
-                        balanceCard,
-                        if (balances.isNotEmpty || contactDues.isNotEmpty) dueCard,
-                        actions,
-                        ...history,
-                      ], space(3)),
-                    ),
-                  ),
-                ),
+    return PageLayout(
+      header: header,
+      builder: (context, insets) => ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: SingleChildScrollView(
+          key: const ValueKey('single-debt-main'),
+          padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(8)) + insets,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kMaxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: gapped([
+                  balanceCard,
+                  if (balances.isNotEmpty || contactDues.isNotEmpty) dueCard,
+                  actions,
+                  ...history,
+                ], space(3)),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

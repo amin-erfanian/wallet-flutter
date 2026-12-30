@@ -15,6 +15,7 @@ import '../../../components/general/flip_reorder.dart';
 import '../../../components/general/options.dart';
 import '../../../components/shared/form_fields.dart';
 import '../../../constants/check.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/check/check_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -117,89 +118,79 @@ class _CheckViewState extends ConsumerState<CheckView> with TickerProviderStateM
     List<Rec> ofType(String type) =>
         type == 'all' ? sheetFiltered : [for (final c in sheetFiltered) if (c['type'] == type) c];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'چک‌ها',
-            returnPath: '/tools',
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: space(3),
-              children: [
-                BaseHeaderButton(
-                  key: const ValueKey('checks-header-add'),
-                  icon: 'add',
-                  label: 'افزودن چک',
-                  onPressed: _addCheck,
-                ),
-                BaseHeaderButton(
-                  key: const ValueKey('checks-header-filter'),
-                  icon: 'filter.outline',
-                  label: 'فیلتر چک‌ها',
-                  dot: filters.isActive,
-                  onPressed: () {
-                    _dragged = null;
-                    showCheckFilters(context);
-                  },
-                ),
-                Options(
-                  size: 40,
-                  iconSize: 20,
-                  triggerColor: p.surfaceContainer,
-                  iconColor: p.onSurface,
-                  options: [
-                    OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
-                      for (final mode in CHECK_SORT_MODES.values)
-                        OptionItem(
-                          key: mode,
-                          text: CHECK_SORT_MODE_MAPPER[mode]!,
-                          icon: state.sortMode == mode ? 'tick' : null,
-                        ),
-                    ]),
-                    // not built yet
-                    const OptionItem(key: 'export', text: 'خروجی گرفتن از چک‌ها', icon: 'export', disabled: true),
-                  ],
-                  onOptionClick: _handleMenuAction,
-                ),
-              ],
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'چک‌ها',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: space(3),
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('checks-header-add'),
+              icon: 'add',
+              label: 'افزودن چک',
+              onPressed: _addCheck,
             ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                  child: Padding(
-                    padding: EdgeInsets.all(space(4)),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        BaseTabSwitcher(
-                          // like the notes page's tabs
-                          backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
-                          value: filters.type,
-                          tabs: [
-                            (key: 'all', label: 'همه (${ofType('all').length})'),
-                            (key: 'expense', label: 'پرداختی (${ofType('expense').length})'),
-                            (key: 'income', label: 'دریافتی (${ofType('income').length})'),
-                          ],
-                          onChanged: (type) => _setFilters(filters.copyWith(type: type)),
-                        ),
-                        SizedBox(height: space(3)),
-                        if (filters.isActive) ...[_chips(p, filters), SizedBox(height: space(3))],
-                        ..._checks(p, state.sortMode, ofType(filters.type)),
-                        SizedBox(height: space(1)),
-                        AddCard(key: const ValueKey('checks-add-card'), text: 'افزودن چک جدید', onTap: _addCheck),
-                      ],
+            BaseHeaderButton(
+              key: const ValueKey('checks-header-filter'),
+              icon: 'filter.outline',
+              label: 'فیلتر چک‌ها',
+              dot: filters.isActive,
+              onPressed: () {
+                _dragged = null;
+                showCheckFilters(context);
+              },
+            ),
+            Options(
+              options: [
+                OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
+                  for (final mode in CHECK_SORT_MODES.values)
+                    OptionItem(
+                      key: mode,
+                      text: CHECK_SORT_MODE_MAPPER[mode]!,
+                      icon: state.sortMode == mode ? 'tick' : null,
                     ),
+                ]),
+                // not built yet
+                const OptionItem(key: 'export', text: 'خروجی گرفتن از چک‌ها', icon: 'export', disabled: true),
+              ],
+              onOptionClick: _handleMenuAction,
+            ),
+          ],
+        ),
+      ),
+      builder: (context, insets) => SingleChildScrollView(
+        padding: insets,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxWidth),
+            child: Padding(
+              padding: EdgeInsets.all(space(4)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  BaseTabSwitcher(
+                    // like the notes page's tabs
+                    backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
+                    value: filters.type,
+                    tabs: [
+                      (key: 'all', label: 'همه (${ofType('all').length})'),
+                      (key: 'expense', label: 'پرداختی (${ofType('expense').length})'),
+                      (key: 'income', label: 'دریافتی (${ofType('income').length})'),
+                    ],
+                    onChanged: (type) => _setFilters(filters.copyWith(type: type)),
                   ),
-                ),
+                  SizedBox(height: space(3)),
+                  if (filters.isActive) ...[_chips(p, filters), SizedBox(height: space(3))],
+                  ..._checks(p, state.sortMode, ofType(filters.type)),
+                  SizedBox(height: space(1)),
+                  AddCard(key: const ValueKey('checks-add-card'), text: 'افزودن چک جدید', onTap: _addCheck),
+                ],
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

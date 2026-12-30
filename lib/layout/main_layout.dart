@@ -8,9 +8,10 @@ import 'package:go_router/go_router.dart';
 import '../components/general/exit_app_bottom_sheet.dart';
 import '../components/general/pull_to_refresh.dart';
 import '../components/general/update_modal.dart';
-import '../components/single_instance/the_footer.dart';
+import '../components/single_instance/floating_footer.dart';
 import '../modules/storage_manager/local_storage.dart';
 import '../router/config/route_names.dart';
+import '../router/config/routes.dart' show footerRoutes;
 import '../services/payment_service.dart' as payment_service;
 import '../stores/application/application_notifier.dart';
 import '../stores/assets/assets_notifier.dart';
@@ -183,7 +184,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
   }
 
   Widget _body(PoolatoColors palette) {
-    final child = widget.child;
+    final routeName = GoRouterState.of(context).topRoute?.name;
     return ColoredBox(
       color: palette.disabled,
       child: Center(
@@ -195,10 +196,16 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
             onRefresh: _refreshData,
             child: ColoredBox(
               color: palette.surface,
-              child: Column(
+              child: Stack(
                 children: [
-                  Expanded(child: child),
-                  const TheFooter(),
+                  Positioned.fill(child: widget.child),
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: _FooterTransition(
+                      visible: footerRoutes.contains(routeName),
+                      child: FloatingFooter(routeName: routeName),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -207,4 +214,47 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
       ),
     );
   }
+}
+
+/// Slides the footer in and out. Out of the screen it's not built at all.
+class _FooterTransition extends StatefulWidget {
+  const _FooterTransition({required this.visible, required this.child});
+
+  final bool visible;
+  final Widget child;
+
+  @override
+  State<_FooterTransition> createState() => _FooterTransitionState();
+}
+
+class _FooterTransitionState extends State<_FooterTransition> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 300),
+    value: widget.visible ? 1 : 0,
+  );
+  late final Animation<Offset> _offset = Tween(begin: const Offset(0, 1.5), end: Offset.zero)
+      .chain(CurveTween(curve: const Cubic(0.22, 1, 0.36, 1)))
+      .animate(_controller);
+
+  @override
+  void didUpdateWidget(_FooterTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    widget.visible ? _controller.forward() : _controller.reverse();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) => _controller.isDismissed
+            ? const SizedBox.shrink()
+            : IgnorePointer(ignoring: !widget.visible, child: SlideTransition(position: _offset, child: child)),
+      );
 }

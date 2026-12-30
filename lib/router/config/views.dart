@@ -42,6 +42,7 @@ import '../../views/tools/backup/local/local.dart';
 import '../../views/tools/backup/sync/sync.dart';
 import '../../views/tools/loan/loan_detail.dart';
 import '../../views/tools/notes/notes.dart';
+import '../../views/transactions/category_view.dart';
 import '../../views/transactions/transactions_view.dart';
 import '../../views/tools/tx_messages/tx_messages_view.dart';
 import '../../views/tx_messages_list/tx_messages_list_view.dart';
@@ -71,6 +72,7 @@ void registerViews() {
     RouteNames.dashboard: (state) => const DashboardView(),
     RouteNames.dashboardSettings: (state) => const DashboardSettingsView(),
     RouteNames.transactions: transactionsViewFor,
+    RouteNames.transactionsCategory: categoryViewFor,
     RouteNames.budget: (state) => const BudgetView(),
     RouteNames.budgetDetail: (state) => BudgetDetailView(budgetId: state.pathParameters['id'] ?? ''),
     RouteNames.quickAccessSettings: (state) => const QuickAccessSettings(),

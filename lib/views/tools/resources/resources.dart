@@ -22,6 +22,7 @@ import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/options.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/resource_sort.dart';
+import '../../../layout/page_layout.dart';
 import '../../../stores/resource/resource_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
@@ -199,91 +200,84 @@ class _ResourcesViewState extends ConsumerState<ResourcesView> with SingleTicker
       ]),
     ];
 
-    return Column(
-      children: [
-        BaseReturnHeader(
-          title: 'کیف پول‌ها',
-          returnPath: '/tools',
-          appendCorner: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              BaseHeaderButton(
-                key: const ValueKey('resources-header-add'),
-                icon: 'add',
-                label: 'افزودن کیف پول',
-                hasShadow: false,
-                onPressed: () => showAddResourceFlow(context, ref),
-              ),
-              SizedBox(width: space(3)),
-              BaseHeaderButton(
-                key: const ValueKey('resources-header-transfer'),
-                icon: 'transfer',
-                label: 'انتقال بین حساب‌ها',
-                hasShadow: false,
-                onPressed: _handleTransferClick,
-              ),
-              SizedBox(width: space(3)),
-              // matches the round header buttons
-              Options(
-                size: 40,
-                iconSize: 20,
-                triggerColor: p.surfaceContainer,
-                iconColor: p.onSurface,
-                hasShadow: false,
-                options: menuOptions,
-                onOptionClick: _handleMenuAction,
-              ),
-            ],
-          ),
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'کیف پول‌ها',
+        returnPath: '/tools',
+        // nothing on this page has a shadow
+        hasShadow: false,
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('resources-header-add'),
+              icon: 'add',
+              label: 'افزودن کیف پول',
+              hasShadow: false,
+              onPressed: () => showAddResourceFlow(context, ref),
+            ),
+            SizedBox(width: space(3)),
+            BaseHeaderButton(
+              key: const ValueKey('resources-header-transfer'),
+              icon: 'transfer',
+              label: 'انتقال بین حساب‌ها',
+              hasShadow: false,
+              onPressed: _handleTransferClick,
+            ),
+            SizedBox(width: space(3)),
+            Options(
+              hasShadow: false,
+              options: menuOptions,
+              onOptionClick: _handleMenuAction,
+            ),
+          ],
         ),
-        Expanded(
-          child: ScrollConfiguration(
-            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-            child: AnimatedBuilder(
-              animation: _flip,
-              builder: (context, _) => ReorderableListView.builder(
-                padding: EdgeInsets.all(space(4)),
-                buildDefaultDragHandles: false,
-                itemCount: resourceList.length,
-                onReorderItem: (oldIndex, newIndex) => _updateOrder(resourceList, oldIndex, newIndex),
-                proxyDecorator: (child, index, animation) =>
-                    Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
-                header: Padding(
-                  padding: EdgeInsets.only(bottom: space(4)),
-                  child: _summary(
-                    p,
-                    totalBalanceAmount: totalBalanceAmount,
-                    mainCurrencyName: mainCurrencyName,
-                    hasOtherThanMain: hasOtherThanMain,
-                    onBreakdown: () => showCurrenciesBreakdown(
-                      context,
-                      currencyBreakdownList: _currencyBreakdownList(totalBalance, mainCurrency),
-                      mainCurrencyName: mainCurrencyName == null ? null : '$mainCurrencyName',
-                    ),
-                  ),
+      ),
+      builder: (context, insets) => ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: AnimatedBuilder(
+          animation: _flip,
+          builder: (context, _) => ReorderableListView.builder(
+            padding: EdgeInsets.all(space(4)) + insets,
+            buildDefaultDragHandles: false,
+            itemCount: resourceList.length,
+            onReorderItem: (oldIndex, newIndex) => _updateOrder(resourceList, oldIndex, newIndex),
+            proxyDecorator: (child, index, animation) =>
+                Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+            header: Padding(
+              padding: EdgeInsets.only(bottom: space(4)),
+              child: _summary(
+                p,
+                totalBalanceAmount: totalBalanceAmount,
+                mainCurrencyName: mainCurrencyName,
+                hasOtherThanMain: hasOtherThanMain,
+                onBreakdown: () => showCurrenciesBreakdown(
+                  context,
+                  currencyBreakdownList: _currencyBreakdownList(totalBalance, mainCurrency),
+                  mainCurrencyName: mainCurrencyName == null ? null : '$mainCurrencyName',
                 ),
-                footer: resourceList.isEmpty ? _empty(p) : null,
-                itemBuilder: (context, index) {
-                  final resource = resourceList[index];
-                  final id = resource['id'];
-                  final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
-                  return Padding(
-                    key: ValueKey(id),
-                    padding: EdgeInsets.only(bottom: index == resourceList.length - 1 ? 0 : space(4)),
-                    child: Transform.translate(
-                      offset: Offset(0, _flip.isAnimating ? offset : 0),
-                      child: KeyedSubtree(
-                        key: _cardKey(id),
-                        child: _resourceCard(p, resource, index, mainCurrency, isReorderActive),
-                      ),
-                    ),
-                  );
-                },
               ),
             ),
+            footer: resourceList.isEmpty ? _empty(p) : null,
+            itemBuilder: (context, index) {
+              final resource = resourceList[index];
+              final id = resource['id'];
+              final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
+              return Padding(
+                key: ValueKey(id),
+                padding: EdgeInsets.only(bottom: index == resourceList.length - 1 ? 0 : space(4)),
+                child: Transform.translate(
+                  offset: Offset(0, _flip.isAnimating ? offset : 0),
+                  child: KeyedSubtree(
+                    key: _cardKey(id),
+                    child: _resourceCard(p, resource, index, mainCurrency, isReorderActive),
+                  ),
+                ),
+              );
+            },
           ),
         ),
-      ],
+      ),
     );
   }
 

@@ -14,6 +14,7 @@ import '../../components/common/base/base_return_header.dart';
 import '../../components/shared/summary_ring.dart';
 import '../../components/shared/titled_transaction_list.dart';
 import '../../composables/use_main_currency.dart';
+import '../../layout/page_layout.dart';
 import '../../router/config/route_names.dart';
 import '../../stores/budgets/budget_notifier.dart';
 import '../../stores/transaction/transaction_notifier.dart';
@@ -88,54 +89,37 @@ class _BudgetDetailViewState extends ConsumerState<BudgetDetailView> {
 
     final period = periodText();
 
-    return TitledTransactionList(
+    return PageLayout(
       key: ValueKey('budget-detail-${widget.budgetId}'),
-      title: categoryName,
-      filter: period,
-      transactions: transactions,
-      onClose: _goBack,
-      backgroundColor: p.surface,
-      contentPadding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(6)),
-      header: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kMaxWidth),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: space(2)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                BaseReturnHeader(
-                  title: categoryName,
-                  onReturn: _goBack,
-                  titleStart: budget == null
-                      ? null
-                      : Container(
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: categoryColor.withValues(alpha: 0.14),
-                          ),
-                          child: BaseIcon(categoryIcon, size: 20, color: categoryColor),
-                        ),
+      header: BaseReturnHeader(
+        title: categoryName,
+        onReturn: _goBack,
+        titleStart: budget == null
+            ? null
+            : Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: categoryColor.withValues(alpha: 0.14),
                 ),
-                if (budget != null)
-                  _summary(p, budget, main, transactions, period)
-                else
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: space(10), horizontal: space(4)),
-                    child: Text(
-                      'این بودجه پیدا نشد.',
-                      textAlign: TextAlign.center,
-                      style: PoolatoTypography.bodyMedium.copyWith(color: p.onSurfaceVariant),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+                child: BaseIcon(categoryIcon, size: 20, color: categoryColor),
+              ),
+      ),
+      builder: (context, insets) => TitledTransactionList(
+        transactions: transactions,
+        insets: insets,
+        above: budget != null
+            ? _summary(p, budget, main, transactions, period)
+            : Padding(
+                padding: EdgeInsets.symmetric(vertical: space(10), horizontal: space(4)),
+                child: Text(
+                  'این بودجه پیدا نشد.',
+                  textAlign: TextAlign.center,
+                  style: PoolatoTypography.bodyMedium.copyWith(color: p.onSurfaceVariant),
+                ),
+              ),
       ),
     );
   }

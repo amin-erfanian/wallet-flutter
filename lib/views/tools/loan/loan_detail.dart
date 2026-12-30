@@ -21,6 +21,7 @@ import '../../../components/view_component/tools/loan/loan_card.dart' show LoanP
 import '../../../components/view_component/tools/loan/loan_form_sheet.dart';
 import '../../../components/view_component/tools/loan/loan_timeline.dart';
 import '../../../composables/use_main_currency.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/loan/loan_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -208,186 +209,179 @@ class _LoanDetailViewState extends ConsumerState<LoanDetailView> {
 
     final counterpartyName = (loan['counterparty'] as Map?)?['name'];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          header,
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(24)),
+    return PageLayout(
+      header: header,
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(24)) + insets,
+            children: [
+              Container(
+                padding: EdgeInsets.all(space(4)),
+                decoration: card(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Container(
-                      padding: EdgeInsets.all(space(4)),
-                      decoration: card(),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 48,
-                                height: 48,
-                                alignment: Alignment.center,
-                                decoration:
-                                    BoxDecoration(shape: BoxShape.circle, color: loanColor.withValues(alpha: 0.12)),
-                                child: BaseIcon(jsTruthy(loan['icon']) ? '${loan['icon']}' : 'miscellaneous',
-                                    size: 24, color: loanColor),
-                              ),
-                              SizedBox(width: space(3)),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(jsTruthy(counterpartyName) ? 'مانده · $counterpartyName' : 'مانده', style: muted),
-                                    Text.rich(
-                                      TextSpan(children: [
-                                        TextSpan(text: formatNumberWithCommas(jsNum(inMain(summary.remainingAmount)))),
-                                        TextSpan(
-                                          text: ' $shownCurrency',
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
-                                        ),
-                                      ]),
-                                      key: const ValueKey('loan-detail-remaining'),
-                                      style: TextStyle(
-                                          fontFamily: kFontFamily,
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.w700,
-                                          height: 32 / 22,
-                                          color: p.onSurface),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              SizedBox(width: space(3)),
-                              Container(
-                                padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
-                                decoration:
-                                    BoxDecoration(color: p['error-container'], borderRadius: BorderRadius.circular(999)),
-                                child: Text('پرداختی',
-                                    style: TextStyle(fontFamily: kFontFamily, fontSize: 11, height: 16 / 11, color: p.error)),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: space(3.5)),
-                          LoanProgressBar(percent: summary.percent, height: 8),
-                          SizedBox(height: space(1.5)),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${summary.paidCount} از ${summary.totalCount} قسط پرداخت شده - ${summary.remainingCount} قسط مانده',
-                                  style: muted,
-                                ),
-                              ),
-                              SizedBox(width: space(2)),
-                              Text('${summary.percent}٪',
-                                  style: muted.copyWith(fontWeight: FontWeight.w700, color: p['on-success-container'])),
-                            ],
-                          ),
-                          SizedBox(height: space(3.5)),
-                          Row(children: [
-                            kv('کل بازپرداخت', formatNumberWithCommas(jsNum(inMain(summary.totalAmount))), key: 'loan-detail-total'),
-                            SizedBox(width: space(2)),
-                            kv(getInstallmentLabel(loan), formatNumberWithCommas(jsNum(inMain(loan['amount']))),
-                                key: 'loan-detail-installment'),
-                          ]),
-                          SizedBox(height: space(2)),
-                          Row(children: [
-                            kv('پرداخت‌شده', formatNumberWithCommas(jsNum(inMain(summary.paidAmount))),
-                                color: p['on-success-container'], key: 'loan-detail-paid'),
-                            SizedBox(width: space(2)),
-                            kv('باقیمانده', formatNumberWithCommas(jsNum(inMain(summary.remainingAmount))),
-                                color: p.error, key: 'loan-detail-left'),
-                          ]),
-                          if (jsTruthy(loan['description'])) ...[
-                            SizedBox(height: space(3.5)),
-                            Text('${loan['description']}', style: muted),
-                          ],
-                        ],
-                      ),
-                    ),
-                    if (summary.installments.isNotEmpty) ...[
-                      SizedBox(height: space(3)),
-                      Container(
-                        padding: EdgeInsets.symmetric(vertical: space(4)),
-                        decoration: card(),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.symmetric(horizontal: space(4)),
-                              child: Text('خط زمانی اقساط',
-                                  style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
-                            ),
-                            SizedBox(height: space(3)),
-                            // scrolls sideways under the card's padding, edge to edge
-                            LoanTimeline(
-                              installments: summary.installments,
-                              padding: EdgeInsets.symmetric(horizontal: space(4)),
-                              onSelect: _openInstallment,
-                            ),
-                          ],
+                    Row(
+                      children: [
+                        Container(
+                          width: 48,
+                          height: 48,
+                          alignment: Alignment.center,
+                          decoration:
+                              BoxDecoration(shape: BoxShape.circle, color: loanColor.withValues(alpha: 0.12)),
+                          child: BaseIcon(jsTruthy(loan['icon']) ? '${loan['icon']}' : 'miscellaneous',
+                              size: 24, color: loanColor),
                         ),
-                      ),
-                    ],
-                    // a paid-off loan has nothing left to remind of
-                    if (summary.remainingCount > 0) ...[
-                      SizedBox(height: space(3)),
-                      RemindersCard(
-                        target: {'type': 'loan', 'id': loan['id']},
-                        subtitle: getLoanReminderSubtitle(loan),
-                        hint: 'هر یادآور برای همه قسط‌های پرداخت‌نشده تکرار می‌شود.',
-                        dueNoun: 'هر قسط',
-                      ),
-                    ],
-                    SizedBox(height: space(3) + space(2)),
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: space(1)),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text('اقساط', style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
-                          if (hiddenEarlierCount > 0)
-                            GestureDetector(
-                              key: const ValueKey('loan-detail-earlier'),
-                              onTap: () => setState(() => _showAllEarlier = true),
-                              child: Text('نمایش $hiddenEarlierCount قسط پرداخت‌شده قبلی',
-                                  style: PoolatoTypography.bodySmall
-                                      .copyWith(fontWeight: FontWeight.w500, color: p['on-primary-container'])),
-                            ),
-                        ],
-                      ),
+                        SizedBox(width: space(3)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(jsTruthy(counterpartyName) ? 'مانده · $counterpartyName' : 'مانده', style: muted),
+                              Text.rich(
+                                TextSpan(children: [
+                                  TextSpan(text: formatNumberWithCommas(jsNum(inMain(summary.remainingAmount)))),
+                                  TextSpan(
+                                    text: ' $shownCurrency',
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                  ),
+                                ]),
+                                key: const ValueKey('loan-detail-remaining'),
+                                style: TextStyle(
+                                    fontFamily: kFontFamily,
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    height: 32 / 22,
+                                    color: p.onSurface),
+                              ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(width: space(3)),
+                        Container(
+                          padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 8),
+                          decoration:
+                              BoxDecoration(color: p['error-container'], borderRadius: BorderRadius.circular(999)),
+                          child: Text('پرداختی',
+                              style: TextStyle(fontFamily: kFontFamily, fontSize: 11, height: 16 / 11, color: p.error)),
+                        ),
+                      ],
                     ),
-                    SizedBox(height: space(3)),
-                    for (var i = 0; i < visible.length; i++) ...[
-                      if (i > 0) SizedBox(height: space(2)),
-                      _installmentItem(p, visible[i], inMain),
-                    ],
-                    if (hiddenLaterCount > 0)
-                      GestureDetector(
-                        key: const ValueKey('loan-detail-more'),
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () => setState(() => _laterLimit += _pageSize),
-                        child: Padding(
-                          padding: EdgeInsets.all(space(2.5)),
+                    SizedBox(height: space(3.5)),
+                    LoanProgressBar(percent: summary.percent, height: 8),
+                    SizedBox(height: space(1.5)),
+                    Row(
+                      children: [
+                        Expanded(
                           child: Text(
-                            'نمایش ${hiddenLaterCount < _pageSize ? hiddenLaterCount : _pageSize} قسط بعدی',
-                            textAlign: TextAlign.center,
-                            style: PoolatoTypography.bodyMedium
-                                .copyWith(fontWeight: FontWeight.w500, color: p['on-primary-container']),
+                            '${summary.paidCount} از ${summary.totalCount} قسط پرداخت شده - ${summary.remainingCount} قسط مانده',
+                            style: muted,
                           ),
                         ),
+                        SizedBox(width: space(2)),
+                        Text('${summary.percent}٪',
+                            style: muted.copyWith(fontWeight: FontWeight.w700, color: p['on-success-container'])),
+                      ],
+                    ),
+                    SizedBox(height: space(3.5)),
+                    Row(children: [
+                      kv('کل بازپرداخت', formatNumberWithCommas(jsNum(inMain(summary.totalAmount))), key: 'loan-detail-total'),
+                      SizedBox(width: space(2)),
+                      kv(getInstallmentLabel(loan), formatNumberWithCommas(jsNum(inMain(loan['amount']))),
+                          key: 'loan-detail-installment'),
+                    ]),
+                    SizedBox(height: space(2)),
+                    Row(children: [
+                      kv('پرداخت‌شده', formatNumberWithCommas(jsNum(inMain(summary.paidAmount))),
+                          color: p['on-success-container'], key: 'loan-detail-paid'),
+                      SizedBox(width: space(2)),
+                      kv('باقیمانده', formatNumberWithCommas(jsNum(inMain(summary.remainingAmount))),
+                          color: p.error, key: 'loan-detail-left'),
+                    ]),
+                    if (jsTruthy(loan['description'])) ...[
+                      SizedBox(height: space(3.5)),
+                      Text('${loan['description']}', style: muted),
+                    ],
+                  ],
+                ),
+              ),
+              if (summary.installments.isNotEmpty) ...[
+                SizedBox(height: space(3)),
+                Container(
+                  padding: EdgeInsets.symmetric(vertical: space(4)),
+                  decoration: card(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: space(4)),
+                        child: Text('خط زمانی اقساط',
+                            style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
+                      ),
+                      SizedBox(height: space(3)),
+                      // scrolls sideways under the card's padding, edge to edge
+                      LoanTimeline(
+                        installments: summary.installments,
+                        padding: EdgeInsets.symmetric(horizontal: space(4)),
+                        onSelect: _openInstallment,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              // a paid-off loan has nothing left to remind of
+              if (summary.remainingCount > 0) ...[
+                SizedBox(height: space(3)),
+                RemindersCard(
+                  target: {'type': 'loan', 'id': loan['id']},
+                  subtitle: getLoanReminderSubtitle(loan),
+                  hint: 'هر یادآور برای همه قسط‌های پرداخت‌نشده تکرار می‌شود.',
+                  dueNoun: 'هر قسط',
+                ),
+              ],
+              SizedBox(height: space(3) + space(2)),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: space(1)),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('اقساط', style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
+                    if (hiddenEarlierCount > 0)
+                      GestureDetector(
+                        key: const ValueKey('loan-detail-earlier'),
+                        onTap: () => setState(() => _showAllEarlier = true),
+                        child: Text('نمایش $hiddenEarlierCount قسط پرداخت‌شده قبلی',
+                            style: PoolatoTypography.bodySmall
+                                .copyWith(fontWeight: FontWeight.w500, color: p['on-primary-container'])),
                       ),
                   ],
                 ),
               ),
-            ),
+              SizedBox(height: space(3)),
+              for (var i = 0; i < visible.length; i++) ...[
+                if (i > 0) SizedBox(height: space(2)),
+                _installmentItem(p, visible[i], inMain),
+              ],
+              if (hiddenLaterCount > 0)
+                GestureDetector(
+                  key: const ValueKey('loan-detail-more'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _laterLimit += _pageSize),
+                  child: Padding(
+                    padding: EdgeInsets.all(space(2.5)),
+                    child: Text(
+                      'نمایش ${hiddenLaterCount < _pageSize ? hiddenLaterCount : _pageSize} قسط بعدی',
+                      textAlign: TextAlign.center,
+                      style: PoolatoTypography.bodyMedium
+                          .copyWith(fontWeight: FontWeight.w500, color: p['on-primary-container']),
+                    ),
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

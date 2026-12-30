@@ -11,6 +11,7 @@ import '../../../components/view_component/reminder/reminder_widgets.dart';
 import '../../../index_db/checks.dart';
 import '../../../index_db/loans.dart';
 import '../../../index_db/simple_stores.dart' show idbGetContacts, idbGetNotes;
+import '../../../layout/page_layout.dart';
 import '../../../stores/reminder/reminder_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
@@ -72,28 +73,21 @@ class _RemindersViewState extends ConsumerState<RemindersView> {
       ],
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'همه یادآورها', returnPath: '/tools/settings'),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                  child: ListView.separated(
-                    padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)),
-                    itemCount: children.length,
-                    separatorBuilder: (_, _) => SizedBox(height: space(2)),
-                    itemBuilder: (_, i) => children[i],
-                  ),
-                ),
-              ),
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'همه یادآورها', returnPath: '/tools/settings'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: ListView.separated(
+              padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)) + insets,
+              itemCount: children.length,
+              separatorBuilder: (_, _) => SizedBox(height: space(2)),
+              itemBuilder: (_, i) => children[i],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

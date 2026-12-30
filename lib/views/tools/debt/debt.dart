@@ -19,6 +19,7 @@ import '../../../components/common/base/base_tab_switcher.dart';
 import '../../../components/general/options.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/debt_sort.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/contacts/contacts_notifier.dart';
 import '../../../stores/debt/debt_notifier.dart';
@@ -264,82 +265,69 @@ class _DebtViewState extends ConsumerState<DebtView> with SingleTickerProviderSt
       const OptionItem(key: 'export', text: 'خروجی گرفتن', icon: 'export'),
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'بدهی و طلب',
-            returnPath: '/tools',
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'بدهی و طلب',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('debt-header-add'),
+              icon: 'add',
+              label: 'افزودن بدهی یا طلب',
+              onPressed: () => showAddDebts(context),
+            ),
+            SizedBox(width: space(3)),
+            Options(
+              options: menuOptions,
+              onOptionClick: _handleMenuAction,
+            ),
+          ],
+        ),
+      ),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: AnimatedBuilder(
+            animation: _flip,
+            builder: (context, _) => ListView(
+              padding: EdgeInsets.all(space(4)) + insets,
               children: [
-                BaseHeaderButton(
-                  key: const ValueKey('debt-header-add'),
-                  icon: 'add',
-                  label: 'افزودن بدهی یا طلب',
-                  onPressed: () => showAddDebts(context),
+                if (allCount > 0) ...[
+                  _summary(p, summarySides, hasForeignBalance, netTotal, mainCurrencyName),
+                  SizedBox(height: space(3)),
+                ],
+                BaseTabSwitcher(
+                  key: const ValueKey('debt-tabs'),
+                  tabs: tabs,
+                  value: _filterType,
+                  // like the loans, checks and notes pages' tabs
+                  backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
+                  onChanged: (tab) => _animateReorder(() => setState(() => _filterType = tab)),
                 ),
-                SizedBox(width: space(3)),
-                // matches the round header buttons
-                Options(
-                  size: 40,
-                  iconSize: 20,
-                  triggerColor: p.surfaceContainer,
-                  iconColor: p.onSurface,
-                  hasShadow: true,
-                  options: menuOptions,
-                  onOptionClick: _handleMenuAction,
-                ),
+                for (final key in ['open', 'settled'])
+                  if (sections[key]!.isNotEmpty) ...[
+                    SizedBox(height: space(3)),
+                    _sectionHeader(p, key, sections[key]!.length),
+                    // each section is its own list: a person can't be
+                    // dragged between settled and unsettled
+                    if (key != 'settled' || _showSettled) ...[
+                      SizedBox(height: space(3)),
+                      _list(p, model, sections, key, isReorderActive),
+                    ],
+                  ],
+                if (filtered.isEmpty)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(space(12), space(3), space(12), 0),
+                    child: Text('هنوز هیچ بدهی یا طلبی اضافه نکردی!',
+                        textAlign: TextAlign.center,
+                        style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
+                  ),
               ],
             ),
           ),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: AnimatedBuilder(
-                  animation: _flip,
-                  builder: (context, _) => ListView(
-                    padding: EdgeInsets.all(space(4)),
-                    children: [
-                      if (allCount > 0) ...[
-                        _summary(p, summarySides, hasForeignBalance, netTotal, mainCurrencyName),
-                        SizedBox(height: space(3)),
-                      ],
-                      BaseTabSwitcher(
-                        key: const ValueKey('debt-tabs'),
-                        tabs: tabs,
-                        value: _filterType,
-                        // like the loans, checks and notes pages' tabs
-                        backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
-                        onChanged: (tab) => _animateReorder(() => setState(() => _filterType = tab)),
-                      ),
-                      for (final key in ['open', 'settled'])
-                        if (sections[key]!.isNotEmpty) ...[
-                          SizedBox(height: space(3)),
-                          _sectionHeader(p, key, sections[key]!.length),
-                          // each section is its own list: a person can't be
-                          // dragged between settled and unsettled
-                          if (key != 'settled' || _showSettled) ...[
-                            SizedBox(height: space(3)),
-                            _list(p, model, sections, key, isReorderActive),
-                          ],
-                        ],
-                      if (filtered.isEmpty)
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(space(12), space(3), space(12), 0),
-                          child: Text('هنوز هیچ بدهی یا طلبی اضافه نکردی!',
-                              textAlign: TextAlign.center,
-                              style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

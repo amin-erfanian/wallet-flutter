@@ -13,6 +13,7 @@ class RouteNames {
   static const dashboardSettings = 'dashboard-settings';
   static const quickAccessSettings = 'quick-access-settings';
   static const transactions = 'transactions';
+  static const transactionsCategory = 'transactions-category';
   static const txMessagesList = 'tx-messages-list';
   static const budget = 'budget';
   static const budgetDetail = 'budget-detail';

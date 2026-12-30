@@ -10,6 +10,7 @@ import '../../../components/common/base/base_expansion.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/common/base/base_toggle.dart';
 import '../../../components/common/passcode_entry.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/application/application_notifier.dart';
 import '../../../stores/user/user_notifier.dart';
@@ -97,70 +98,66 @@ class _PasscodeViewState extends ConsumerState<PasscodeView> {
           ),
         );
 
-    return Column(
-      children: [
-        const BaseReturnHeader(title: 'رمز ورود', returnPath: '/tools'),
-        Expanded(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kMaxWidth),
-              child: ListView(
-                padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(8)),
-                children: [
-                  Text('تعیین رمز عبور', style: PoolatoTypography.labelMedium.copyWith(color: p.textOnMain10)),
-                  SizedBox(height: space(2)),
-                  Text(
-                    'با تعیین رمز عبور از اطلاعات خودتون محافظت کنید. فقط شما می‌تونین با وارد کردن رمز وارد برنامه پولاتو شده و به اطلاعاتتون دسترسی پیدا کنین.',
-                    style: PoolatoTypography.bodySmall.copyWith(color: p.textOnMain30),
-                  ),
-                  SizedBox(height: space(5)),
-                  Container(
-                    padding: EdgeInsets.all(space(4)),
-                    decoration: BoxDecoration(
-                      color: p.surfaceContainer,
-                      borderRadius: BorderRadius.circular(space(4)),
-                      boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
-                    ),
-                    child: BaseExpansion(
-                      expanded: enabled,
-                      defaultExpansion: false,
-                      header: Padding(
-                        padding: EdgeInsets.symmetric(vertical: space(3), horizontal: space(1)),
-                        child: Row(
-                          children: [
-                            Expanded(child: Text('فعال سازی رمز عبور', style: textStyle)),
-                            BaseToggle(
-                              checked: enabled,
-                              onChanged: (_) => _handleSetPasscode(enabled),
-                            ),
-                          ],
-                        ),
-                      ),
-                      contentBelow: Column(
-                        children: [
-                          row(
-                            Text('تغییر رمز عبور', style: textStyle),
-                            Text('****', style: textStyle.copyWith(color: p.textOnMain30)),
-                            onTap: () => _requireVerification('change'),
-                          ),
-                          if (isBiometricSupported)
-                            row(
-                              Text('رمز ورود بیومتریک', style: textStyle),
-                              BaseToggle(
-                                checked: userState.biometricEnabled,
-                                onChanged: (_) => _handleSetBiometric(),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'رمز ورود', returnPath: '/tools'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ListView(
+            padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(8)) + insets,
+            children: [
+              Text('تعیین رمز عبور', style: PoolatoTypography.labelMedium.copyWith(color: p.textOnMain10)),
+              SizedBox(height: space(2)),
+              Text(
+                'با تعیین رمز عبور از اطلاعات خودتون محافظت کنید. فقط شما می‌تونین با وارد کردن رمز وارد برنامه پولاتو شده و به اطلاعاتتون دسترسی پیدا کنین.',
+                style: PoolatoTypography.bodySmall.copyWith(color: p.textOnMain30),
               ),
-            ),
+              SizedBox(height: space(5)),
+              Container(
+                padding: EdgeInsets.all(space(4)),
+                decoration: BoxDecoration(
+                  color: p.surfaceContainer,
+                  borderRadius: BorderRadius.circular(space(4)),
+                  boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
+                ),
+                child: BaseExpansion(
+                  expanded: enabled,
+                  defaultExpansion: false,
+                  header: Padding(
+                    padding: EdgeInsets.symmetric(vertical: space(3), horizontal: space(1)),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text('فعال سازی رمز عبور', style: textStyle)),
+                        BaseToggle(
+                          checked: enabled,
+                          onChanged: (_) => _handleSetPasscode(enabled),
+                        ),
+                      ],
+                    ),
+                  ),
+                  contentBelow: Column(
+                    children: [
+                      row(
+                        Text('تغییر رمز عبور', style: textStyle),
+                        Text('****', style: textStyle.copyWith(color: p.textOnMain30)),
+                        onTap: () => _requireVerification('change'),
+                      ),
+                      if (isBiometricSupported)
+                        row(
+                          Text('رمز ورود بیومتریک', style: textStyle),
+                          BaseToggle(
+                            checked: userState.biometricEnabled,
+                            onChanged: (_) => _handleSetBiometric(),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-      ],
+      ),
     );
   }
 }

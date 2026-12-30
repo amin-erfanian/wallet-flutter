@@ -13,6 +13,7 @@ import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/date_picker.dart';
 import '../../../constants/jalaali_data.dart';
+import '../../../layout/page_layout.dart';
 import '../../../plugins/toast/toast.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/user/user_notifier.dart';
@@ -111,120 +112,113 @@ class _EditProfileViewState extends ConsumerState<EditProfileView> {
     final user = ref.watch(userProvider);
     final changed = _isChanged(user.profile);
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'ویرایش پروفایل', returnPath: '/tools/account'),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                  child: CustomScrollView(
-                    slivers: [
-                      // flex: 1 0 auto, the button at the bottom (margin-top: auto)
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
-                                padding: EdgeInsets.only(bottom: space(1)),
-                                child: Center(
-                                  child: AccountAvatar(
-                                    firstName: _orEmpty(_draft['firstName']),
-                                    lastName: _orEmpty(_draft['lastName']),
-                                    size: 88,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(height: space(4)),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Expanded(
-                                    child: AccountField(
-                                      label: 'نام',
-                                      child: AccountInput(
-                                        fieldKey: const ValueKey('edit-profile-first-name'),
-                                        controller: _firstName,
-                                        autofillHints: const [AutofillHints.givenName],
-                                        onChanged: (v) => _set('firstName', v),
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: space(3)),
-                                  Expanded(
-                                    child: AccountField(
-                                      label: 'نام خانوادگی',
-                                      child: AccountInput(
-                                        fieldKey: const ValueKey('edit-profile-last-name'),
-                                        controller: _lastName,
-                                        autofillHints: const [AutofillHints.familyName],
-                                        onChanged: (v) => _set('lastName', v),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: space(4)),
-                              AccountField(
-                                label: 'شماره همراه',
-                                child: AccountInput(
-                                  locked: true,
-                                  prepend: BaseIcon('lock', size: 16, color: p.onSurfaceVariant),
-                                  child: Align(
-                                    alignment: AlignmentDirectional.centerStart,
-                                    child: Text(
-                                      user.isLoggedIn ? (user.get<String>('phone') ?? '') : 'وارد حساب کاربری نشده‌اید',
-                                      textDirection: user.isLoggedIn ? TextDirection.ltr : null,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(height: space(4)),
-                              AccountField(
-                                label: 'تاریخ تولد',
-                                child: GestureDetector(
-                                  key: const ValueKey('edit-profile-birthdate'),
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: _pickBirthdate,
-                                  child: AccountInput(
-                                    prepend: BaseIcon('calendar.outline', size: 20, color: p.onSurface),
-                                    append: BaseIcon('alt-arrow-down.outline', size: 20, color: p.onSurface),
-                                    child: Align(
-                                      alignment: AlignmentDirectional.centerStart,
-                                      child: Text(birthdateText(_orEmpty(_draft['birthdate']))),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(height: space(4)),
-                              AccountField(label: 'جنسیت', child: _genders(p)),
-                              SizedBox(height: space(4)),
-                              const Spacer(),
-                              BaseButton(
-                                key: const ValueKey('edit-profile-save'),
-                                isBlock: true,
-                                disabled: !changed,
-                                onPressed: _save,
-                                child: const Text('ذخیره تغییرات'),
-                              ),
-                            ],
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'ویرایش پروفایل', returnPath: '/tools/account'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: CustomScrollView(
+              slivers: [
+                // flex: 1 0 auto, the button at the bottom (margin-top: auto)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)) + insets,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.only(bottom: space(1)),
+                          child: Center(
+                            child: AccountAvatar(
+                              firstName: _orEmpty(_draft['firstName']),
+                              lastName: _orEmpty(_draft['lastName']),
+                              size: 88,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                        SizedBox(height: space(4)),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: AccountField(
+                                label: 'نام',
+                                child: AccountInput(
+                                  fieldKey: const ValueKey('edit-profile-first-name'),
+                                  controller: _firstName,
+                                  autofillHints: const [AutofillHints.givenName],
+                                  onChanged: (v) => _set('firstName', v),
+                                ),
+                              ),
+                            ),
+                            SizedBox(width: space(3)),
+                            Expanded(
+                              child: AccountField(
+                                label: 'نام خانوادگی',
+                                child: AccountInput(
+                                  fieldKey: const ValueKey('edit-profile-last-name'),
+                                  controller: _lastName,
+                                  autofillHints: const [AutofillHints.familyName],
+                                  onChanged: (v) => _set('lastName', v),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        SizedBox(height: space(4)),
+                        AccountField(
+                          label: 'شماره همراه',
+                          child: AccountInput(
+                            locked: true,
+                            prepend: BaseIcon('lock', size: 16, color: p.onSurfaceVariant),
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text(
+                                user.isLoggedIn ? (user.get<String>('phone') ?? '') : 'وارد حساب کاربری نشده‌اید',
+                                textDirection: user.isLoggedIn ? TextDirection.ltr : null,
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: space(4)),
+                        AccountField(
+                          label: 'تاریخ تولد',
+                          child: GestureDetector(
+                            key: const ValueKey('edit-profile-birthdate'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: _pickBirthdate,
+                            child: AccountInput(
+                              prepend: BaseIcon('calendar.outline', size: 20, color: p.onSurface),
+                              append: BaseIcon('alt-arrow-down.outline', size: 20, color: p.onSurface),
+                              child: Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: Text(birthdateText(_orEmpty(_draft['birthdate']))),
+                              ),
+                            ),
+                          ),
+                        ),
+                        SizedBox(height: space(4)),
+                        AccountField(label: 'جنسیت', child: _genders(p)),
+                        SizedBox(height: space(4)),
+                        const Spacer(),
+                        BaseButton(
+                          key: const ValueKey('edit-profile-save'),
+                          isBlock: true,
+                          disabled: !changed,
+                          onPressed: _save,
+                          child: const Text('ذخیره تغییرات'),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

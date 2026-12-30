@@ -20,6 +20,7 @@ import '../../../components/general/options.dart';
 import '../../../composables/use_goal_savings.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/goal_sort.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/goal/goal_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -173,124 +174,111 @@ class _GoalsViewState extends ConsumerState<GoalsView> with SingleTickerProvider
       ]),
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'اهداف مالی من',
-            returnPath: '/tools',
-            // matches the round header buttons
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BaseHeaderButton(icon: 'add', label: 'افزودن هدف', onPressed: () => showAddGoal(context)),
-                SizedBox(width: space(3)),
-                Options(
-                  size: 40,
-                  iconSize: 20,
-                  triggerColor: p.surfaceContainer,
-                  iconColor: p.onSurface,
-                  hasShadow: true,
-                  options: menuOptions,
-                  onOptionClick: _handleMenuAction,
-                ),
-              ],
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'اهداف مالی من',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseHeaderButton(icon: 'add', label: 'افزودن هدف', onPressed: () => showAddGoal(context)),
+            SizedBox(width: space(3)),
+            Options(
+              options: menuOptions,
+              onOptionClick: _handleMenuAction,
             ),
-          ),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), 0),
-                      sliver: SliverToBoxAdapter(
-                        child: _summary(p, totalSaved, mainCurrency.mainCurrency?['name'], activeGoals.length, averageProgress),
-                      ),
-                    ),
-                    if (reachedGoals.isNotEmpty)
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
-                        sliver: SliverToBoxAdapter(
-                          child: _section(
-                            p,
-                            'فعال',
-                            activeGoals.length,
-                            trailing: GestureDetector(
-                              key: const ValueKey('goals-toggle-reached'),
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () => setState(() => _showReached = !_showReached),
-                              child: Text(
-                                '${_showReached ? 'پنهان کردن محقق‌شده‌ها' : 'نمایش محقق‌شده‌ها'} (${reachedGoals.length})',
-                                style: PoolatoTypography.bodySmall
-                                    .copyWith(fontWeight: FontWeight.w500, color: p['on-primary-container']),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    if (activeGoals.isEmpty)
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
-                        sliver: SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(4)),
-                            child: Text(
-                              reachedGoals.isEmpty
-                                  ? 'هنوز هدفی ثبت نکرده‌اید. با «هدف جدید» اولین هدف پس‌اندازتان را بسازید.'
-                                  : 'همه‌ی هدف‌هایتان محقق شده‌اند.',
-                              textAlign: TextAlign.center,
-                              style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant),
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(space(4), reachedGoals.isEmpty ? space(5) : space(3), space(4), 0),
-                        sliver: SliverToBoxAdapter(
-                          child: _cards(goalList, isReorderActive),
-                        ),
-                      ),
-                    if (_showReached && reachedGoals.isNotEmpty)
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
-                        sliver: SliverToBoxAdapter(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _section(p, 'محقق‌شده', reachedGoals.length),
-                              SizedBox(height: space(3)),
-                              _cards(reachedGoals, isReorderActive),
-                            ],
-                          ),
-                        ),
-                      ),
-                    // at the end of the page, or the bottom of the screen with few goals
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Align(
-                        alignment: Alignment.bottomCenter,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(space(4), space(5) + space(4), space(4), space(10)),
-                          child: BaseButton(
-                            key: const ValueKey('goal-add'),
-                            prependIcon: 'add',
-                            isBlock: true,
-                            onPressed: () => showAddGoal(context),
-                            child: const Text('هدف جدید'),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+          ],
+        ),
+      ),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(space(4), space(2) + insets.top, space(4), 0),
+                sliver: SliverToBoxAdapter(
+                  child: _summary(p, totalSaved, mainCurrency.mainCurrency?['name'], activeGoals.length, averageProgress),
                 ),
               ),
-            ),
+              if (reachedGoals.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
+                  sliver: SliverToBoxAdapter(
+                    child: _section(
+                      p,
+                      'فعال',
+                      activeGoals.length,
+                      trailing: GestureDetector(
+                        key: const ValueKey('goals-toggle-reached'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => setState(() => _showReached = !_showReached),
+                        child: Text(
+                          '${_showReached ? 'پنهان کردن محقق‌شده‌ها' : 'نمایش محقق‌شده‌ها'} (${reachedGoals.length})',
+                          style: PoolatoTypography.bodySmall
+                              .copyWith(fontWeight: FontWeight.w500, color: p['on-primary-container']),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (activeGoals.isEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(vertical: space(6), horizontal: space(4)),
+                      child: Text(
+                        reachedGoals.isEmpty
+                            ? 'هنوز هدفی ثبت نکرده‌اید. با «هدف جدید» اولین هدف پس‌اندازتان را بسازید.'
+                            : 'همه‌ی هدف‌هایتان محقق شده‌اند.',
+                        textAlign: TextAlign.center,
+                        style: PoolatoTypography.vBodySmall.copyWith(color: p.onSurfaceVariant),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(space(4), reachedGoals.isEmpty ? space(5) : space(3), space(4), 0),
+                  sliver: SliverToBoxAdapter(
+                    child: _cards(goalList, isReorderActive),
+                  ),
+                ),
+              if (_showReached && reachedGoals.isNotEmpty)
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(space(4), space(5), space(4), 0),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _section(p, 'محقق‌شده', reachedGoals.length),
+                        SizedBox(height: space(3)),
+                        _cards(reachedGoals, isReorderActive),
+                      ],
+                    ),
+                  ),
+                ),
+              // at the end of the page, or the bottom of the screen with few goals
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Align(
+                  alignment: Alignment.bottomCenter,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(space(4), space(5) + space(4), space(4), space(10) + insets.bottom),
+                    child: BaseButton(
+                      key: const ValueKey('goal-add'),
+                      prependIcon: 'add',
+                      isBlock: true,
+                      onPressed: () => showAddGoal(context),
+                      child: const Text('هدف جدید'),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

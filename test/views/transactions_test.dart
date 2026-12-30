@@ -296,6 +296,18 @@ void main() {
     expect(find.byKey(const ValueKey('stat-category-خوراک')), findsOneWidget);
     expect(find.byKey(const ValueKey('chart-data')), findsOneWidget);
 
+    // the select opens under its field and switches the chart to the income
+    final select = find.byKey(const ValueKey('category-chart-type'));
+    await tester.tap(select);
+    await tester.pumpAndSettle();
+    final option = find.text('درآمدها');
+    expect(tester.getCenter(option).dx, closeTo(tester.getCenter(select).dx, 60));
+    expect(tester.getTopLeft(option).dy, greaterThanOrEqualTo(tester.getBottomLeft(select).dy));
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('stat-category-حقوق')), findsOneWidget);
+    expect(find.byKey(const ValueKey('stat-category-خوراک')), findsNothing);
+
     await tester.tap(find.byKey(const ValueKey('display-list')));
     await tester.pumpAndSettle();
     expect(find.text('ناهار'), findsOneWidget);

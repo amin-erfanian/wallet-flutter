@@ -1,7 +1,6 @@
 // Port of components/view-component/dashboard/widgets/most-spent-categories.vue:
 // the head categories with the most expense in the last 30 days (3). Tapping
-// one slides in its transactions; the title there opens the subcategories
-// sheet to narrow them to one sub category.
+// one opens its page with its transactions of the same 30 days.
 // Vue quirks kept: a category's expense adds amounts of every currency, shown
 // with its first transaction's currency.
 import 'package:flutter/material.dart';
@@ -17,10 +16,9 @@ import '../../../../utilities/get_formatted_date.dart';
 import '../../../../utilities/jalaali_calculations.dart';
 import '../../../../utilities/js_array.dart';
 import '../../../../utilities/js_values.dart';
-import '../../../../utilities/transaction_balance_utilities.dart';
+import '../../../../views/transactions/category_view.dart' show openCategoryTransactions;
 import '../../../common/base/base_icon.dart';
-import '../../../shared/titled_transaction_list.dart';
-import '../../transactions/subcategories_bottom_sheet.dart';
+import '../../../shared/titled_transaction_list.dart' show paletteColor;
 import 'widget_card.dart';
 
 /// A head category with its expense transactions of the period.
@@ -99,11 +97,12 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
     final today = getCurrentJalaaliDateTime();
+    final from = getPreviousMonthJalaali(today) ?? today;
     final categoryState = ref.watch(categoryProvider);
     final grouped = groupExpensesByHeadCategory(
       ref.watch(sortedTransactionListProvider),
       categoryState.categoryMap,
-      from: getPreviousMonthJalaali(today) ?? today,
+      from: from,
       to: today,
       main: ref.watch(mainCurrencyProvider),
     );
@@ -140,7 +139,13 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
                   GestureDetector(
                     key: ValueKey('most-spent-${limited[i].category['id']}'),
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => _showCategoryTransactions(context, ref, limited[i]),
+                    onTap: () => openCategoryTransactions(
+                      context,
+                      limited[i].category['id'],
+                      type: 'expense',
+                      from: from,
+                      to: today,
+                    ),
                     child: Container(
                       padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(3)),
                       decoration: BoxDecoration(
@@ -177,160 +182,6 @@ class MostSpentCategoriesWidget extends ConsumerWidget {
                   ),
               ],
             ),
-    );
-  }
-
-  void _showCategoryTransactions(BuildContext context, WidgetRef ref, SpentCategory spent) {
-    final tree = ref.read(categoryProvider).allCategoriesTree;
-    Rec? head;
-    for (final c in tree) {
-      if (c['id'] == spent.category['id']) head = c;
-    }
-    Navigator.of(context).push(PageRouteBuilder<void>(
-      transitionDuration: const Duration(milliseconds: 400),
-      reverseTransitionDuration: const Duration(milliseconds: 400),
-      pageBuilder: (_, _, _) => CategoryTransactionsPage(
-        headCategory: head ?? spent.category,
-        transactions: spent.transactions,
-      ),
-      transitionsBuilder: (_, animation, _, child) => SlideTransition(
-        position: Tween(begin: const Offset(1, 0), end: Offset.zero)
-            .animate(CurvedAnimation(parent: animation, curve: const Cubic(0.54, 0.35, 0.29, 0.99))),
-        child: child,
-      ),
-    ));
-  }
-}
-
-/// The head category's transactions of the period, or one sub category's
-/// (picked in the subcategories sheet from the title). Used by the most-spent
-/// widget and the transactions page's statistics.
-class CategoryTransactionsPage extends ConsumerStatefulWidget {
-  const CategoryTransactionsPage({
-    super.key,
-    required this.headCategory,
-    required this.transactions,
-    this.periodText = '30 روز گذشته',
-    this.canOpenSubCategories = true,
-    this.totalTextOf,
-  });
-
-  final Rec headCategory;
-
-  /// the head category's transactions
-  final List<Rec> transactions;
-
-  /// the period under the total (the transactions page: the filter's dates)
-  final String periodText;
-
-  final bool canOpenSubCategories;
-
-  /// The total line for the shown category and its transactions; the most
-  /// spent widget's (کل هزینه in the transactions' currency) by default.
-  final String Function(Rec showingCategory, List<Rec> transactions)? totalTextOf;
-
-  @override
-  ConsumerState<CategoryTransactionsPage> createState() => _CategoryTransactionsPageState();
-}
-
-class _CategoryTransactionsPageState extends ConsumerState<CategoryTransactionsPage> {
-  late Rec _showingCategory = widget.headCategory;
-
-  bool get _isSub => _showingCategory['parentId'] != null && _showingCategory['parentId'] != '';
-
-  // a contact is what a transfer category has instead of subcategories
-  static bool _isInSubCategory(Rec t, Object? subId) {
-    final sub = t['type'] == 'transfer' ? getTransferContact(t) : t['category'] as Map?;
-    return sub?['id'] == subId;
-  }
-
-  List<Rec> get _showingTransactions => _isSub
-      ? [for (final t in widget.transactions) if (_isInSubCategory(t, _showingCategory['id'])) t]
-      : widget.transactions;
-
-  String get _categoryTotalExpense {
-    if (widget.totalTextOf != null) return widget.totalTextOf!(_showingCategory, _showingTransactions);
-    final shown = _ShownUnits(ref.watch(mainCurrencyProvider));
-    Object? currency;
-    num sum = 0;
-    for (final t in _showingTransactions) {
-      currency = shown.unitOf(t);
-      sum += shown.amountOf(t);
-    }
-    if (_isSub && !(sum > 0)) return '';
-    return 'کل هزینه: ${formatNumberWithCommas(jsNum(jsRound(sum * 100) / 100))} $currency';
-  }
-
-  Future<void> _openSubCategories() async {
-    final picked = await showSubcategoriesBottomSheet(
-      context,
-      headCategory: widget.headCategory,
-      transactions: widget.transactions,
-    );
-    if (picked != null && mounted) setState(() => _showingCategory = picked);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    const white = Color(0xFFFFFFFF);
-    return Material(
-      child: TitledTransactionList(
-        transactions: _showingTransactions,
-        title: '${_showingCategory['name']}',
-        filter: '',
-        onClose: () => Navigator.of(context).pop(),
-        header: Container(
-          width: double.infinity,
-          padding: EdgeInsets.all(space(4)),
-          decoration: BoxDecoration(
-            color: p.primary,
-            boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    GestureDetector(
-                      key: const ValueKey('most-spent-subcategories'),
-                      onTap: widget.canOpenSubCategories ? _openSubCategories : null,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (widget.canOpenSubCategories) ...[
-                            const RotatedBox(quarterTurns: 1, child: BaseIcon('arrow-right', size: 18, color: white)),
-                            SizedBox(width: space(2)),
-                          ],
-                          Text('${_showingCategory['name']}', style: PoolatoTypography.bodyLarge.copyWith(color: white)),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: const BaseIcon('close-circle', size: 26, color: white),
-                    ),
-                  ],
-                ),
-                SizedBox(height: space(2)),
-                DefaultTextStyle(
-                  style: PoolatoTypography.caption.copyWith(color: const Color(0xFFEAEAEA)),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(_categoryTotalExpense, key: const ValueKey('most-spent-total')),
-                      Text(widget.periodText),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

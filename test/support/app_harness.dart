@@ -12,6 +12,7 @@ import 'package:poolato/app.dart';
 import 'package:poolato/constants/widgets.dart';
 import 'package:poolato/index_db/database_provider.dart';
 import 'package:poolato/index_db/index_db.dart';
+import 'package:poolato/layout/main_layout.dart';
 import 'package:poolato/modules/storage_manager/local_storage.dart';
 import 'package:poolato/stores/budget_filter/budget_filter_notifier.dart';
 import 'package:poolato/stores/budgets/budget_notifier.dart';
@@ -175,7 +176,7 @@ Future<void> endApp(WidgetTester tester, ProviderContainer container) async {
   container.dispose();
 }
 
-GoRouter routerOf(WidgetTester tester) => GoRouter.of(tester.element(find.text('ابزار').last));
+GoRouter routerOf(WidgetTester tester) => GoRouter.of(tester.element(find.byType(MainLayout)));
 
 Future<void> tapOn(WidgetTester tester, Finder finder) async {
   await tester.ensureVisible(finder);

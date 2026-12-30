@@ -14,6 +14,7 @@ import '../../../components/common/base/base_return_header.dart';
 import '../../../components/general/change_badge.dart';
 import '../../../components/general/confirmation_modal.dart';
 import '../../../composables/use_main_currency.dart';
+import '../../../layout/page_layout.dart';
 import '../../../modules/event_bus/event_bus.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/assets/assets_notifier.dart';
@@ -176,14 +177,13 @@ class _SingleAssetViewState extends ConsumerState<SingleAssetView> {
     );
     final needsPremiumAccess = !_isPremium && state.sortedAssets.length > 2 && !jsTruthy(asset['isActive']);
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
+    return PageLayout(
+      header: header,
+      builder: (context, insets) => Column(
         children: [
-          header,
           Expanded(
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(4)),
+              padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(4)) + EdgeInsets.only(top: insets.top),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: space(3),
@@ -224,7 +224,7 @@ class _SingleAssetViewState extends ConsumerState<SingleAssetView> {
           ),
           // pinned under the content
           Padding(
-            padding: EdgeInsets.fromLTRB(space(4), space(3), space(4), space(5)),
+            padding: EdgeInsets.fromLTRB(space(4), space(3), space(4), space(5) + insets.bottom),
             child: BaseButton(
               key: const ValueKey('asset-trade'),
               isBlock: true,

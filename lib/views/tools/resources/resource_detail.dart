@@ -14,6 +14,7 @@ import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/shared/titled_transaction_list.dart';
 import '../../../composables/use_main_currency.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/resource/resource_notifier.dart';
 import '../../../stores/transaction/transaction_notifier.dart';
@@ -105,62 +106,45 @@ class _ResourceDetailViewState extends ConsumerState<ResourceDetailView> {
 
     final title = jsTruthy(resource?['name']) ? '${resource!['name']}' : 'کیف پول';
 
-    return TitledTransactionList(
+    return PageLayout(
       key: ValueKey('resource-detail-$id'),
-      title: title,
-      filter: 'آخرین تراکنش‌ها',
-      transactions: transactions,
-      onClose: _goBack,
-      backgroundColor: p.surface,
-      contentPadding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(6)),
-      header: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kMaxWidth),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: space(2)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                BaseReturnHeader(
-                  title: title,
-                  onReturn: _goBack,
-                  titleStart: resource == null
-                      ? null
-                      : Container(
-                          width: 36,
-                          height: 36,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: p.icon('${resource['color']}'),
-                          ),
-                          child: BaseIcon('${resource['icon']}', size: 20, color: const Color(0xFFFAFAFA)),
-                        ),
-                  appendCorner: resource == null
-                      ? null
-                      : BaseHeaderButton(
-                          key: const ValueKey('resource-page-edit'),
-                          icon: 'edit',
-                          label: 'ویرایش کیف پول',
-                          onPressed: () => _openEdit(resource!),
-                        ),
+      header: BaseReturnHeader(
+        title: title,
+        onReturn: _goBack,
+        titleStart: resource == null
+            ? null
+            : Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: p.icon('${resource['color']}'),
                 ),
-                if (resource != null)
-                  _summary(p, resource, main, transactions)
-                else
-                  Padding(
-                    padding: EdgeInsets.symmetric(vertical: space(10), horizontal: space(4)),
-                    child: Text(
-                      'این کیف پول پیدا نشد.',
-                      textAlign: TextAlign.center,
-                      style: PoolatoTypography.bodyMedium.copyWith(color: p.onSurfaceVariant),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+                child: BaseIcon('${resource['icon']}', size: 20, color: const Color(0xFFFAFAFA)),
+              ),
+        appendCorner: resource == null
+            ? null
+            : BaseHeaderButton(
+                key: const ValueKey('resource-page-edit'),
+                icon: 'edit',
+                label: 'ویرایش کیف پول',
+                onPressed: () => _openEdit(resource!),
+              ),
+      ),
+      builder: (context, insets) => TitledTransactionList(
+        transactions: transactions,
+        insets: insets,
+        above: resource != null
+            ? _summary(p, resource, main, transactions)
+            : Padding(
+                padding: EdgeInsets.symmetric(vertical: space(10), horizontal: space(4)),
+                child: Text(
+                  'این کیف پول پیدا نشد.',
+                  textAlign: TextAlign.center,
+                  style: PoolatoTypography.bodyMedium.copyWith(color: p.onSurfaceVariant),
+                ),
+              ),
       ),
     );
   }

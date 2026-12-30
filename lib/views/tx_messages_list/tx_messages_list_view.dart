@@ -9,6 +9,7 @@ import '../../components/common/base/base_return_header.dart';
 import '../../components/view_component/tools/messages/draft_parts.dart';
 import '../../components/view_component/tools/messages/info.dart';
 import '../../composables/use_draft_transactions.dart';
+import '../../layout/page_layout.dart';
 import '../../modules/event_bus/event_bus.dart' show PremiumPurchaseError;
 import '../../stores/draft_transactions/draft_transactions_notifier.dart';
 import '../../theme/poolato_colors.dart';
@@ -61,48 +62,43 @@ class _TxMessagesListViewState extends ConsumerState<TxMessagesListView> with Si
   Widget build(BuildContext context) {
     final p = context.palette;
     final drafts = ref.watch(sortedDraftTransactionsProvider);
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'پیامک‌های بانکی',
-            returnPath: '/',
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: space(3),
-              children: [
-                const MessagesInfo(),
-                BaseHeaderButton(
-                  key: const ValueKey('messages-sync'),
-                  icon: 'refresh',
-                  label: 'همگام‌سازی پیامک‌ها',
-                  iconTurns: _spin,
-                  onPressed: _handleSync,
-                ),
-              ],
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'پیامک‌های بانکی',
+        returnPath: '/',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: space(3),
+          children: [
+            const MessagesInfo(),
+            BaseHeaderButton(
+              key: const ValueKey('messages-sync'),
+              icon: 'refresh',
+              label: 'همگام‌سازی پیامک‌ها',
+              iconTurns: _spin,
+              onPressed: _handleSync,
             ),
-          ),
-          Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: _body(p, drafts),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
+      ),
+      builder: (context, insets) => Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: _body(p, drafts, insets),
+        ),
       ),
     );
   }
 
-  Widget _body(PoolatoColors p, List<Rec> drafts) {
+  Widget _body(PoolatoColors p, List<Rec> drafts, EdgeInsets insets) {
     if (!isPremiumUserSync()) {
-      return ListView(padding: EdgeInsets.all(space(4)), children: const [DraftsPremiumRequired()]);
+      return ListView(padding: EdgeInsets.all(space(4)) + insets, children: const [DraftsPremiumRequired()]);
     }
     if (drafts.isEmpty && !_isSyncing) {
-      return Center(
+      return Container(
+        alignment: Alignment.center,
+        padding: insets,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: space(2),
@@ -114,7 +110,7 @@ class _TxMessagesListViewState extends ConsumerState<TxMessagesListView> with Si
       );
     }
     return ListView.separated(
-      padding: EdgeInsets.all(space(4)),
+      padding: EdgeInsets.all(space(4)) + insets,
       itemCount: drafts.length,
       separatorBuilder: (_, _) => SizedBox(height: space(2)),
       itemBuilder: (context, index) => _item(p, drafts[index]),

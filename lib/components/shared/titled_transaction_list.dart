@@ -1,12 +1,9 @@
-// Port of components/shared/titled-transaction-list.vue: a full page of
-// transactions grouped by day (newest first; within a day the newest added
-// first), five days at a time, more as the end comes into view. Each day
+// Port of components/shared/titled-transaction-list.vue (in-page-scroll): the
+// transactions of a page grouped by day (newest first; within a day the newest
+// added first), five days at a time, more as the end comes into view. Each day
 // shows its balance in the main currency (+ "(جزییات)" per currency when it
 // has several). A transaction opens the edit sheet.
-// The header (in the [headerBackground] palette colour, else primary) has a
-// [corner] slot, the back arrow, an [amount] slot, the title and the filter.
-// Used for a wallet's page here; the dashboard, budgets and the
-// transactions page use it in later phases.
+// It's the page's scroll area: [above] (e.g. a summary) scrolls with the days.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -20,7 +17,6 @@ import '../../utilities/get_formatted_date.dart';
 import '../../utilities/js_array.dart';
 import '../../utilities/js_values.dart';
 import '../../utilities/transaction_balance_utilities.dart';
-import '../common/base/base_icon.dart';
 import 'day_currencies_sheet.dart';
 import '../view_component/transactions/edit_transaction/edit_transaction.dart';
 import '../view_component/transactions/transaction_detailed_component.dart';
@@ -39,38 +35,18 @@ Color? paletteColor(Object? name) {
 class TitledTransactionList extends ConsumerStatefulWidget {
   const TitledTransactionList({
     super.key,
-    required this.title,
-    required this.filter,
     required this.transactions,
-    required this.onClose,
-    this.headerBackground = '',
-    this.corner,
-    this.amount,
-    this.header,
-    this.backgroundColor,
-    this.contentPadding,
+    this.insets = EdgeInsets.zero,
+    this.above,
   });
 
-  final String title;
-  final String filter;
   final List<Map<String, dynamic>> transactions;
 
-  /// `page:close` (the back arrow)
-  final VoidCallback onClose;
-  final String headerBackground;
-  final Widget? corner;
-  final Widget? amount;
+  /// The room to leave for the page's header and end (page_layout.dart).
+  final EdgeInsets insets;
 
-  /// The default slot: replaces the whole header (the most-spent widget's
-  /// category header).
-  final Widget? header;
-
-  /// The page's background under the day cards (the detail pages use
-  /// surface; the empty state is then transparent too).
-  final Color? backgroundColor;
-
-  /// The list's padding (.transactions__content), vertical space(2) by default.
-  final EdgeInsets? contentPadding;
+  /// What's above the list, e.g. the page's summary.
+  final Widget? above;
 
   @override
   ConsumerState<TitledTransactionList> createState() => _TitledTransactionListState();
@@ -150,97 +126,53 @@ class _TitledTransactionListState extends ConsumerState<TitledTransactionList> {
     final p = context.palette;
     final main = ref.watch(mainCurrencyProvider);
     final remaining = ref.watch(remainingBalanceProvider);
-    final headerColor = paletteColor(widget.headerBackground) ?? p.primary;
     final visible = _groups.take(_currentIndex + _batchSize).toList();
+    final hasMore = _hasMoreGroups;
 
-    return ColoredBox(
-      color: widget.backgroundColor ?? p.surfaceContainer,
-      child: Column(
-        children: [
-          widget.header ?? _header(p, headerColor),
-          Expanded(
-            child: _groups.isEmpty
-                ? Center(
-                    child: Text('هیچ تراکنشی ندارید..',
-                        style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
-                  )
-                : ColoredBox(
-                    color: widget.backgroundColor ?? p.surface,
-                    child: ListView.separated(
-                      key: const ValueKey('titled-transaction-list'),
-                      padding: widget.contentPadding ?? EdgeInsets.symmetric(vertical: space(2)),
-                      itemCount: visible.length + (_hasMoreGroups ? 1 : 0),
-                      separatorBuilder: (_, _) => SizedBox(height: space(2)),
-                      itemBuilder: (context, index) {
-                        if (index == visible.length) {
-                          // the sentinel came into view
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            if (mounted) _loadMoreGroups();
-                          });
-                          return const SizedBox(height: 1);
-                        }
-                        return _dayGroup(p, main, remaining, visible[index]);
-                      },
-                    ),
-                  ),
+    return CustomScrollView(
+      key: const ValueKey('titled-transaction-list'),
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.only(top: widget.insets.top),
+          sliver: SliverToBoxAdapter(child: _centered(widget.above ?? const SizedBox.shrink())),
+        ),
+        if (_groups.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Padding(
+              padding: EdgeInsets.symmetric(vertical: space(4)) + EdgeInsets.only(bottom: widget.insets.bottom),
+              child: Center(
+                child: Text('هیچ تراکنشی ندارید..',
+                    style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
+              ),
+            ),
+          )
+        else
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(6) + widget.insets.bottom),
+            sliver: SliverList.separated(
+              itemCount: visible.length + (hasMore ? 1 : 0),
+              separatorBuilder: (_, _) => SizedBox(height: space(2)),
+              itemBuilder: (context, index) {
+                if (index == visible.length) {
+                  // the sentinel came into view
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) _loadMoreGroups();
+                  });
+                  return const SizedBox(height: 1);
+                }
+                return _centered(_dayGroup(p, main, remaining, visible[index]));
+              },
+            ),
           ),
-        ],
-      ),
+      ],
     );
   }
 
-  Widget _header(PoolatoColors p, Color color) {
-    final top = MediaQuery.paddingOf(context).top;
-    return Container(
-      decoration: BoxDecoration(
-        color: color,
-        boxShadow: [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)],
-      ),
-      padding: EdgeInsets.fromLTRB(space(4), space(4) + top, space(4), space(4)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              ?widget.corner,
-              const Spacer(),
-              Semantics(
-                button: true,
-                label: 'بازگشت',
-                child: GestureDetector(
-                  key: const ValueKey('titled-list-back'),
-                  onTap: widget.onClose,
-                  child: const BaseIcon('arrow-left', size: 32, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: space(2) + space(2)),
-          Row(
-            children: [
-              ?widget.amount,
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      widget.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.left,
-                      style: PoolatoTypography.titleMedium.copyWith(color: Colors.white),
-                    ),
-                    SizedBox(height: space(2)),
-                    Text(widget.filter, style: PoolatoTypography.caption.copyWith(color: const Color(0xFFEAEAEA))),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _centered(Widget child) => Center(
+        heightFactor: 1,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: kMaxWidth), child: child),
+      );
 
   Widget _dayGroup(PoolatoColors p, MainCurrency main, RemainingBalances remaining, _Group group) {
     final balance = _balanceInMainCurrency(main, group.transactions);

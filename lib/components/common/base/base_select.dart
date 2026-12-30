@@ -143,14 +143,18 @@ class _BaseSelectState<T> extends State<BaseSelect<T>>
             },
           ),
         ),
-        CompositedTransformFollower(
-          link: _link,
-          showWhenUnlinked: false,
-          offset: Offset(0, height),
-          child: Directionality(
-            textDirection: Directionality.of(this.context),
-            child: Align(
-              alignment: AlignmentDirectional.topStart,
+        // As large as the menu: the follower puts its own corner under the
+        // field's, so filling the screen would shift an RTL menu out of it
+        Positioned(
+          left: 0,
+          top: 0,
+          width: width,
+          child: CompositedTransformFollower(
+            link: _link,
+            showWhenUnlinked: false,
+            offset: Offset(0, height),
+            child: Directionality(
+              textDirection: Directionality.of(this.context),
               child: SizedBox(
                 width: width,
                 child: AnimatedBuilder(

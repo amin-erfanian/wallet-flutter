@@ -11,12 +11,14 @@ import 'package:go_router/go_router.dart';
 import '../../../components/common/base/base_header_button.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/common/base/base_tab_switcher.dart';
+import '../../../components/common/scroll_fade.dart';
 import '../../../components/general/options.dart';
 import '../../../components/view_component/tools/loan/installment_sheet.dart';
 import '../../../components/view_component/tools/loan/installments_month.dart';
 import '../../../components/view_component/tools/loan/loan_form_sheet.dart';
 import '../../../components/view_component/tools/loan/loans_list.dart';
 import '../../../constants/loan.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/loan/loan_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -83,89 +85,81 @@ class _LoanViewState extends ConsumerState<LoanView> {
       ]),
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          // header and tabs stay put; only the tab's content scrolls
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kMaxWidth),
-              child: Column(
-                children: [
-                  BaseReturnHeader(
-                    title: 'اقساط و تسهیلات',
-                    returnPath: '/tools',
-                    appendCorner: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        BaseHeaderButton(
-                          key: const ValueKey('loan-header-add'),
-                          icon: 'add',
-                          label: 'افزودن تسهیلات',
-                          onPressed: () => showLoanFormSheet(context),
+    return PageLayout(
+      // header and tabs stay put; only the tab's content scrolls
+      header: ScrollFade(
+        color: p.surface,
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kMaxWidth),
+            child: Column(
+              children: [
+                BaseReturnHeader(
+                  title: 'اقساط و تسهیلات',
+                  returnPath: '/tools',
+                  isSticky: false,
+                  appendCorner: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      BaseHeaderButton(
+                        key: const ValueKey('loan-header-add'),
+                        icon: 'add',
+                        label: 'افزودن تسهیلات',
+                        onPressed: () => showLoanFormSheet(context),
+                      ),
+                      // sorting is for the loans; the installments go by date
+                      if (_displayType == 'loans') ...[
+                        SizedBox(width: space(3)),
+                        Options(
+                          options: menuOptions,
+                          onOptionClick: _handleMenuAction,
                         ),
-                        // sorting is for the loans; the installments go by date
-                        if (_displayType == 'loans') ...[
-                          SizedBox(width: space(3)),
-                          // matches the round header buttons
-                          Options(
-                            size: 40,
-                            iconSize: 20,
-                            triggerColor: p.surfaceContainer,
-                            iconColor: p.onSurface,
-                            hasShadow: true,
-                            options: menuOptions,
-                            onOptionClick: _handleMenuAction,
-                          ),
-                        ],
                       ],
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(3)),
-                    child: BaseTabSwitcher(
-                      key: const ValueKey('loan-tabs'),
-                      tabs: _displayTabs,
-                      value: _displayType,
-                      // like the checks and notes pages' tabs
-                      backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
-                      onChanged: _setDisplayType,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: SingleChildScrollView(
-                  controller: _scroll,
-                  padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(4)),
-                  // the tabs fade into each other
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 150),
-                    layoutBuilder: (current, previous) =>
-                        Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
-                    child: _displayType == 'installments'
-                        ? InstallmentsMonth(
-                            key: const ValueKey('installments'),
-                            onOpenInstallment: (item) => _openInstallment(item['loanId'], item['currentPayment'] as int),
-                          )
-                        : LoansList(
-                            key: _loansListKey,
-                            onOpenLoan: _openLoan,
-                            onOpenInstallment: _openInstallment,
-                            onAddLoan: () => showLoanFormSheet(context),
-                          ),
+                    ],
                   ),
                 ),
-              ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(3)),
+                  child: BaseTabSwitcher(
+                    key: const ValueKey('loan-tabs'),
+                    tabs: _displayTabs,
+                    value: _displayType,
+                    // like the checks and notes pages' tabs
+                    backgroundColor: p.onSurfaceVariant.withValues(alpha: 0.12),
+                    onChanged: _setDisplayType,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
+      ),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: SingleChildScrollView(
+            controller: _scroll,
+            padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(4)) + insets,
+            // the tabs fade into each other
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 150),
+              layoutBuilder: (current, previous) =>
+                  Stack(alignment: Alignment.topCenter, children: [...previous, ?current]),
+              child: _displayType == 'installments'
+                  ? InstallmentsMonth(
+                      key: const ValueKey('installments'),
+                      onOpenInstallment: (item) => _openInstallment(item['loanId'], item['currentPayment'] as int),
+                    )
+                  : LoansList(
+                      key: _loansListKey,
+                      onOpenLoan: _openLoan,
+                      onOpenInstallment: _openInstallment,
+                      onAddLoan: () => showLoanFormSheet(context),
+                    ),
+            ),
+          ),
+        ),
       ),
     );
   }

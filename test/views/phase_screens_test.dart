@@ -65,7 +65,8 @@ void main() {
         await tester.pumpAndSettle();
         // by its start: the middle of a due date's row is its delete button on
         // a small phone
-        await tester.ensureVisible(byKey(opener));
+        // to the middle: the top of the page is behind its header
+        await Scrollable.ensureVisible(tester.element(byKey(opener)), alignment: .5);
         await tester.pumpAndSettle();
         await tester.tapAt(tester.getCenter(byKey(opener)) + Offset(tester.getSize(byKey(opener)).width / 2 - 12, 0));
         await tester.pumpAndSettle();
@@ -218,8 +219,9 @@ void main() {
     expect(row, findsOneWidget);
     await tapOn(tester, row);
     expect(find.text('مجموع: 7,000 تومان'), findsOneWidget);
-    await tapOn(tester, byKey('most-spent-subcategories'));
-    expect(find.text('انتخاب مخاطب'), findsOneWidget);
+    await tapOn(tester, byKey('category-picker'));
+    // the button and the sheet's title
+    expect(find.text('انتخاب مخاطب'), findsNWidgets(2));
     await tapOn(tester, byKey('subcategory-${contact['id']}'));
     expect(find.text('مجموع: 7,000 تومان'), findsOneWidget);
     expect(tester.takeException(), isNull);

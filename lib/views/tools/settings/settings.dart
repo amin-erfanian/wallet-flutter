@@ -15,6 +15,7 @@ import '../../../components/shared/currencies_bottom_sheet_component.dart';
 import '../../../components/shared/resource_bottom_sheet_component.dart';
 import '../../../components/view_component/reminder/reminders_field.dart';
 import '../../../components/view_component/tools/profile/delete_data.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/shared/shared_notifier.dart';
 import '../../../stores/user/user_notifier.dart';
@@ -219,28 +220,21 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       ),
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'تنظیمات', returnPath: '/tools'),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                  child: ListView.separated(
-                    padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)),
-                    itemCount: children.length,
-                    separatorBuilder: (_, _) => SizedBox(height: space(2)),
-                    itemBuilder: (_, i) => children[i],
-                  ),
-                ),
-              ),
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'تنظیمات', returnPath: '/tools'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: ListView.separated(
+              padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)) + insets,
+              itemCount: children.length,
+              separatorBuilder: (_, _) => SizedBox(height: space(2)),
+              itemBuilder: (_, i) => children[i],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

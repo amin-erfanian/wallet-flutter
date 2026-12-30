@@ -17,6 +17,7 @@ import '../../../components/general/options.dart';
 import '../../../components/general/swipe_action.dart';
 import '../../../components/view_component/tools/contacts/contact_form_sheet.dart';
 import '../../../constants/contact_sort.dart';
+import '../../../layout/page_layout.dart';
 import '../../../stores/contacts/contacts_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
@@ -168,93 +169,80 @@ class _ContactsViewState extends ConsumerState<ContactsView> with SingleTickerPr
       ]),
     ];
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'مدیریت افراد',
-            returnPath: '/tools',
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BaseHeaderButton(
-                  key: const ValueKey('contacts-header-add'),
-                  icon: 'add',
-                  label: 'افزودن فرد',
-                  onPressed: () => showAddContact(context),
-                ),
-                SizedBox(width: space(3)),
-                // matches the round header buttons
-                Options(
-                  size: 40,
-                  iconSize: 20,
-                  triggerColor: p.surfaceContainer,
-                  iconColor: p.onSurface,
-                  hasShadow: true,
-                  options: menuOptions,
-                  onOptionClick: _handleMenuAction,
-                ),
-              ],
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'مدیریت افراد',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('contacts-header-add'),
+              icon: 'add',
+              label: 'افزودن فرد',
+              onPressed: () => showAddContact(context),
             ),
-          ),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ListView(
-                  padding: EdgeInsets.all(space(4)),
-                  children: [
-                    AnimatedBuilder(
-                      animation: _flip,
-                      builder: (context, _) => ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        padding: EdgeInsets.zero,
-                        buildDefaultDragHandles: false,
-                        itemCount: contactList.length,
-                        onReorderItem: (oldIndex, newIndex) => _updateOrder(contactList, oldIndex, newIndex),
-                        proxyDecorator: (child, index, animation) =>
-                            Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
-                        itemBuilder: (context, index) {
-                          final contact = contactList[index];
-                          final id = contact['id'];
-                          final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
-                          return Padding(
-                            key: ValueKey(id),
-                            padding: EdgeInsets.only(bottom: space(4)),
-                            child: Transform.translate(
-                              offset: Offset(0, _flip.isAnimating ? offset : 0),
-                              child: KeyedSubtree(key: _cardKey(id), child: _card(p, contact, index, isReorderActive)),
-                            ),
-                          );
-                        },
+            SizedBox(width: space(3)),
+            Options(
+              options: menuOptions,
+              onOptionClick: _handleMenuAction,
+            ),
+          ],
+        ),
+      ),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ListView(
+            padding: EdgeInsets.all(space(4)) + insets,
+            children: [
+              AnimatedBuilder(
+                animation: _flip,
+                builder: (context, _) => ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
+                  buildDefaultDragHandles: false,
+                  itemCount: contactList.length,
+                  onReorderItem: (oldIndex, newIndex) => _updateOrder(contactList, oldIndex, newIndex),
+                  proxyDecorator: (child, index, animation) =>
+                      Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+                  itemBuilder: (context, index) {
+                    final contact = contactList[index];
+                    final id = contact['id'];
+                    final offset = (_flipOffsets[id] ?? 0) * (1 - Curves.ease.transform(_flip.value));
+                    return Padding(
+                      key: ValueKey(id),
+                      padding: EdgeInsets.only(bottom: space(4)),
+                      child: Transform.translate(
+                        offset: Offset(0, _flip.isAnimating ? offset : 0),
+                        child: KeyedSubtree(key: _cardKey(id), child: _card(p, contact, index, isReorderActive)),
                       ),
-                    ),
-                    _addCard(p),
-                    if (state.sortedContacts.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(space(12), space(4), space(12), 0),
-                        child: Column(
-                          children: [
-                            Text('هنوز هیچ فردی رو به لیست مخاطبینت اضافه نکردی!',
-                                textAlign: TextAlign.center,
-                                style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
-                            SizedBox(height: space(1)),
-                            Text(
-                              'با افزودن مخاطب میتونی از اون‌ها در ابزارهای بدهی و طلب، دنگ، اشتراک گذاری تراکنش‌ها و بودجه‌های مشترک استفاده کنی.',
-                              textAlign: TextAlign.center,
-                              style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20),
-                            ),
-                          ],
-                        ),
-                      ),
-                  ],
+                    );
+                  },
                 ),
               ),
-            ),
+              _addCard(p),
+              if (state.sortedContacts.isEmpty)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(space(12), space(4), space(12), 0),
+                  child: Column(
+                    children: [
+                      Text('هنوز هیچ فردی رو به لیست مخاطبینت اضافه نکردی!',
+                          textAlign: TextAlign.center,
+                          style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20)),
+                      SizedBox(height: space(1)),
+                      Text(
+                        'با افزودن مخاطب میتونی از اون‌ها در ابزارهای بدهی و طلب، دنگ، اشتراک گذاری تراکنش‌ها و بودجه‌های مشترک استفاده کنی.',
+                        textAlign: TextAlign.center,
+                        style: PoolatoTypography.bodyMedium.copyWith(color: p.textOnMain20),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

@@ -51,7 +51,7 @@ C:\flutter\bin\flutter.bat build apk --debug --dart-define-from-file=env/zarinpa
 - [x] `services/user_service.dart`, `services/application_service.dart`
 - [x] `stores/user/` (state persisted as the same `user` JSON blob, all actions, theme apply, passcode) and `stores/application/` (isAppUnlocked, currencies, hasUpdate)
 - [x] router: `router/config/route_names.dart`, `routes.dart` (all real routes, titles, auth/main ShellRoutes, `viewBuilders` / `sheetBuilders` registries so each phase plugs its screens in), `guards.dart` (intro, auth, **passcode lock ON**), `router.dart` (refresh on user/lock changes, 401 → /login)
-- [x] layouts: `layout/main_layout.dart` (footer + back button: double-back exit on dashboard), `layout/auth_layout.dart`; `components/single_instance/the_footer.dart`
+- [x] layouts: `layout/main_layout.dart` (footer + back button: double-back exit on dashboard), `layout/auth_layout.dart`; `components/single_instance/floating_footer.dart` (was `the_footer.dart` before client 2.1)
 - [x] `main.dart`, `app.dart` (fa-IR RTL, theme from user store, system brightness, re-lock on background)
 - [x] `views/coming_soon_view.dart` (placeholder for not-yet-ported routes), `views/not_found_view.dart`
 - [x] base kit so far: base_icon, base_bottom_sheet, base_modal (`showBaseModal`), base_button, base_return_header, base_toggle, base_skeleton, base_choice (checkbox, radio), base_expansion, base_sheet_header
@@ -319,7 +319,14 @@ Upstream changes from the 1.24.3 pull that land in them (port the new versions d
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **9beb3e4f** (develop, v2.0.0, versionCode 73; Flutter is 2.0.0+74). After the next pull, diff from there: `git -C <client> diff --stat 9beb3e4f HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **91af2c56** (develop, v2.1.1, versionCode 75; Flutter is 2.1.1+76). After the next pull, diff from there: `git -C <client> diff --stat 91af2c56 HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-30 (session 10; automated tests only, device test pending): 9beb3e4f..91af2c56 (2.0.0 → 2.1.1). Applied:
+  - **page frame**: every page with a return header is on `PageLayout` (`layout/page_layout.dart`): content scrolls behind the header and fades (`scroll_fade.dart`); header buttons are `GlassContainer`s; the return header is one arrow + title pill that goes back.
+  - **footer**: `floating_footer.dart`, icons only (tests: keys `footer-*`), tap or drag, only on `footerRoutes`. New footer and back icons.
+  - **tools page**: the header sticks and fades.
+  - **category page**: `/transactions/category/:id` (`category_view.dart`), opened from the statistics and the dashboard's most-spent widget with its own period; it no longer changes the transactions filter. My-budgets opens the budget's detail page.
+  - Flutter-only fixes: the statistics doughnut is drawn like chart.js (`doughnut_chart.dart`: 80% cutout, rounded separate slices) instead of fl_chart; `base_select.dart` opened its menu one screen width away in RTL, so no option could be chosen.
+  - Not applied: desktop layout, web push service worker, the `/notifications` page (unreachable upstream). `add_budget`, the debt form and `asset_transaction_form` keep their header in a column.
 - 2026-12-28: free reminder limits, applied to both together (client `9beb3e4f`): `reminder_limit_utilities.dart`, one per loan/check/note/contact and one daily without premium. The PWA push list is web only, not ported.
 - 2026-12-28 (session 9): a3b78972..83ed5b5b (20 commits). Applied:
   - **reminders**: daily reminders and the all-reminders page (`/tools/reminders`); the settings' shared sheets.

@@ -20,6 +20,7 @@ import '../../../components/general/confirmation_modal.dart';
 import '../../../components/shared/plus_card.dart';
 import '../../../config/app_info.dart';
 import '../../../index_db/database_provider.dart';
+import '../../../layout/page_layout.dart';
 import '../../../modules/legacy_import/legacy_import.dart';
 import '../../../modules/storage_manager/local_storage.dart';
 import '../../../plugins/toast/toast.dart';
@@ -95,72 +96,66 @@ class _AccountViewState extends ConsumerState<AccountView> {
           child: Text(text, style: TextStyle(fontFamily: kFontFamily, fontSize: 12, height: 16 / 12, color: p.onSurfaceVariant)),
         );
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'حساب کاربری', returnPath: '/tools'),
-          Expanded(
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-              child: SingleChildScrollView(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _gap([
-                          _profileRow(p, profile, isLoggedIn, user.get<String>('phone') ?? ''),
-                          Padding(padding: EdgeInsets.only(top: space(1)), child: const PlusCard()),
-                          if (isLoggedIn) ...[
-                            section('امنیت حساب'),
-                            AccountRow(
-                              key: const ValueKey('account-change-password'),
-                              icon: 'key.outline',
-                              title: 'تغییر رمز عبور',
-                              onTap: () => context.pushNamed(RouteNames.changePassword),
-                            ),
-                          ],
-                          section('پشتیبانی و اطلاعات'),
-                          for (final row in infoRows)
-                            AccountRow(key: ValueKey('account-${row.key}'), icon: row.icon, title: row.title, onTap: row.onTap),
-                          AccountRow(
-                            icon: 'mobile.outline',
-                            title: 'نسخه برنامه',
-                            trailing: Text(
-                              appVersion,
-                              textDirection: TextDirection.ltr,
-                              style: TextStyle(fontFamily: kFontFamily, fontSize: 13, color: p.onSurfaceVariant),
-                            ),
-                          ),
-                          Padding(
-                            padding: EdgeInsets.only(top: space(4)),
-                            child: isLoggedIn
-                                ? AccountRow(
-                                    key: const ValueKey('account-logout'),
-                                    icon: 'logout',
-                                    title: 'خروج از حساب کاربری',
-                                    danger: true,
-                                    onTap: _handleLogout,
-                                  )
-                                : AccountRow(
-                                    key: const ValueKey('account-login'),
-                                    icon: 'login',
-                                    title: 'ورود / ثبت نام',
-                                    onTap: () => context.push('/login'),
-                                  ),
-                          ),
-                        ], space(2)),
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'حساب کاربری', returnPath: '/tools'),
+      builder: (context, insets) => ScrollConfiguration(
+        behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+        child: SingleChildScrollView(
+          padding: insets,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kMaxWidth),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _gap([
+                    _profileRow(p, profile, isLoggedIn, user.get<String>('phone') ?? ''),
+                    Padding(padding: EdgeInsets.only(top: space(1)), child: const PlusCard()),
+                    if (isLoggedIn) ...[
+                      section('امنیت حساب'),
+                      AccountRow(
+                        key: const ValueKey('account-change-password'),
+                        icon: 'key.outline',
+                        title: 'تغییر رمز عبور',
+                        onTap: () => context.pushNamed(RouteNames.changePassword),
+                      ),
+                    ],
+                    section('پشتیبانی و اطلاعات'),
+                    for (final row in infoRows)
+                      AccountRow(key: ValueKey('account-${row.key}'), icon: row.icon, title: row.title, onTap: row.onTap),
+                    AccountRow(
+                      icon: 'mobile.outline',
+                      title: 'نسخه برنامه',
+                      trailing: Text(
+                        appVersion,
+                        textDirection: TextDirection.ltr,
+                        style: TextStyle(fontFamily: kFontFamily, fontSize: 13, color: p.onSurfaceVariant),
                       ),
                     ),
-                  ),
+                    Padding(
+                      padding: EdgeInsets.only(top: space(4)),
+                      child: isLoggedIn
+                          ? AccountRow(
+                              key: const ValueKey('account-logout'),
+                              icon: 'logout',
+                              title: 'خروج از حساب کاربری',
+                              danger: true,
+                              onTap: _handleLogout,
+                            )
+                          : AccountRow(
+                              key: const ValueKey('account-login'),
+                              icon: 'login',
+                              title: 'ورود / ثبت نام',
+                              onTap: () => context.push('/login'),
+                            ),
+                    ),
+                  ], space(2)),
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

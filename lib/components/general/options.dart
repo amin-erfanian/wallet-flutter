@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
+import '../common/base/base_header_button.dart';
 import '../common/base/base_icon.dart';
 
 class OptionItem {
@@ -26,21 +27,13 @@ class Options extends StatelessWidget {
     super.key,
     required this.options,
     required this.onOptionClick,
-    this.size = 60,
-    this.iconSize,
-    this.triggerColor,
-    this.iconColor,
+    this.size = 40,
     this.hasShadow = true,
   });
 
   final List<OptionItem> options;
   final ValueChanged<String> onOptionClick;
   final double size;
-  final double? iconSize;
-
-  /// Defaults to surface-container (the trigger's own background).
-  final Color? triggerColor;
-  final Color? iconColor;
   final bool hasShadow;
 
   // matches .options__list's min-width
@@ -59,30 +52,14 @@ class Options extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Semantics(
-      button: true,
-      label: 'options',
-      child: GestureDetector(
+  Widget build(BuildContext context) => BaseHeaderButton(
         key: const ValueKey('options-trigger'),
-        onTap: () => _open(context),
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: triggerColor ?? p.surfaceContainer,
-            boxShadow: hasShadow
-                ? [BoxShadow(color: p['background-shadow'], offset: const Offset(0, 2), blurRadius: 4)]
-                : null,
-          ),
-          child: BaseIcon('dots', size: iconSize, color: iconColor ?? p.textOnMain10),
-        ),
-      ),
-    );
-  }
+        icon: 'dots',
+        label: 'گزینه‌ها',
+        size: size,
+        hasShadow: hasShadow,
+        onPressed: () => _open(context),
+      );
 }
 
 class _OptionsRoute extends PopupRoute<String> {

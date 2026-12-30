@@ -13,6 +13,7 @@ import '../../../../components/general/confirmation_modal.dart';
 import '../../../../components/general/loading_spinner.dart';
 import '../../../../components/general/restore_backup_modal.dart';
 import '../../../../components/shared/backup_file_item.dart';
+import '../../../../layout/page_layout.dart';
 import '../../../../modules/local_backup/local_backup.dart';
 import '../../../../plugins/toast/toast.dart';
 import '../../../../sync_service/sync_service.dart';
@@ -181,44 +182,40 @@ class _LocalBackupViewState extends State<LocalBackupView> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        const BaseReturnHeader(title: 'پشتیبان‌گیری داده‌ها', returnPath: '/tools'),
-        Expanded(
-          child: ListView(
-            padding: EdgeInsets.all(space(4)),
-            children: [
-              _container([
-                _location(),
-                Padding(
-                  padding: EdgeInsets.only(top: space(1)),
-                  child: BaseButton(
-                    key: const ValueKey('backup-create'),
-                    isBlock: true,
-                    prependIcon: 'add',
-                    size: ButtonSize.medium,
-                    isLoading: _isCreating,
-                    disabled: _storage == null || _isBusy,
-                    onPressed: _handleCreateBackup,
-                    child: const Text('ایجاد پشتیبان جدید'),
-                  ),
-                ),
-                BaseButton(
-                  key: const ValueKey('backup-restore-file'),
-                  isBlock: true,
-                  size: ButtonSize.medium,
-                  backgroundColor: context.palette.secondary,
-                  disabled: _isBusy,
-                  onPressed: _handleFileSelect,
-                  child: const Text('بازیابی از فایل دیگر'),
-                ),
-              ]),
-              SizedBox(height: space(5)),
-              _container([_historyHeader(), ..._history()]),
-            ],
-          ),
-        ),
-      ],
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'پشتیبان‌گیری داده‌ها', returnPath: '/tools'),
+      builder: (context, insets) => ListView(
+        padding: EdgeInsets.all(space(4)) + insets,
+        children: [
+          _container([
+            _location(),
+            Padding(
+              padding: EdgeInsets.only(top: space(1)),
+              child: BaseButton(
+                key: const ValueKey('backup-create'),
+                isBlock: true,
+                prependIcon: 'add',
+                size: ButtonSize.medium,
+                isLoading: _isCreating,
+                disabled: _storage == null || _isBusy,
+                onPressed: _handleCreateBackup,
+                child: const Text('ایجاد پشتیبان جدید'),
+              ),
+            ),
+            BaseButton(
+              key: const ValueKey('backup-restore-file'),
+              isBlock: true,
+              size: ButtonSize.medium,
+              backgroundColor: context.palette.secondary,
+              disabled: _isBusy,
+              onPressed: _handleFileSelect,
+              child: const Text('بازیابی از فایل دیگر'),
+            ),
+          ]),
+          SizedBox(height: space(5)),
+          _container([_historyHeader(), ..._history()]),
+        ],
+      ),
     );
   }
 

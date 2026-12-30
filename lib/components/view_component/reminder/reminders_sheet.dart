@@ -339,7 +339,7 @@ class _RemindersSheetState extends ConsumerState<RemindersSheet> {
                   height: 40,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(shape: BoxShape.circle, color: p.surface),
-                  child: BaseIcon('arrow-right', size: 22, color: p.onSurface),
+                  child: BaseIcon('back', size: 22, color: p.onSurface),
                 ),
               ),
             ),

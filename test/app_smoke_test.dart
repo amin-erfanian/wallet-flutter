@@ -94,7 +94,7 @@ void main() {
     await enter('1111');
     expect(find.text('رمز وارد شده اشتباهه! لطفا دوباره امتحان کن.'), findsOneWidget);
     await enter('1234');
-    expect(find.text('ابزار'), findsOneWidget); // main shell footer
+    expect(find.byKey(const ValueKey('footer-tools')), findsOneWidget); // main shell footer
     await _drainToasts(tester);
   });
 
@@ -102,14 +102,14 @@ void main() {
     await _boot(tester, {
       'user': jsonEncode({'hasSeenIntro': true}),
     });
-    expect(find.text('داشبورد'), findsWidgets);
-    expect(find.text('ابزار'), findsOneWidget);
+    expect(find.byKey(const ValueKey('footer-dashboard')), findsOneWidget);
+    expect(find.byKey(const ValueKey('footer-tools')), findsOneWidget);
     await _drainToasts(tester);
   });
 
   testWidgets('set a passcode from /tools/passcode (choose + confirm)', (tester) async {
     final container = await _boot(tester, {'user': jsonEncode({'hasSeenIntro': true})});
-    GoRouter.of(tester.element(find.text('ابزار'))).go('/tools/passcode');
+    GoRouter.of(tester.element(find.byKey(const ValueKey('footer-tools')))).go('/tools/passcode');
     await tester.pumpAndSettle();
     await tester.tap(find.byType(BaseToggle));
     await tester.pumpAndSettle();
@@ -135,7 +135,7 @@ void main() {
     tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
     addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
     final container = await _boot(tester, {'user': jsonEncode({'hasSeenIntro': true})});
-    GoRouter.of(tester.element(find.text('ابزار'))).go('/tools');
+    GoRouter.of(tester.element(find.byKey(const ValueKey('footer-tools')))).go('/tools');
     await tester.pumpAndSettle();
     // settings / categories / passcode open from the settings page now
     expect(find.text('دریافت اکانت ویژه'), findsOneWidget);
@@ -200,7 +200,7 @@ void main() {
     }
 
     await enter('1234'); // unlock
-    GoRouter.of(tester.element(find.text('ابزار'))).go('/tools/passcode');
+    GoRouter.of(tester.element(find.byKey(const ValueKey('footer-tools')))).go('/tools/passcode');
     await tester.pumpAndSettle();
     await tester.tap(find.byType(BaseToggle).first);
     await tester.pumpAndSettle();

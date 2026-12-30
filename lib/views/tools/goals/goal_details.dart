@@ -14,9 +14,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../../components/common/base/base_button.dart';
 import '../../../components/common/base/base_icon.dart';
-import '../../../components/common/base/base_sheet_header.dart';
+import '../../../components/common/base/base_header_button.dart';
+import '../../../components/common/base/base_return_header.dart';
 import '../../../composables/use_goal_savings.dart';
 import '../../../composables/use_main_currency.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../plugins/toast/toast.dart';
 import '../../../schemas/goal_schema.dart' show SchemaValidationError;
@@ -158,85 +160,71 @@ class _GoalDetailsViewState extends ConsumerState<GoalDetailsView> {
     // a reached goal is grayed out
     final color = goal == null ? null : (isReached ? p.onSurfaceVariantLow : p.icon('${goal['color']}'));
 
-    return ColoredBox(
-      color: p.surface,
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: kMaxWidth),
-          child: Column(
-            children: [
-              BaseSheetHeader(
-                title: '${goal?['title'] ?? ''}',
-                backgroundColor: p.surface,
-                onBack: _goBack,
-                corner: goal == null
-                    ? null
-                    : Semantics(
-                        button: true,
-                        label: 'ویرایش هدف',
-                        child: GestureDetector(
-                          key: const ValueKey('goal-edit'),
-                          onTap: _editGoal,
-                          child: SizedBox(
-                            width: 40,
-                            height: 40,
-                            child: Center(child: BaseIcon('pen-2.outline', size: 24, color: p.textOnMain10)),
-                          ),
-                        ),
-                      ),
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: '${goal?['title'] ?? ''}',
+        onReturn: _goBack,
+        appendCorner: goal == null
+            ? null
+            : BaseHeaderButton(
+                key: const ValueKey('goal-edit'),
+                icon: 'pen-2.outline',
+                label: 'ویرایش هدف',
+                onPressed: _editGoal,
               ),
-              if (goal != null)
-                Expanded(
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(10)),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _summary(p, goal, savings, color!),
+      ),
+      builder: (context, insets) => goal == null
+          ? const SizedBox.shrink()
+          : Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kMaxWidth),
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(10)) + insets,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _summary(p, goal, savings, color!),
+                            SizedBox(height: space(5)),
+                            ..._chart(p, goal, savings),
+                            // a reached goal has released its sources
+                            if (!isReached) ...[
+                              _shares(p, goal, savings),
                               SizedBox(height: space(5)),
-                              ..._chart(p, goal, savings),
-                              // a reached goal has released its sources
-                              if (!isReached) ...[
-                                _shares(p, goal, savings),
-                                SizedBox(height: space(5)),
-                              ],
-                              _historyCard(p, _history(state), savings, isFixed: isReached),
-                              SizedBox(height: space(5)),
-                              const Spacer(),
-                              SizedBox(height: space(4)),
-                              // a reached goal has released its money: nothing to set aside
-                              if (!isReached) ...[
-                                BaseButton(
-                                  key: const ValueKey('goal-new-entry'),
-                                  isBlock: true,
-                                  onPressed: () => _openEntry(),
-                                  child: const Text('ثبت تراکنش'),
-                                ),
-                                SizedBox(height: space(2)),
-                              ],
-                              BaseButton(
-                                key: const ValueKey('goal-toggle-reached'),
-                                variant: ButtonVariant.tonal,
-                                isBlock: true,
-                                isLoading: _isSavingReached,
-                                onPressed: _toggleReached,
-                                child: Text(isReached ? 'برگرداندن به هدف‌های فعال' : 'به این هدف رسیدم'),
-                              ),
                             ],
-                          ),
+                            _historyCard(p, _history(state), savings, isFixed: isReached),
+                            SizedBox(height: space(5)),
+                            const Spacer(),
+                            SizedBox(height: space(4)),
+                            // a reached goal has released its money: nothing to set aside
+                            if (!isReached) ...[
+                              BaseButton(
+                                key: const ValueKey('goal-new-entry'),
+                                isBlock: true,
+                                onPressed: () => _openEntry(),
+                                child: const Text('ثبت تراکنش'),
+                              ),
+                              SizedBox(height: space(2)),
+                            ],
+                            BaseButton(
+                              key: const ValueKey('goal-toggle-reached'),
+                              variant: ButtonVariant.tonal,
+                              isBlock: true,
+                              isLoading: _isSavingReached,
+                              onPressed: _toggleReached,
+                              child: Text(isReached ? 'برگرداندن به هدف‌های فعال' : 'به این هدف رسیدم'),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-            ],
-          ),
-        ),
-      ),
+              ),
+            ),
     );
   }
 

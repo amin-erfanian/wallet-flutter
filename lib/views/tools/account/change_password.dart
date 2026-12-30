@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../../../components/common/base/base_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
+import '../../../layout/page_layout.dart';
 import '../../../plugins/vee_validate/rules.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/user/user_notifier.dart';
@@ -140,108 +141,101 @@ class _ChangePasswordViewState extends ConsumerState<ChangePasswordView> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'تغییر رمز عبور', returnPath: '/tools/account'),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
-                  child: CustomScrollView(
-                    slivers: [
-                      SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)),
-                          child: AutofillGroup(
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'تغییر رمز عبور', returnPath: '/tools/account'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: CustomScrollView(
+              slivers: [
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(8)) + insets,
+                    child: AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Container(
+                            padding: EdgeInsets.all(space(4)),
+                            decoration: BoxDecoration(
+                              color: p.surfaceContainer,
+                              borderRadius: BorderRadius.circular(space(4)),
+                            ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                Container(
-                                  padding: EdgeInsets.all(space(4)),
-                                  decoration: BoxDecoration(
-                                    color: p.surfaceContainer,
-                                    borderRadius: BorderRadius.circular(space(4)),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                                    children: [
-                                      _field(
-                                        p,
-                                        id: 'current-password',
-                                        label: 'رمز عبور فعلی',
-                                        controller: _currentPassword,
-                                        error: _currentPasswordError,
-                                        autofillHints: const [AutofillHints.password],
-                                      ),
-                                      // the card's gap (4) less 2: margin-top space(-2)
-                                      SizedBox(height: space(2)),
-                                      Align(
-                                        alignment: AlignmentDirectional.centerStart,
-                                        child: GestureDetector(
-                                          key: const ValueKey('change-password-forgot'),
-                                          onTap: () => context.goNamed(RouteNames.forgetPasswordView),
-                                          child: Padding(
-                                            padding: EdgeInsets.symmetric(horizontal: space(1)),
-                                            child: Text(
-                                              'رمز فعلی را فراموش کرده‌ام',
-                                              style: TextStyle(
-                                                fontFamily: kFontFamily,
-                                                fontSize: 12,
-                                                height: 16 / 12,
-                                                fontWeight: FontWeight.w500,
-                                                color: p['on-primary-container'],
-                                              ),
-                                            ),
-                                          ),
+                                _field(
+                                  p,
+                                  id: 'current-password',
+                                  label: 'رمز عبور فعلی',
+                                  controller: _currentPassword,
+                                  error: _currentPasswordError,
+                                  autofillHints: const [AutofillHints.password],
+                                ),
+                                // the card's gap (4) less 2: margin-top space(-2)
+                                SizedBox(height: space(2)),
+                                Align(
+                                  alignment: AlignmentDirectional.centerStart,
+                                  child: GestureDetector(
+                                    key: const ValueKey('change-password-forgot'),
+                                    onTap: () => context.goNamed(RouteNames.forgetPasswordView),
+                                    child: Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: space(1)),
+                                      child: Text(
+                                        'رمز فعلی را فراموش کرده‌ام',
+                                        style: TextStyle(
+                                          fontFamily: kFontFamily,
+                                          fontSize: 12,
+                                          height: 16 / 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: p['on-primary-container'],
                                         ),
                                       ),
-                                      SizedBox(height: space(4)),
-                                      _field(
-                                        p,
-                                        id: 'new-password',
-                                        label: 'رمز عبور جدید',
-                                        controller: _password,
-                                        error: _passwordError,
-                                        autofillHints: const [AutofillHints.newPassword],
-                                      ),
-                                      SizedBox(height: space(4)),
-                                      _field(
-                                        p,
-                                        id: 'confirm-password',
-                                        label: 'تکرار رمز عبور جدید',
-                                        controller: _confirmPassword,
-                                        error: _confirmPasswordError,
-                                        autofillHints: const [AutofillHints.newPassword],
-                                      ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                                SizedBox(height: space(2)),
-                                const Spacer(),
-                                BaseButton(
-                                  key: const ValueKey('change-password-submit'),
-                                  isBlock: true,
-                                  isLoading: _isLoading,
-                                  onPressed: _onSubmit,
-                                  child: const Text('تغییر رمز عبور'),
+                                SizedBox(height: space(4)),
+                                _field(
+                                  p,
+                                  id: 'new-password',
+                                  label: 'رمز عبور جدید',
+                                  controller: _password,
+                                  error: _passwordError,
+                                  autofillHints: const [AutofillHints.newPassword],
+                                ),
+                                SizedBox(height: space(4)),
+                                _field(
+                                  p,
+                                  id: 'confirm-password',
+                                  label: 'تکرار رمز عبور جدید',
+                                  controller: _confirmPassword,
+                                  error: _confirmPasswordError,
+                                  autofillHints: const [AutofillHints.newPassword],
                                 ),
                               ],
                             ),
                           ),
-                        ),
+                          SizedBox(height: space(2)),
+                          const Spacer(),
+                          BaseButton(
+                            key: const ValueKey('change-password-submit'),
+                            isBlock: true,
+                            isLoading: _isLoading,
+                            onPressed: _onSubmit,
+                            child: const Text('تغییر رمز عبور'),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

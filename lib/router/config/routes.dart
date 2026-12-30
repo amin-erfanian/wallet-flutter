@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../components/common/base/base_bottom_sheet.dart';
 import '../../layout/auth_layout.dart';
 import '../../layout/main_layout.dart';
+import '../../layout/page_layout.dart';
 import '../../theme/poolato_colors.dart';
 import '../../views/coming_soon_view.dart';
 import '../transitions.dart';
@@ -26,6 +27,7 @@ const Map<String, String> routeTitles = {
   RouteNames.dashboardSettings: 'تنظیمات داشبورد',
   RouteNames.quickAccessSettings: 'تنظیمات دسترسی سریع',
   RouteNames.transactions: 'تراکنش‌ها',
+  RouteNames.transactionsCategory: 'تراکنش‌های دسته‌بندی',
   RouteNames.txMessagesList: 'پیامک‌های بانکی',
   RouteNames.budget: 'بودجه‌بندی',
   RouteNames.budgetDetail: 'بودجه‌بندی',
@@ -68,6 +70,14 @@ const Map<String, String> routeTitles = {
   RouteNames.goalDetails: 'هدف مالی',
 };
 
+/// `meta.footer`: the pages the floating footer shows on.
+const Set<String> footerRoutes = {
+  RouteNames.dashboard,
+  RouteNames.transactions,
+  RouteNames.due,
+  RouteNames.tools,
+};
+
 /// `padding-bottom: var(--safe-area-bottom)` of the full-height screens.
 Widget _safeBottom(Widget child) =>
     SafeArea(top: false, left: false, right: false, child: child);
@@ -83,8 +93,12 @@ GoRoute _route(String path, String name, {List<RouteBase> routes = const []}) =>
       path: path,
       name: name,
       routes: routes,
-      pageBuilder: (context, state) =>
-          FadeTransitionPage(key: state.pageKey, name: name, child: _view(name, state)),
+      pageBuilder: (context, state) => FadeTransitionPage(
+        key: state.pageKey,
+        name: name,
+        // per page, so the one being left stays in place while the footer moves
+        child: PageBottomSpace(hasFooter: footerRoutes.contains(name), child: _view(name, state)),
+      ),
     );
 
 /// Custom pages (were `<transition>` + currentPage blocks): slide or slide-up
@@ -162,7 +176,9 @@ List<RouteBase> buildRoutes() => [
             // each widget's own settings page, e.g. /widget-settings/quick-access
             _route('widget-settings/quick-access', RouteNames.quickAccessSettings),
           ]),
-          _route('/transactions', RouteNames.transactions),
+          _route('/transactions', RouteNames.transactions, routes: [
+            _route('category/:id', RouteNames.transactionsCategory),
+          ]),
           _route('/tx-messages-list', RouteNames.txMessagesList),
           _route('/budget', RouteNames.budget, routes: [
             _route(':id', RouteNames.budgetDetail),

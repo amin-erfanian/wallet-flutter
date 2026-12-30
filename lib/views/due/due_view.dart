@@ -123,6 +123,8 @@ class _DueViewState extends ConsumerState<DueView> with SingleTickerProviderStat
     ];
     _dayKeys.removeWhere((date, _) => !shown.any((group) => group.date == date));
 
+    // the floating footer's room
+    final bottom = MediaQuery.paddingOf(context).bottom;
     final header = _header(p);
     final calendar = _calendar(p, [for (final group in groups) group.date]);
     final Widget content = shown.isEmpty
@@ -145,6 +147,7 @@ class _DueViewState extends ConsumerState<DueView> with SingleTickerProviderStat
       child: _pageScrolls
           ? SingleChildScrollView(
               controller: _pageScroll,
+              padding: EdgeInsets.only(bottom: bottom),
               child: Column(children: [header, calendar, centered(content)]),
             )
           : Column(
@@ -153,8 +156,12 @@ class _DueViewState extends ConsumerState<DueView> with SingleTickerProviderStat
                 calendar,
                 Expanded(
                   child: shown.isEmpty
-                      ? Center(child: SingleChildScrollView(child: content))
-                      : centered(SingleChildScrollView(controller: _listScroll, child: content)),
+                      ? Center(child: SingleChildScrollView(padding: EdgeInsets.only(bottom: bottom), child: content))
+                      : centered(SingleChildScrollView(
+                          controller: _listScroll,
+                          padding: EdgeInsets.only(bottom: bottom),
+                          child: content,
+                        )),
                 ),
               ],
             ),

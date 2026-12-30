@@ -15,6 +15,7 @@ import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
 import '../../../components/view_component/dashboard/widgets/quick_access.dart' show tileColor;
 import '../../../constants/tools_tiles.dart';
+import '../../../layout/page_layout.dart';
 import '../../../plugins/toast/toast.dart';
 import '../../../stores/user/user_notifier.dart';
 import '../../../theme/poolato_colors.dart';
@@ -93,41 +94,34 @@ class _QuickAccessSettingsState extends ConsumerState<QuickAccessSettings> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'تنظیمات دسترسی سریع',
+        returnPath: widget.onClose == null ? '/' : '',
+        onReturn: widget.onClose,
+      ),
+      builder: (context, insets) => ListView(
+        padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(8)) + insets,
         children: [
-          BaseReturnHeader(
-            title: 'تنظیمات دسترسی سریع',
-            returnPath: widget.onClose == null ? '/' : '',
-            onReturn: widget.onClose,
-          ),
-          Expanded(
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(8)),
-              children: [
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _preview(p),
-                        SizedBox(height: space(4)),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: space(1)),
-                          child: Text(
-                            'تا $MAX_QUICK_ACCESS_ITEMS ابزار را برای نمایش در ویجت انتخاب کنید.',
-                            style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant),
-                          ),
-                        ),
-                        SizedBox(height: space(4)),
-                        _list(p),
-                      ],
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kMaxWidth),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _preview(p),
+                  SizedBox(height: space(4)),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: space(1)),
+                    child: Text(
+                      'تا $MAX_QUICK_ACCESS_ITEMS ابزار را برای نمایش در ویجت انتخاب کنید.',
+                      style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant),
                     ),
                   ),
-                ),
-              ],
+                  SizedBox(height: space(4)),
+                  _list(p),
+                ],
+              ),
             ),
           ),
         ],

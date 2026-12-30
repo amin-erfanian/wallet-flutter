@@ -51,7 +51,11 @@ class SelectionHeader extends StatelessWidget {
               key: const ValueKey('selection-back'),
               behavior: HitTestBehavior.opaque,
               onTap: onBack,
-              child: BaseIcon(hasBack ? 'arrow-left' : 'close-circle', size: 26, color: _white),
+              // the button is on the left side here
+              child: Transform.flip(
+                flipX: hasBack,
+                child: BaseIcon(hasBack ? 'back' : 'close-circle', size: 26, color: _white),
+              ),
             ),
           ),
         ],

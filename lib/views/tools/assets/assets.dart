@@ -18,6 +18,7 @@ import '../../../components/general/options.dart';
 import '../../../components/general/price_refresh.dart';
 import '../../../composables/use_main_currency.dart';
 import '../../../constants/asset_sort.dart';
+import '../../../layout/page_layout.dart';
 import '../../../router/config/route_names.dart';
 import '../../../stores/assets/assets_notifier.dart';
 import '../../../stores/user/user_notifier.dart';
@@ -87,65 +88,54 @@ class _AssetsViewState extends ConsumerState<AssetsView>
     final assets = _isPremium ? state.sortedAssets : activeAssetsFirst(state.sortedAssets);
     final shown = _dragged ?? assets;
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          BaseReturnHeader(
-            title: 'دارایی‌های من',
-            returnPath: '/tools',
-            appendCorner: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: space(3),
-              children: [
-                BaseHeaderButton(
-                  key: const ValueKey('assets-header-add'),
-                  icon: 'add',
-                  label: 'افزودن دارایی',
-                  onPressed: _addTransaction,
-                ),
-                Options(
-                  size: 40,
-                  iconSize: 20,
-                  triggerColor: p.surfaceContainer,
-                  iconColor: p.onSurface,
-                  options: [
-                    OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
-                      for (final (mode, text) in [
-                        (ASSET_SORT_MODES['VALUE']!, 'بر اساس ارزش'),
-                        (ASSET_SORT_MODES['CUSTOM']!, 'دستی'),
-                      ])
-                        OptionItem(key: mode, text: text, icon: state.sortMode == mode ? 'tick' : null),
-                    ]),
-                  ],
-                  onOptionClick: _handleMenuAction,
-                ),
+    return PageLayout(
+      header: BaseReturnHeader(
+        title: 'دارایی‌های من',
+        returnPath: '/tools',
+        appendCorner: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: space(3),
+          children: [
+            BaseHeaderButton(
+              key: const ValueKey('assets-header-add'),
+              icon: 'add',
+              label: 'افزودن دارایی',
+              onPressed: _addTransaction,
+            ),
+            Options(
+              options: [
+                OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
+                  for (final (mode, text) in [
+                    (ASSET_SORT_MODES['VALUE']!, 'بر اساس ارزش'),
+                    (ASSET_SORT_MODES['CUSTOM']!, 'دستی'),
+                  ])
+                    OptionItem(key: mode, text: text, icon: state.sortMode == mode ? 'tick' : null),
+                ]),
               ],
+              onOptionClick: _handleMenuAction,
             ),
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(6)),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _summary(p, state),
-                  SizedBox(height: space(4)),
-                  if (state.sortMode == ASSET_SORT_MODES['CUSTOM'])
-                    reorderableCards(
-                      itemCount: shown.length,
-                      keyOf: (index) => ValueKey(shown[index]['id']),
-                      onReorder: (oldIndex, newIndex) => _updateOrder(shown, oldIndex, newIndex),
-                      itemBuilder: (index, dragHandle) => _slot(p, state, shown[index], dragHandle),
-                    )
-                  else
-                    for (final asset in assets) _slot(p, state, asset),
-                  _addCard(p),
-                ],
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
+      ),
+      builder: (context, insets) => SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), space(6)) + insets,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _summary(p, state),
+            SizedBox(height: space(4)),
+            if (state.sortMode == ASSET_SORT_MODES['CUSTOM'])
+              reorderableCards(
+                itemCount: shown.length,
+                keyOf: (index) => ValueKey(shown[index]['id']),
+                onReorder: (oldIndex, newIndex) => _updateOrder(shown, oldIndex, newIndex),
+                itemBuilder: (index, dragHandle) => _slot(p, state, shown[index], dragHandle),
+              )
+            else
+              for (final asset in assets) _slot(p, state, asset),
+            _addCard(p),
+          ],
+        ),
       ),
     );
   }

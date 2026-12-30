@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../components/common/base/base_icon.dart';
 import '../../components/common/base/base_return_header.dart';
 import '../../constants/widgets.dart';
+import '../../layout/page_layout.dart';
 import '../../stores/user/user_notifier.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
@@ -61,78 +62,71 @@ class DashboardSettingsView extends ConsumerWidget {
           ),
         );
 
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          const BaseReturnHeader(title: 'تنظیمات ویجت‌ها', returnPath: '/'),
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: kMaxWidth),
-                child: CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
-                      sliver: SliverToBoxAdapter(child: title('ویجت‌های فعال')),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      sliver: SliverToBoxAdapter(
-                        child: ReorderableListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: EdgeInsets.zero,
-                          buildDefaultDragHandles: false,
-                          itemCount: widgets.length,
-                          onReorderItem: (oldIndex, newIndex) {
-                            final next = [...widgets];
-                            final moved = next.removeAt(oldIndex);
-                            next.insert(newIndex, moved);
-                            save(next);
-                          },
-                          proxyDecorator: (child, index, animation) =>
-                              Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
-                          itemBuilder: (context, index) {
-                            final widget = widgets[index];
-                            return card(
-                              key: ValueKey('active-${widget['key']}'),
-                              button: roundButton('widget-remove-${widget['key']}', 'minus', p['error-shade'],
-                                  const Color(0xFFDD3F33), () => save([for (final w in widgets) if (w['key'] != widget['key']) w])),
-                              name: '${widget['name']}',
-                              trailing: ReorderableDragStartListener(
-                                index: index,
-                                child: BaseIcon('drag', size: 24, color: p.textOnMain10),
-                              ),
-                            );
-                          },
+    return PageLayout(
+      header: const BaseReturnHeader(title: 'تنظیمات ویجت‌ها', returnPath: '/'),
+      builder: (context, insets) => Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: kMaxWidth),
+          child: CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(24, 24 + insets.top, 24, 0),
+                sliver: SliverToBoxAdapter(child: title('ویجت‌های فعال')),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                sliver: SliverToBoxAdapter(
+                  child: ReorderableListView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    padding: EdgeInsets.zero,
+                    buildDefaultDragHandles: false,
+                    itemCount: widgets.length,
+                    onReorderItem: (oldIndex, newIndex) {
+                      final next = [...widgets];
+                      final moved = next.removeAt(oldIndex);
+                      next.insert(newIndex, moved);
+                      save(next);
+                    },
+                    proxyDecorator: (child, index, animation) =>
+                        Transform.scale(scale: 1.02, child: Material(type: MaterialType.transparency, child: child)),
+                    itemBuilder: (context, index) {
+                      final widget = widgets[index];
+                      return card(
+                        key: ValueKey('active-${widget['key']}'),
+                        button: roundButton('widget-remove-${widget['key']}', 'minus', p['error-shade'],
+                            const Color(0xFFDD3F33), () => save([for (final w in widgets) if (w['key'] != widget['key']) w])),
+                        name: '${widget['name']}',
+                        trailing: ReorderableDragStartListener(
+                          index: index,
+                          child: BaseIcon('drag', size: 24, color: p.textOnMain10),
                         ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(24, 32 - 12, 24, 0),
+                sliver: SliverToBoxAdapter(child: title('سایر ویجت‌ها')),
+              ),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(24, 0, 24, 24 + insets.bottom),
+                sliver: SliverList.list(
+                  children: [
+                    for (final widget in libraryWidgets)
+                      card(
+                        key: ValueKey('library-${widget['key']}'),
+                        button: roundButton('widget-add-${widget['key']}', 'add', p['success-shade'],
+                            const Color(0xFF1F9141), () => save([...widgets, widget])),
+                        name: '${widget['name']}',
                       ),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(24, 32 - 12, 24, 0),
-                      sliver: SliverToBoxAdapter(child: title('سایر ویجت‌ها')),
-                    ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-                      sliver: SliverList.list(
-                        children: [
-                          for (final widget in libraryWidgets)
-                            card(
-                              key: ValueKey('library-${widget['key']}'),
-                              button: roundButton('widget-add-${widget['key']}', 'add', p['success-shade'],
-                                  const Color(0xFF1F9141), () => save([...widgets, widget])),
-                              name: '${widget['name']}',
-                            ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

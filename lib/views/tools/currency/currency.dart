@@ -9,9 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../components/common/base/base_header_button.dart';
 import '../../../components/common/base/base_icon.dart';
 import '../../../components/common/base/base_return_header.dart';
+import '../../../components/common/scroll_fade.dart';
 import '../../../components/general/flip_reorder.dart';
 import '../../../components/general/options.dart';
 import '../../../constants/asset_sort.dart';
+import '../../../layout/page_layout.dart';
 import '../../../stores/assets/assets_notifier.dart';
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
@@ -101,46 +103,47 @@ class _CurrencyViewState extends ConsumerState<CurrencyView>
   Widget build(BuildContext context) {
     final p = context.palette;
     final state = ref.watch(assetsProvider);
-    return ColoredBox(
-      color: p.surface,
-      child: Column(
-        children: [
-          // header and tabs stay put; only the list scrolls
-          BaseReturnHeader(title: 'نرخ ارز', returnPath: '/tools', appendCorner: _corner(p, state)),
-          Padding(
-            padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(3)),
-            child: Column(
-              spacing: space(3),
-              children: [
-                rateControls(p, state),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: space(1)),
-                  child: Row(
-                    spacing: space(1.5),
-                    children: [
-                      BaseIcon('clock.outline', size: 14, color: p.onSurfaceVariant),
-                      Expanded(
-                        child: Text(
-                          'آخرین بروزرسانی قیمت‌ها: ${state.lastCurrencySyncPhrase}',
-                          style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant),
+    return PageLayout(
+      // header and tabs stay put; only the list scrolls
+      header: ScrollFade(
+        color: p.surface,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BaseReturnHeader(title: 'نرخ ارز', returnPath: '/tools', isSticky: false, appendCorner: _corner(p, state)),
+            Padding(
+              padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(3)),
+              child: Column(
+                spacing: space(3),
+                children: [
+                  rateControls(p, state),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: space(1)),
+                    child: Row(
+                      spacing: space(1.5),
+                      children: [
+                        BaseIcon('clock.outline', size: 14, color: p.onSurfaceVariant),
+                        Expanded(
+                          child: Text(
+                            'آخرین بروزرسانی قیمت‌ها: ${state.lastCurrencySyncPhrase}',
+                            style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Expanded(
-            child: CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(6)),
-                  sliver: SliverMainAxisGroup(
-                    slivers: selectorType == 'favorite' ? [_favorites(state)] : _all(p, state),
-                  ),
-                ),
-              ],
+          ],
+        ),
+      ),
+      builder: (context, insets) => CustomScrollView(
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(space(4), 0, space(4), space(6)) + insets,
+            sliver: SliverMainAxisGroup(
+              slivers: selectorType == 'favorite' ? [_favorites(state)] : _all(p, state),
             ),
           ),
         ],
@@ -197,10 +200,6 @@ class _CurrencyViewState extends ConsumerState<CurrencyView>
           if (selectorType == 'favorite' && state.favoriteAssets.length > 1) ...[
             SizedBox(width: space(3)),
             Options(
-              size: 40,
-              iconSize: 20,
-              triggerColor: p.surfaceContainer,
-              iconColor: p.onSurface,
               options: [
                 OptionItem(key: 'sort', text: 'مرتب‌سازی', icon: 'sort', children: [
                   for (final mode in FAVORITE_SORT_MODES.values)
