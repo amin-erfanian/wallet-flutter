@@ -95,6 +95,7 @@ flutter:
     - assets/images/profile/
     - assets/images/theme/
     - assets/images/avatar/
+    - assets/images/credit-wallet/
     - assets/templates/
 
   fonts:

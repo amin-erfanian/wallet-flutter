@@ -362,8 +362,8 @@ String getDueReminderSubtitle(Rec? contact, Rec? due) =>
 typedef CreditReminderOccurrence = ({Rec reminder, CreditBill bill, DateTime fireAt});
 
 /// Every time a credit wallet's reminders fire between from and to: one per
-/// reminder and bill with something left to pay, counted from the bill's last
-/// day.
+/// reminder and bill with something left to pay, counted from the bill's due
+/// date.
 List<CreditReminderOccurrence> getCreditReminderOccurrences(
         CreditStatement? statement, List<Rec> reminders, ReminderWindow window) =>
     [
@@ -374,14 +374,14 @@ List<CreditReminderOccurrence> getCreditReminderOccurrences(
             (reminder: reminder, bill: bill, fireAt: fireAt),
     ];
 
-/// "💳 مهلت پرداخت اسنپ‌پی: فردا، 5 بهمن" / "4,750,000 تومان برای پرداخت مانده."
+/// "💳 سررسید پرداخت اسنپ‌پی: فردا، 1 بهمن" / "4,750,000 تومان برای پرداخت مانده."
 NotificationContent getCreditReminderContent(Rec wallet, CreditReminderOccurrence occurrence, MainCurrency main) {
   final offsetDays = jsNumber(occurrence.reminder['offsetDays']);
   final dateText = formatJalaaliFullDate(occurrence.bill.dueDate, showDayName: false, showYear: false);
   final body = '${_formatMoney(main, occurrence.bill.remaining, wallet['currency'])} برای پرداخت مانده.';
 
-  if (offsetDays == 0) return (title: '💳 امروز آخرین مهلت پرداخت ${wallet['name']} است', body: body);
-  return (title: '💳 مهلت پرداخت ${wallet['name']}: ${_when(offsetDays)}، $dateText', body: body);
+  if (offsetDays == 0) return (title: '💳 امروز سررسید پرداخت ${wallet['name']} است', body: body);
+  return (title: '💳 سررسید پرداخت ${wallet['name']}: ${_when(offsetDays)}، $dateText', body: body);
 }
 
 /// DAILY_REMINDER_CONTENT

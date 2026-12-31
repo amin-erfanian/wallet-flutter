@@ -7,7 +7,7 @@
 // - a purchase is one expense on the wallet. How it's paid back is on the
 //   transaction itself, as `credit`:
 //     { kind: 'monthly' }
-//     { kind: 'installment', count, downPayment, installmentAmount,
+//     { kind: 'installment', count, dueOn, downPayment, installmentAmount,
 //       installments: [{ dueDate, amount }] }
 // - paying the service is a transfer into the wallet. One with
 //   `credit: { purchaseId }` is that purchase's down payment.
@@ -25,8 +25,6 @@ import 'js_array.dart';
 import 'js_values.dart';
 import 'rec.dart';
 
-const int _defaultDueDay = 5;
-
 num _number(Object? value) {
   final n = jsNumber(value);
   return n.isNaN ? 0 : jsNum(n);
@@ -38,6 +36,12 @@ String getDueDate(String date, int months, int day) {
   final p = getMonthStart(date, months).split('/').map(int.parse).toList();
   return '${p[0]}/${p[1]}/${math.min(day, jalaaliMonthLength(p[0], p[1]))}';
 }
+
+int _dayOf(String date) => int.parse(date.split('/')[2]);
+
+/// When something bought on [date] and paid at once, the month after, is due.
+String getMonthlyDueDate(String date, String? dueOn) =>
+    getDueDate(date, 1, dueOn == dueOnPurchaseDay ? _dayOf(date) : 1);
 
 String _toMonthKey(String date) => date.split('/').take(2).map(int.parse).join('/');
 
@@ -59,7 +63,7 @@ PurchasePlan buildPurchasePlan({
   num installmentAmount = 0,
   required num amount,
   required String date,
-  int dueDay = _defaultDueDay,
+  String dueOn = dueOnMonthStart,
 }) {
   if (kind == creditMonthly) return (credit: {'kind': kind}, fee: 0, error: null);
 
@@ -75,10 +79,12 @@ PurchasePlan buildPurchasePlan({
   // the last one takes the rounding, so they add up to exactly what's owed
   final others = installmentAmount * (length - 1);
   final last = jsNum(amount + fee - downPayment - others);
+  final dueDay = dueOn == dueOnPurchaseDay ? _dayOf(date) : 1;
   return (
     credit: {
       'kind': kind,
       'count': count,
+      'dueOn': dueOn,
       'downPayment': downPayment,
       'installmentAmount': installmentAmount,
       'installments': [
@@ -182,6 +188,8 @@ class CreditBill {
 
   /// 'jy/jm'
   final String month;
+
+  /// Its first unpaid part's.
   final String dueDate;
   final List<CreditPart> parts;
   final num amount;
@@ -246,7 +254,7 @@ class CreditStatement {
 // A purchase split into what's due when. The transaction's own amount is
 // what's owed: one changed without its plan (an older version of the app)
 // still adds up, in the last installment.
-List<CreditPart> _splitPurchase(_Purchase purchase, int dueDay) {
+List<CreditPart> _splitPurchase(_Purchase purchase) {
   final credit = purchase.credit;
   final installments = credit['installments'];
   if (credit['kind'] != creditInstallment || installments is! List || installments.isEmpty) {
@@ -257,9 +265,15 @@ List<CreditPart> _splitPurchase(_Purchase purchase, int dueDay) {
         number: 1,
         count: 1,
         amount: purchase.total,
-        dueDate: getDueDate(purchase.date, 1, dueDay),
+        dueDate: getMonthlyDueDate(purchase.date, credit['dueOn'] as String?),
       ),
     ];
+  }
+
+  // one saved before dueOn has its wallet's old settlement day in its dates
+  String dueDateOf(Object? installment) {
+    final date = '${(installment as Map)['dueDate']}';
+    return credit['dueOn'] == null ? getMonthStart(date, 0) : date;
   }
 
   final count = installments.length;
@@ -275,7 +289,7 @@ List<CreditPart> _splitPurchase(_Purchase purchase, int dueDay) {
       number: 0,
       count: count,
       amount: downPayment,
-      dueDate: '${(installments.first as Map)['dueDate']}',
+      dueDate: dueDateOf(installments.first),
     ));
   }
   for (var i = 0; i < count; i++) {
@@ -288,7 +302,7 @@ List<CreditPart> _splitPurchase(_Purchase purchase, int dueDay) {
       number: i + 1,
       count: count,
       amount: amount,
-      dueDate: '${installment['dueDate']}',
+      dueDate: dueDateOf(installment),
     ));
   }
   return parts;
@@ -303,16 +317,19 @@ List<_Purchase> _openingPurchases(Map credit) {
   final purchases = <_Purchase>[];
 
   if (monthly != 0) {
+    final monthlyDate = opening['monthlyDate'];
+    final hasOwnDate = jsTruthy(monthlyDate);
     purchases.add(_Purchase(
       id: 'opening-monthly',
       title: 'خریدهای قبلی',
-      date: date,
+      date: hasOwnDate ? '$monthlyDate' : date,
       createdAt: '',
       isOpening: true,
       total: monthly,
-      credit: const {'kind': creditMonthly},
+      credit: {'kind': creditMonthly, 'dueOn': hasOwnDate ? dueOnPurchaseDay : dueOnMonthStart},
     ));
   }
+  // only in wallets added when the form still asked for it
   if (installment != 0) {
     final count = math.max(1, creditInt(opening['installmentsCount'], 1));
     final plan = buildPurchasePlan(
@@ -321,7 +338,6 @@ List<_Purchase> _openingPurchases(Map credit) {
       installmentAmount: math.max(1, (installment / count).floor()),
       amount: installment,
       date: date,
-      dueDay: settlementOf(credit).toDay,
     );
     purchases.add(_Purchase(
       id: 'opening-installment',
@@ -366,7 +382,6 @@ int _compareParts(CreditPart a, CreditPart b) {
 /// first, a down payment to its own purchase.
 CreditStatement getCreditStatement(Rec wallet, Iterable<Rec> transactions) {
   final credit = wallet['credit'] as Map;
-  final dueDay = settlementOf(credit).toDay;
   final kindsOfWallet = getCreditKinds(credit);
   final defaultKind = kindsOfWallet.isEmpty ? creditMonthly : kindsOfWallet.first;
 
@@ -389,7 +404,7 @@ CreditStatement getCreditStatement(Rec wallet, Iterable<Rec> transactions) {
     }
   }
 
-  final partsByPurchase = {for (final purchase in purchases) purchase.id: _splitPurchase(purchase, dueDay)};
+  final partsByPurchase = {for (final purchase in purchases) purchase.id: _splitPurchase(purchase)};
   final parts = jsSorted(partsByPurchase.values.expand((own) => own), _compareParts);
 
   // down payments first, so the pool doesn't cover them
@@ -426,7 +441,7 @@ CreditStatement getCreditStatement(Rec wallet, Iterable<Rec> transactions) {
       for (final MapEntry(key: month, value: monthParts) in byMonth.entries)
         CreditBill(
           month: month,
-          dueDate: getDueDate('$month/1', 0, dueDay),
+          dueDate: monthParts.firstWhere((part) => !part.isPaid, orElse: () => monthParts.first).dueDate,
           parts: monthParts,
           amount: _amountOf(monthParts),
           paid: roundBalance(_amountOf(monthParts) - _unpaidOf(monthParts)),
@@ -467,27 +482,40 @@ List<CreditBill> getUnpaidBills(CreditStatement? statement) => [
         if (bill.remaining > 0) bill,
     ];
 
-/// Days until the bill's last day, negative once it's late.
+/// Days until the bill's due date, negative once it's late.
 int getBillDaysLeft(CreditBill bill, String today) => getDaysBetween(today, bill.dueDate);
 
 /// A line of a bill: the [month]'s [count] purchases, or installment
 /// [number] of [count] of the purchase [title].
-typedef CreditBillLine = ({String kind, String title, String month, int number, int count, num amount});
+typedef CreditBillLine = ({
+  String kind,
+  String title,
+  String month,
+  int number,
+  int count,
+  num amount,
+  String dueDate,
+});
 
-/// A bill's breakdown: the month's purchases as one line, and a line for
-/// each installment (a down payment that's still owed is one too).
+/// A bill's breakdown: the month's purchases as one line for each day
+/// they're due, and a line for each installment (a down payment that's still
+/// owed is one too).
 List<CreditBillLine> getBillLines(CreditBill bill) {
-  final monthly = [for (final part in bill.parts) if (part.kind == creditMonthly) part];
+  final monthly = <String, List<CreditPart>>{};
+  for (final part in bill.parts) {
+    if (part.kind == creditMonthly) monthly.putIfAbsent(part.dueDate, () => []).add(part);
+  }
   return [
-    if (monthly.isNotEmpty)
+    for (final MapEntry(key: dueDate, value: parts) in monthly.entries)
       (
         kind: creditMonthly,
         title: '',
         // the month they were made in
         month: _toMonthKey(getMonthStart('${bill.month}/1', -1)),
         number: 0,
-        count: monthly.length,
-        amount: _amountOf(monthly),
+        count: parts.length,
+        amount: _amountOf(parts),
+        dueDate: dueDate,
       ),
     for (final part in bill.parts)
       if (part.kind == creditInstallment && part.amount != 0)
@@ -498,6 +526,7 @@ List<CreditBillLine> getBillLines(CreditBill bill) {
           number: part.number,
           count: part.count,
           amount: part.amount,
+          dueDate: part.dueDate,
         ),
   ];
 }

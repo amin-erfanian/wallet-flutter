@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 
 import '../../../theme/poolato_colors.dart';
 import '../../../theme/typography.dart';
+import '../../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../common/base/base_carousel.dart';
 import '../../common/base/base_icon.dart';
+import 'credit_resource_component.dart';
 import 'resource_component.dart';
 
 class ResourceCarousel extends StatelessWidget {
@@ -26,16 +28,20 @@ class ResourceCarousel extends StatelessWidget {
       padding: EdgeInsets.only(bottom: space(6)),
       child: BaseCarousel<Map<String, dynamic>>(
         items: resourceList,
+        // as wide as its amounts need
+        isWide: isCreditWallet,
         itemBuilder: (context, resource) => GestureDetector(
           key: ValueKey('carousel-resource-${resource['id']}'),
           onTap: () => onResourceTap?.call(resource),
-          child: ResourceCard(
-            name: '${resource['name'] ?? ''}',
-            currency: '${resource['currency'] ?? ''}',
-            currentBalance: resource['currentBalance'],
-            color: resource['color'] as String?,
-            icon: '${resource['icon'] ?? 'credit-card'}',
-          ),
+          child: isCreditWallet(resource)
+              ? CreditResourceCard(wallet: resource)
+              : ResourceCard(
+                  name: '${resource['name'] ?? ''}',
+                  currency: '${resource['currency'] ?? ''}',
+                  currentBalance: resource['currentBalance'],
+                  color: resource['color'] as String?,
+                  icon: '${resource['icon'] ?? 'credit-card'}',
+                ),
         ),
         addItem: GestureDetector(
           key: const ValueKey('carousel-add-resource'),

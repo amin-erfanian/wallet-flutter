@@ -53,13 +53,10 @@ void validateResource(Map<String, dynamic> resource) {
     throw const SchemaValidationError('Color is required.');
   }
 
-  // a credit wallet's service, limits, settlement days and what was owed
-  // when it was added
+  // a credit wallet's service, limits and what was owed when it was added
   if (type == 'credit') {
     final credit = resource['credit'];
-    if (credit is! Map ||
-        credit['settlement'] == null ||
-        (credit['monthly'] == null && credit['installment'] == null)) {
+    if (credit is! Map || (credit['monthly'] == null && credit['installment'] == null)) {
       throw const SchemaValidationError('مشخصات کیف اعتباری کامل نیست.');
     }
   }

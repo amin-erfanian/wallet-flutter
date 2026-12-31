@@ -32,7 +32,6 @@ final _wallet = <String, dynamic>{
   'lastModified': 1,
   'credit': {
     'providerKey': 'snapppay',
-    'settlement': {'fromDay': 1, 'toDay': 5},
     'monthly': {'limit': 10 * m},
     'installment': {
       'limit': 20 * m,
@@ -141,11 +140,23 @@ void main() {
       expect(find.text('بیشتر از سقف اعتبار است.'), findsOneWidget);
       await tester.enterText(byKey('input-credit-monthly-used'), '1000000');
       await tester.pumpAndSettle();
+
+      // due by its purchase date, which must be picked
+      expect(byKey('credit-monthly-due'), findsOneWidget);
+      expect(byKey('field-creditMonthlyPurchaseDate'), findsNothing);
+      await tapOn(tester, find.text('تاریخ خرید'));
+      expect(byKey('field-creditMonthlyPurchaseDate'), findsOneWidget);
+      await tapOn(tester, byKey('credit-submit'));
+      expect(find.text('تاریخ خرید را انتخاب کنید.'), findsOneWidget);
+      await tapOn(tester, find.text('اول ماه'));
+      expect(byKey('field-creditMonthlyPurchaseDate'), findsNothing);
       await saveWith(tester, byKey('credit-submit'));
 
       expect(container.read(resourceProvider).resourceList, hasLength(total + 1));
       final wallet = container.read(creditWalletsProvider).single;
       expect(wallet['currentBalance'], -m);
+      expect((wallet['credit'] as Map).containsKey('settlement'), isFalse);
+      expect(wallet['credit']['opening']['monthlyDate'], isNull);
       expect(container.read(creditStatementsProvider)[wallet['id']]!.owed, m);
       expect(byKey('credit-wallet-${wallet['id']}'), findsOneWidget);
 
@@ -175,6 +186,7 @@ void main() {
 
       await tapOn(tester, find.descendant(of: byKey('credit-repayment'), matching: find.text('اقساطی')));
       await tapOn(tester, byKey('repayment-count-4'));
+      await tapOn(tester, find.descendant(of: byKey('credit-repayment'), matching: find.text('تاریخ خرید')));
       TextField input(String field) => tester.widget<TextField>(byKey('input-$field'));
       expect(input('creditDownPayment').controller!.text, '2,000,000');
       expect(input('creditInstallmentAmount').controller!.text, '2,000,000');
@@ -193,6 +205,7 @@ void main() {
           .transactionList
           .firstWhere((t) => t['credit'] is Map && t['credit']['kind'] == 'installment');
       expect(purchase['commissionAmount'], anyOf('750,000', 750000));
+      expect(purchase['credit']['dueOn'], 'purchase-day');
       expect(container.read(transactionProvider.notifier).getDownPayments(purchase['id']), hasLength(1));
       expect(_balance(container, 'a'), before - 2 * m);
       expect(_balance(container, 'snapp'), -6.75 * m);
@@ -226,6 +239,23 @@ void main() {
       await saveWith(tester, find.text('حذف کن!'));
       expect(container.read(creditWalletsProvider), isEmpty);
       expect(byKey('credit-wallet-detail-snapp'), findsNothing);
+      await endApp(tester, container);
+    });
+
+    testWidgets('its card on the dashboard shows what is left of each credit ($name phone)', (tester) async {
+      final container = await bootApp(tester, size);
+      await _addWallet(tester, container);
+      await _addPurchase(tester, container);
+      routerOf(tester).go('/');
+      await tester.pumpAndSettle();
+      final card = byKey('carousel-resource-snapp');
+      expect(card, findsOneWidget);
+      expect(find.descendant(of: card, matching: find.text('ماهانه (تومان)'), skipOffstage: false), findsOneWidget);
+      expect(tester.widget<Text>(byKey('credit-left-monthly')).data, '10,000,000');
+      expect(tester.widget<Text>(byKey('credit-left-installment')).data, '14,000,000');
+      expect(tester.getSize(card).height, tester.getSize(byKey('carousel-resource-a')).height);
+      await tapOn(tester, card);
+      expect(byKey('credit-wallet-detail-snapp'), findsOneWidget);
       await endApp(tester, container);
     });
 

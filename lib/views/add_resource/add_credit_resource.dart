@@ -1,16 +1,20 @@
 // Port of views/add-resource/add-credit-resource.vue: a full-height sheet to
 // add (or, with an existing one, edit) a credit wallet: its service, the
-// limits of its monthly and installment credits, what's already owed, and
-// the days its bill is paid in. The state is [CreditWalletForm]'s.
+// limits of its monthly and installment credits, and the monthly debt it
+// already has. The state is [CreditWalletForm]'s.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../components/common/base/base_bottom_sheet.dart';
 import '../../components/common/base/base_button.dart';
+import '../../components/common/base/base_expand.dart';
 import '../../components/common/base/base_icon.dart';
 import '../../components/common/base/base_sheet_header.dart';
+import '../../components/common/base/base_tab_switcher.dart';
 import '../../components/common/base/base_text_input_new.dart';
 import '../../components/common/base/base_toggle.dart';
+import '../../components/general/date_picker.dart';
 import '../../components/general/loading_circle_tick.dart';
 import '../../components/shared/form_fields.dart' show LabeledField;
 import '../../components/view_component/tools/credit/credit_provider_logo.dart';
@@ -21,6 +25,8 @@ import '../../stores/resource/resource_notifier.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
 import '../../utilities/error_reporter.dart';
+import '../../utilities/get_formatted_date.dart' show formatJalaaliFullDate;
+import '../../utilities/jalaali_calculations.dart' show getCurrentJalaaliDateTime;
 import 'credit_form.dart';
 import 'resource_form_parts.dart';
 
@@ -89,6 +95,17 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
     _form.addCount(_newCount.text);
   }
 
+  Future<void> _pickMonthlyDate() async {
+    final picked = await showPoolatoSheet<String>(
+      context,
+      builder: (sheetContext) => DatePicker(
+        value: _form.monthlyDate.isEmpty ? getCurrentJalaaliDateTime() : _form.monthlyDate,
+        onChanged: (value) => Navigator.of(sheetContext).pop(value),
+      ),
+    );
+    if (picked != null && mounted) _form.setMonthlyDate(picked);
+  }
+
   Future<void> _save() async {
     if (_form.isSaving || !_form.validate()) return;
     final navigator = Navigator.of(context);
@@ -120,8 +137,9 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
     final fields = <Widget>[
       // a wallet's service can't change once it's made
       if (!form.isEditing) _providers(p),
-      if (form.isCustomProvider)
-        BaseTextInputNew(
+      BaseExpand(
+        isOpen: form.isCustomProvider,
+        builder: () => BaseTextInputNew(
           name: 'creditProviderName',
           label: 'نام سرویس',
           required: true,
@@ -133,37 +151,15 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
           value: form.name,
           onChanged: form.setName,
         ),
+      ),
       _kindSection(p, creditMonthly, 'اعتبار ماهانه', 'خرید این ماه، تسویه یکجا ماه بعد', [
         _limitInput(p, creditMonthly),
-        _usedInput(p, creditMonthly, 'بدهی فعلی',
-            hint: 'اگر از قبل خرید کرده‌ای؛ در تسویه ماه بعد حساب می‌شود.'),
+        _monthlyUsedInput(p),
+        BaseExpand(isOpen: form.monthly.used.isNotEmpty, builder: () => _monthlyDue(p)),
       ]),
       _kindSection(p, creditInstallment, 'اعتبار اقساطی', 'خرید و بازپرداخت در چند ماه', [
         _limitInput(p, creditInstallment),
         _counts(p),
-        _pair(
-          _usedInput(p, creditInstallment, 'مانده اقساط قبلی'),
-          BaseTextInputNew(
-            name: 'creditInstallmentUsedCount',
-            label: 'در چند قسط',
-            direction: TextDirection.ltr,
-            keyboardType: TextInputType.number,
-            placeholder: '0',
-            isError: form.errorOf('installmentUsedCount').isNotEmpty,
-            hint: form.errorOf('installmentUsedCount'),
-            hintIcon: true,
-            value: form.installment.usedCount,
-            onChanged: form.setUsedCount,
-          ),
-        ),
-      ]),
-      _section(p, [
-        _naming(p, 'مهلت پرداخت', 'روزهایی از ماه که خریدهای ماهانه ماه قبل و اقساط با هم پرداخت می‌شوند'),
-        _pair(
-          _dayInput('creditSettlementFrom', 'از روز', form.fromDay, form.setFromDay),
-          _dayInput('creditSettlementTo', 'تا روز', form.toDay, form.setToDay),
-        ),
-        if (form.errorOf('settlement').isNotEmpty) _error(p, form.errorOf('settlement')),
       ]),
       if (form.errorOf('kinds').isNotEmpty) _error(p, form.errorOf('kinds')),
     ];
@@ -182,7 +178,7 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
               slivers: [
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), 0),
-                  sliver: SliverToBoxAdapter(child: _column(4, fields)),
+                  sliver: SliverToBoxAdapter(child: columnWithGaps(space(4), fields)),
                 ),
                 // pushed to the bottom (margin-top: auto)
                 SliverFillRemaining(
@@ -215,23 +211,26 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
         ],
       );
 
-  static Widget _pair(Widget first, Widget second) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [Expanded(child: first), SizedBox(width: space(2)), Expanded(child: second)],
-      );
-
   Widget _error(PoolatoColors p, String text) =>
       Text(text, style: PoolatoTypography.bodySmall.copyWith(color: p.error));
 
   Widget _providers(PoolatoColors p) => _column(1.5, [
         Text('سرویس‌دهنده', style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
-        Row(
-          children: [
-            for (final provider in creditProviders) ...[
-              if (provider != creditProviders.first) SizedBox(width: space(2)),
-              Expanded(child: _provider(p, provider)),
-            ],
-          ],
+        // scrolls over the form's side padding, to the sheet's edges
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final provider in creditProviders) ...[
+                  if (provider != creditProviders.first) SizedBox(width: space(2)),
+                  _provider(p, provider),
+                ],
+              ],
+            ),
+          ),
         ),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -271,6 +270,8 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
         onTap: () => _form.selectProvider(provider),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
+          // on a phone the last one in view is cut off, which hints at the rest
+          width: 84,
           constraints: const BoxConstraints(minHeight: 76),
           padding: EdgeInsets.symmetric(vertical: space(2), horizontal: space(1)),
           decoration: BoxDecoration(
@@ -298,7 +299,7 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
           border: Border.all(color: p['surface-outline-variant']),
           borderRadius: BorderRadius.circular(space(4)),
         ),
-        child: _column(3, children),
+        child: columnWithGaps(space(3), children),
       );
 
   Widget _naming(PoolatoColors p, String title, String subtitle) => Column(
@@ -329,7 +330,7 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
           ),
         ),
       ),
-      if (isEnabled) ...fields,
+      BaseExpand(isOpen: isEnabled, builder: () => columnWithGaps(space(3), fields)),
     ]);
   }
 
@@ -358,32 +359,55 @@ class _AddCreditResourceState extends ConsumerState<AddCreditResource> {
     );
   }
 
-  Widget _usedInput(PoolatoColors p, String kind, String label, {String hint = ''}) {
-    final error = _form.errorOf('${kind}Used');
+  Widget _monthlyUsedInput(PoolatoColors p) {
+    final error = _form.errorOf('monthlyUsed');
     return BaseTextInputNew(
-      name: 'credit-$kind-used',
-      label: label,
+      name: 'credit-monthly-used',
+      label: 'بدهی فعلی',
       direction: TextDirection.ltr,
       keyboardType: TextInputType.number,
       placeholder: '0',
       isError: error.isNotEmpty,
-      hint: error.isNotEmpty ? error : hint,
+      hint: error.isNotEmpty ? error : 'اگر از قبل خرید کرده‌ای.',
       hintIcon: true,
-      value: _form.kindForm(kind).used,
-      onChanged: (value) => _form.setUsed(kind, value),
+      value: _form.monthly.used,
+      onChanged: _form.setMonthlyUsed,
       append: _unit(p),
     );
   }
 
-  Widget _dayInput(String name, String label, String value, ValueChanged<String> onChanged) => BaseTextInputNew(
-        name: name,
-        label: label,
-        direction: TextDirection.ltr,
-        keyboardType: TextInputType.number,
-        isError: _form.errorOf('settlement').isNotEmpty,
-        value: value,
-        onChanged: onChanged,
-      );
+  // when the monthly debt is due: next month's 1st, or by its purchase date
+  Widget _monthlyDue(PoolatoColors p) {
+    final label = PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant);
+    final date = _form.monthlyDate;
+    return columnWithGaps(space(3), [
+      _column(1.5, [
+        Text('سررسید بدهی فعلی', style: label),
+        BaseTabSwitcher(
+          tabs: [for (final e in creditDueOnLabels.entries) (key: e.key, label: e.value)],
+          value: _form.monthlyDueOn,
+          onChanged: _form.setMonthlyDueOn,
+        ),
+      ]),
+      BaseExpand(
+        isOpen: _form.isDueOnPurchaseDay,
+        builder: () => BaseTextInputNew(
+          name: 'creditMonthlyPurchaseDate',
+          readOnly: true,
+          onTap: _pickMonthlyDate,
+          required: true,
+          label: 'تاریخ خرید',
+          placeholder: 'انتخاب کنید',
+          isError: _form.errorOf('monthlyDate').isNotEmpty,
+          hint: _form.errorOf('monthlyDate'),
+          hintIcon: true,
+          value: date.isEmpty ? '' : formatJalaaliFullDate(date),
+          onChanged: (_) {},
+        ),
+      ),
+      Text(_form.monthlyDueText, key: const ValueKey('credit-monthly-due'), style: label),
+    ]);
+  }
 
   Widget _counts(PoolatoColors p) {
     Widget chip({

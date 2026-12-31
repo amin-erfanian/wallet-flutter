@@ -13,7 +13,6 @@ const Rec wallet = {
   'currency': 'تومان',
   'credit': {
     'providerKey': 'snapppay',
-    'settlement': {'fromDay': 1, 'toDay': 5},
     'monthly': {'limit': 10 * m},
     'installment': {
       'limit': 20 * m,
@@ -36,9 +35,16 @@ Rec monthly(num amount, String date, [Rec rest = const {}]) => {
       ...rest,
     };
 
-Rec inInstallments(num amount, String date, {required int count, num downPayment = 0, required num each}) {
+Rec inInstallments(num amount, String date,
+    {required int count, num downPayment = 0, required num each, String dueOn = 'month-start'}) {
   final (:credit, :fee, error: _) = buildPurchasePlan(
-      kind: 'installment', amount: amount, date: date, count: count, downPayment: downPayment, installmentAmount: each);
+      kind: 'installment',
+      amount: amount,
+      date: date,
+      count: count,
+      downPayment: downPayment,
+      installmentAmount: each,
+      dueOn: dueOn);
   return monthly(amount, date, {
     'credit': credit,
     'hasCommission': fee > 0,
@@ -77,7 +83,6 @@ void main() {
     PurchasePlan plan(num amount, {int count = 4, num downPayment = 0, required num each}) => buildPurchasePlan(
         kind: 'installment',
         date: '1405/10/9',
-        dueDay: 5,
         amount: amount,
         count: count,
         downPayment: downPayment,
@@ -87,10 +92,16 @@ void main() {
       final (:credit, :fee, error: _) = plan(8 * m, downPayment: 2 * m, each: 2.25 * m);
       expect(fee, 0.75 * m);
       expect(credit!['installments'], [
-        {'dueDate': '1405/11/5', 'amount': 2.25 * m},
-        {'dueDate': '1405/12/5', 'amount': 2.25 * m},
-        {'dueDate': '1406/1/5', 'amount': 2.25 * m},
+        {'dueDate': '1405/11/1', 'amount': 2.25 * m},
+        {'dueDate': '1405/12/1', 'amount': 2.25 * m},
+        {'dueDate': '1406/1/1', 'amount': 2.25 * m},
       ]);
+    });
+
+    test('installments can be due on the purchase’s own day', () {
+      final purchase = inInstallments(8 * m, '1405/10/30', count: 4, each: 2 * m, dueOn: 'purchase-day');
+      expect([for (final i in purchase['credit']['installments'] as List) i['dueDate']],
+          ['1405/11/30', '1405/12/29', '1406/1/30', '1406/2/30']);
     });
 
     test('rounded parts are no fee and add up to the amount', () {
@@ -118,11 +129,33 @@ void main() {
       final statement = getCreditStatement(wallet, all);
       final bill = billOf(statement, '1405/11');
       expect(bill.remaining, 4.75 * m);
-      expect(bill.dueDate, '1405/11/5');
+      expect(bill.dueDate, '1405/11/1');
       expect([for (final line in getBillLines(bill)) line.amount], [2 * m, 2 * m, 0.75 * m]);
       expect(billOf(statement, '1405/12').remaining, 2.75 * m);
       expect(statement.kinds['monthly']!.remaining, 8 * m);
       expect(statement.kinds['installment']!.remaining, 11.75 * m);
+    });
+
+    test('a bill is due with its first unpaid part', () {
+      final mixed = [food[0], inInstallments(3 * m, '1405/10/12', count: 3, each: m, dueOn: 'purchase-day')];
+      expect(billOf(getCreditStatement(wallet, mixed), '1405/11').dueDate, '1405/11/1');
+      final partly = getCreditStatement(wallet, [...mixed, payment(1.5 * m, '1405/11/1')]);
+      expect(billOf(partly, '1405/11').dueDate, '1405/11/12');
+    });
+
+    test('a purchase saved with an old settlement day is due on the 1st', () {
+      final credit = {...headphones['credit'] as Map}..remove('dueOn');
+      final old = <String, dynamic>{
+        ...headphones,
+        'credit': {
+          ...credit,
+          'installments': [
+            for (final i in credit['installments'] as List)
+              {...i as Map, 'dueDate': '${i['dueDate']}'.replaceFirst(RegExp(r'1$'), '5')},
+          ],
+        },
+      };
+      expect(getCreditStatement(wallet, [old]).bills.first.dueDate, '1405/11/1');
     });
 
     test('a payment goes to the oldest bill, a part of it leaves the rest', () {
@@ -182,6 +215,25 @@ void main() {
     });
   });
 
+  test('monthly debt a wallet is added with can be due by its purchase date', () {
+    final bills = getCreditStatement({
+      ...wallet,
+      'credit': {
+        ...wallet['credit'] as Map<String, Object?>,
+        'opening': {
+          'date': '1405/10/9',
+          'monthly': m,
+          'monthlyDate': '1405/9/20',
+          'installment': 0,
+          'installmentsCount': 0,
+        },
+      },
+    }, [monthly(2 * m, '1405/9/25')]).bills;
+    expect(bills.single.dueDate, '1405/10/1');
+    expect([for (final line in getBillLines(bills.single)) (line.dueDate, line.amount)],
+        [('1405/10/1', 2 * m), ('1405/10/20', m)]);
+  });
+
   group('a purchase being saved', () {
     const bank = {'id': 'bank', 'currency': 'تومان'};
     CreditPurchaseFields save(Rec? source) => getCreditPurchaseFields(
@@ -220,8 +272,8 @@ void main() {
     final purchase = monthly(m, '1405/10/9');
 
     final occurrences = getCreditReminderOccurrences(getCreditStatement(wallet, [purchase]), reminders, window);
-    // 4 Bahman
-    expect(occurrences.single.fireAt, DateTime(2027, 1, 24, 21));
+    // 30 Dey, a day before 1 Bahman
+    expect(occurrences.single.fireAt, DateTime(2027, 1, 20, 21));
     expect(
       getCreditReminderOccurrences(
           getCreditStatement(wallet, [purchase, payment(m, '1405/10/20')]), reminders, window),

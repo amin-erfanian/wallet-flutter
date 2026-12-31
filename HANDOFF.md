@@ -2,7 +2,7 @@
 
 > **To the next Claude session:** read this file first, then `MIGRATION_PLAN.md` (full plan + inventories) and `PROGRESS.md` (detailed checklist). Continue from "Next steps" below. Update this file and `PROGRESS.md` at the end of every work session.
 
-Last updated: 2026-12-30 (session 11)
+Last updated: 2026-12-31 (session 12)
 
 > **Session 6 ran on a different machine** (see section 6, "Machine B"): the repo is at `C:\Users\Server\Desktop\poolato\{client,wallet-flutter,server}` and **there is no Flutter SDK**. Session 6 code was written without the SDK; **the user then tested it on their side and reported it OK** (2026-12-23), and it was committed.
 
@@ -10,8 +10,8 @@ Last updated: 2026-12-30 (session 11)
 
 ## 1. What the project is
 
-- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v2.2.0 (versionCode 76)**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
-  - **The port follows client commit `426b0bc2`** (v2.2.0, develop; synced in session 11). After a pull, diff from there (`git -C <client> diff --stat 426b0bc2 HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
+- **Source app (read-only, never modify):** `c:\poolato\client`, Vue 3 + Pinia + IndexedDB + Capacitor 8, now **v2.2.2**. Persian RTL personal-finance app "Poolato". The user pulls new upstream work into it from time to time.
+  - **The port follows client commit `7346959a`** (v2.2.2, develop; synced in session 12). After a pull, diff from there (`git -C <client> diff --stat 7346959a HEAD`), apply what touches already-ported code, then move the marker in PROGRESS.md "Client sync log". Port not-yet-ported features from the new source directly.
 - **Server (read-only reference):** `c:\poolato\server` (Express + Mongoose). Models in `server/models`, routes in `server/routes`.
 - **Target:** `c:\poolato\flutter`, Flutter Android app, Dart package `poolato`. It was created as `client-flutter` and renamed by the user before session 2; older notes may still say `client-flutter`. On machine B the folder is `wallet-flutter` next to `client`.
 - The user sends commands from `c:\poolato`. The user's global CLAUDE.md describes blocked networks and mirrors (see section 6).
@@ -154,6 +154,8 @@ Last updated: 2026-12-30 (session 11)
 **Session 11 (2026-12-30):** applied the client pull 2.1.1 → 2.2.0 (credit wallets; list in PROGRESS.md). Fixed two layout bugs, the first from session 10: on the loans page the header took the whole height, so the content was below the screen, and short pages (loans, a check's page) were centered instead of starting under their header. The new screens were rendered to images and looked at. **Analyze clean, 318 tests pass. No APK built, not checked on a device.**
 
 **Phase status:** 0–15 and goals: code done, automated tests pass; 6–15, goals and the 2.0.0 syncs still need the user's device test.
+
+**Session 12 (2026-12-31):** applied the client changes 2.2.0 → 2.2.2: credit wallets without settlement days, their logos, dashboard cards and form animations (list in PROGRESS.md). No APK built; device test pending.
 
 ## 5. Next steps, in order
 

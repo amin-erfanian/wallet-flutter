@@ -184,7 +184,6 @@ class _CreditWalletDetailViewState extends ConsumerState<CreditWalletDetailView>
   Widget _body(PoolatoColors p, Map<String, dynamic> wallet, CreditStatement statement) {
     final main = ref.watch(mainCurrencyProvider);
     final credit = wallet['credit'] as Map;
-    final settlement = settlementOf(credit);
     String format(num value) {
       final shown = main.toMainUnit(value, wallet['currency']);
       return '${formatNumberWithCommas(shown.amount)} ${shown.currency ?? ''}';
@@ -192,9 +191,6 @@ class _CreditWalletDetailViewState extends ConsumerState<CreditWalletDetailView>
 
     final unpaidBills = getUnpaidBills(statement);
     final settledCount = statement.purchases.where((purchase) => purchase.next == null).length;
-    final settlementText = settlement.fromDay == settlement.toDay
-        ? 'روز ${settlement.toDay} هر ماه'
-        : 'روز ${settlement.fromDay} تا ${settlement.toDay} هر ماه';
     // a service the user added has no preset name: it's the wallet's
     final providerName = findCreditProvider(credit['providerKey']).name;
     final installment = credit[creditInstallment];
@@ -223,7 +219,7 @@ class _CreditWalletDetailViewState extends ConsumerState<CreditWalletDetailView>
       if (unpaidBills.length > 1)
         _specs(p, [
           for (final bill in unpaidBills.skip(1))
-            _row(p, formatSettlementRange(bill.dueDate, settlement), text: format(bill.remaining)),
+            _row(p, formatDueDay(bill.dueDate), text: format(bill.remaining)),
         ]),
       if (statement.purchases.isNotEmpty) ...[
         _title(p, 'خریدهای اقساطی'),
@@ -256,15 +252,14 @@ class _CreditWalletDetailViewState extends ConsumerState<CreditWalletDetailView>
       RemindersCard(
         target: {'type': 'credit', 'id': wallet['id']},
         title: 'یادآور پرداخت',
-        subtitle: '${wallet['name']} · $settlementText',
+        subtitle: '${wallet['name']}',
         max: MAX_CREDIT_REMINDERS,
-        dueNoun: 'مهلت پرداخت',
+        dueNoun: 'سررسید پرداخت',
         hint: 'هر ماه برای پرداخت همان ماه تکرار می‌شود، اگر چیزی برای پرداخت مانده باشد.',
       ),
       _title(p, 'مشخصات کیف اعتباری'),
       _specs(p, [
         _row(p, 'سرویس‌دهنده', text: providerName.isNotEmpty ? providerName : '${wallet['name']}'),
-        _row(p, 'مهلت پرداخت', text: settlementText),
         for (final kind in getCreditKinds(credit))
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

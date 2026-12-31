@@ -26,10 +26,14 @@ class CreditBillCard extends ConsumerWidget {
   final Map<String, dynamic> wallet;
   final VoidCallback onPay;
 
-  static String _lineText(CreditBillLine line) {
-    if (line.kind == creditMonthly) return 'خریدهای ماهانه ${creditMonthName(line.month)} (${line.count})';
+  String _lineText(CreditBillLine line) {
+    // the bill's own date is on top
+    final dayText = line.dueDate == bill.dueDate ? '' : ' · ${formatDueDay(line.dueDate)}';
+    if (line.kind == creditMonthly) {
+      return 'خریدهای ماهانه ${creditMonthName(line.month)} (${line.count})$dayText';
+    }
     if (line.number == 0) return '${line.title} · پیش‌پرداخت';
-    return '${line.title} · قسط ${line.number} از ${line.count}';
+    return '${line.title} · قسط ${line.number} از ${line.count}$dayText';
   }
 
   @override
@@ -76,7 +80,7 @@ class CreditBillCard extends ConsumerWidget {
                   children: [
                     Text('پرداخت ${creditMonthName(bill.month)}',
                         style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
-                    Text('مهلت: ${formatSettlementRange(bill.dueDate, settlementOf(wallet['credit']))}', style: small),
+                    Text('سررسید: ${formatDueDay(bill.dueDate)}', style: small),
                   ],
                 ),
               ),

@@ -2,7 +2,6 @@
 import 'dart:math' as math;
 
 import '../constants/credit_wallets.dart';
-import '../libs/jalaali.dart' show jalaaliMonthLength;
 import 'data_convertor_utilities.dart';
 import 'get_formatted_date.dart';
 import 'js_values.dart';
@@ -17,14 +16,6 @@ bool isCreditWallet(Object? resource) =>
 int creditInt(Object? value, [int orElse = 0]) {
   final n = jsNumber(value);
   return value == null || n.isNaN ? orElse : n.toInt();
-}
-
-/// `credit.settlement`
-CreditSettlement settlementOf(Object? credit) {
-  final settlement = credit is Map ? credit['settlement'] : null;
-  return settlement is Map
-      ? (fromDay: creditInt(settlement['fromDay'], 1), toDay: creditInt(settlement['toDay'], 5))
-      : (fromDay: 1, toDay: 5);
 }
 
 /// The kinds of { monthly, installment } that aren't null, monthly first.
@@ -50,14 +41,8 @@ String getMonthStart(String date, int months) {
   return '${(monthIndex / 12).floor()}/${monthIndex % 12 + 1}/1';
 }
 
-/// "1 تا 5 بهمن": the settlement days, in the month of [date]; "5 بهمن" when
-/// it's one day.
-String formatSettlementRange(String date, CreditSettlement settlement) {
-  final p = _split(date);
-  final lastDay = math.min(settlement.toDay, jalaaliMonthLength(p[0], p[1]));
-  final lastDayText = formatJalaaliFullDate('${p[0]}/${p[1]}/$lastDay', showDayName: false, showYear: false);
-  return settlement.fromDay < lastDay ? '${settlement.fromDay} تا $lastDayText' : lastDayText;
-}
+/// "1 بهمن"
+String formatDueDay(String date) => formatJalaaliFullDate(date, showDayName: false, showYear: false);
 
 /// Whole days from one Jalaali date to another; negative when it's past.
 int getDaysBetween(String from, String to) =>

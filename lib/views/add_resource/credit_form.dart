@@ -16,11 +16,11 @@ import '../../utilities/js_values.dart';
 
 // the presets are in toman; the limits are typed in the main unit
 const String _presetCurrency = 'تومان';
-const int _lastDay = 31;
 
-/// One of the form's credits. [counts] and [usedCount] are for installments.
+/// One of the form's credits. [used] is for the monthly one, [counts] for
+/// installments.
 class CreditKindForm {
-  CreditKindForm({this.isEnabled = false, this.limit = '', this.used = '', this.counts = const [], this.usedCount = ''});
+  CreditKindForm({this.isEnabled = false, this.limit = '', this.used = '', this.counts = const []});
 
   bool isEnabled;
   String limit;
@@ -28,7 +28,6 @@ class CreditKindForm {
   /// what's already owed
   String used;
   List<int> counts;
-  String usedCount;
 }
 
 class CreditWalletForm extends ChangeNotifier {
@@ -62,8 +61,11 @@ class CreditWalletForm extends ChangeNotifier {
 
   String providerKey = '';
   String name = '';
-  String fromDay = '';
-  String toDay = '';
+
+  /// When the monthly debt is due: [dueOnMonthStart], or [dueOnPurchaseDay]
+  /// a month after [monthlyDate], which must then be picked.
+  String monthlyDueOn = dueOnMonthStart;
+  String monthlyDate = '';
   CreditKindForm monthly = CreditKindForm();
   CreditKindForm installment = CreditKindForm();
 
@@ -73,8 +75,8 @@ class CreditWalletForm extends ChangeNotifier {
   bool isSaving = false;
   bool isSaved = false;
 
-  /// By field: name, monthlyLimit, monthlyUsed, installmentLimit,
-  /// installmentUsed, installmentUsedCount, settlement, counts, kinds.
+  /// By field: name, monthlyLimit, monthlyUsed, monthlyDate,
+  /// installmentLimit, counts, kinds.
   final Map<String, String> _errors = {};
   String errorOf(String field) => _errors[field] ?? '';
 
@@ -114,22 +116,32 @@ class CreditWalletForm extends ChangeNotifier {
   void _fill(CreditProvider provider) {
     providerKey = provider.key;
     name = provider.name;
-    fromDay = '${provider.settlement.fromDay}';
-    toDay = '${provider.settlement.toDay}';
+    monthlyDueOn = dueOnMonthStart;
+    monthlyDate = '';
     monthly = _presetMonthly(provider);
     installment = _presetInstallment(provider);
   }
 
+  Map get _existingOpening {
+    final credit = existingResource?['credit'];
+    final opening = credit is Map ? credit['opening'] : null;
+    return opening is Map ? opening : const {};
+  }
+
+  // when the wallet was added, which what was owed then is counted from
+  late final String _openingDate = '${_existingOpening['date'] ?? getCurrentJalaaliDateTime()}';
+
   // a credit the wallet doesn't have shows its service's preset, switched off
   void _fillFromExisting() {
     final credit = existingResource!['credit'] as Map;
-    final opening = credit['opening'] is Map ? credit['opening'] as Map : const {};
+    final opening = _existingOpening;
     final provider = findCreditProvider(credit['providerKey']);
-    final settlement = settlementOf(credit);
     _fill(provider);
     name = '${existingResource!['name'] ?? ''}';
-    fromDay = '${settlement.fromDay}';
-    toDay = '${settlement.toDay}';
+    if (jsTruthy(opening['monthlyDate'])) {
+      monthlyDueOn = dueOnPurchaseDay;
+      monthlyDate = '${opening['monthlyDate']}';
+    }
 
     final ownMonthly = credit[creditMonthly];
     monthly = ownMonthly is Map
@@ -141,14 +153,11 @@ class CreditWalletForm extends ChangeNotifier {
         : (_presetMonthly(provider)..isEnabled = false);
 
     final ownInstallment = credit[creditInstallment];
-    final usedCount = creditInt(opening['installmentsCount']);
     installment = ownInstallment is Map
         ? CreditKindForm(
             isEnabled: true,
             limit: _toTyped(ownInstallment['limit'], currency),
             counts: [for (final count in ownInstallment['counts'] as List? ?? const []) creditInt(count)],
-            used: _toTyped(opening['installment'], currency),
-            usedCount: usedCount == 0 ? '' : '$usedCount',
           )
         : (_presetInstallment(provider)..isEnabled = false);
   }
@@ -196,24 +205,26 @@ class CreditWalletForm extends ChangeNotifier {
   void setLimit(String kind, String rawValue) =>
       _setAmount(kind, rawValue, (amount) => kindForm(kind).limit = amount);
 
-  void setUsed(String kind, String rawValue) => _setAmount(kind, rawValue, (amount) => kindForm(kind).used = amount);
+  void setMonthlyUsed(String rawValue) => _setAmount(creditMonthly, rawValue, (amount) => monthly.used = amount);
 
-  void setUsedCount(String rawValue) {
-    final count = parseTypedAmount(rawValue, 2);
-    if (count == null) return;
-    installment.usedCount = count;
-    _errors.remove('installmentUsedCount');
+  bool get isDueOnPurchaseDay => monthlyDueOn == dueOnPurchaseDay;
+
+  void setMonthlyDueOn(String dueOn) {
+    monthlyDueOn = dueOn;
+    _errors.remove('monthlyDate');
     notifyListeners();
   }
 
-  void setFromDay(String rawValue) => _setDay(rawValue, (day) => fromDay = day);
-  void setToDay(String rawValue) => _setDay(rawValue, (day) => toDay = day);
-  void _setDay(String rawValue, void Function(String day) set) {
-    final day = parseTypedAmount(rawValue, 2);
-    if (day == null) return;
-    set(day);
-    _errors.remove('settlement');
+  void setMonthlyDate(String date) {
+    monthlyDate = date;
+    _errors.remove('monthlyDate');
     notifyListeners();
+  }
+
+  String get monthlyDueText {
+    if (isDueOnPurchaseDay && monthlyDate.isEmpty) return 'سررسید پرداخت: یک ماه بعد از تاریخ خرید';
+    final dueDate = getMonthlyDueDate(isDueOnPurchaseDay ? monthlyDate : _openingDate, monthlyDueOn);
+    return 'سررسید پرداخت: ${formatDueDay(dueDate)}';
   }
 
   void toggleCount(int count) {
@@ -242,24 +253,21 @@ class CreditWalletForm extends ChangeNotifier {
 
   bool validate() {
     _errors.clear();
-    final from = creditInt(fromDay), to = creditInt(toDay);
-    bool isDay(int day) => day >= 1 && day <= _lastDay;
-    if (!isDay(from) || !isDay(to) || from > to) {
-      _errors['settlement'] = 'روز شروع و پایان مهلت را درست وارد کنید.';
-    }
     for (final kind in creditKinds) {
-      final form = kindForm(kind);
-      if (form.isEnabled && toAmountNumber(form.used) > toAmountNumber(form.limit)) {
-        _errors['${kind}Used'] = 'بیشتر از سقف اعتبار است.';
-      }
       if (_isStillOwed(kind)) {
         _errors['kinds'] = 'این اعتبار هنوز بدهی دارد. اول آن را تسویه کنید، بعد خاموشش کنید.';
       }
     }
-    if (installment.isEnabled && installment.used.isNotEmpty) {
-      final count = creditInt(installment.usedCount);
-      if (count == 0 || count > maxInstallmentCount) {
-        _errors['installmentUsedCount'] = 'تعداد اقساط را وارد کنید.';
+    if (monthly.isEnabled && monthly.used.isNotEmpty) {
+      if (toAmountNumber(monthly.used) > toAmountNumber(monthly.limit)) {
+        _errors['monthlyUsed'] = 'بیشتر از سقف اعتبار است.';
+      }
+      if (isDueOnPurchaseDay) {
+        if (monthlyDate.isEmpty) {
+          _errors['monthlyDate'] = 'تاریخ خرید را انتخاب کنید.';
+        } else if (getDaysBetween(getCurrentJalaaliDateTime(), monthlyDate) > 0) {
+          _errors['monthlyDate'] = 'تاریخ خرید نمی‌تواند در آینده باشد.';
+        }
       }
     }
     if (isCustomProvider && name.trim().isEmpty) _errors['name'] = 'نام سرویس الزامی است.';
@@ -279,22 +287,22 @@ class CreditWalletForm extends ChangeNotifier {
 
   /// The wallet's `credit`, as it's stored.
   Rec buildCredit() {
-    final isOwedInstallments = installment.isEnabled && installment.used.isNotEmpty;
-    final existingCredit = existingResource?['credit'];
-    final existingOpening = existingCredit is Map ? existingCredit['opening'] : null;
+    final isMonthlyOwed = monthly.isEnabled && monthly.used.isNotEmpty;
     return {
       'providerKey': providerKey,
-      'settlement': {'fromDay': creditInt(fromDay), 'toDay': creditInt(toDay)},
       'monthly': monthly.isEnabled ? {'limit': _toStored(monthly.limit)} : null,
       'installment': installment.isEnabled
           ? {'limit': _toStored(installment.limit), 'counts': [...installment.counts]}
           : null,
-      // what was owed when the wallet was added, due from the month after
+      // what was owed when the wallet was added
       'opening': {
-        'date': (existingOpening is Map ? existingOpening['date'] : null) ?? getCurrentJalaaliDateTime(),
-        'monthly': monthly.isEnabled ? _toStored(monthly.used) : 0,
-        'installment': isOwedInstallments ? _toStored(installment.used) : 0,
-        'installmentsCount': isOwedInstallments ? creditInt(installment.usedCount) : 0,
+        'date': _openingDate,
+        'monthly': isMonthlyOwed ? _toStored(monthly.used) : 0,
+        // the purchase date it's due a month after; none: the next month's 1st
+        'monthlyDate': isMonthlyOwed && isDueOnPurchaseDay ? monthlyDate : null,
+        // can't be entered anymore; an older wallet keeps its own
+        'installment': _existingOpening['installment'] ?? 0,
+        'installmentsCount': _existingOpening['installmentsCount'] ?? 0,
       },
     };
   }

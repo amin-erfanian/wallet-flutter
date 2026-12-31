@@ -11,6 +11,7 @@ class CreditRepayment {
     required this.walletId,
     required this.kind,
     this.count,
+    this.dueOn = dueOnMonthStart,
     this.downPayment = '',
     this.installmentAmount = '',
     this.source,
@@ -19,6 +20,7 @@ class CreditRepayment {
   final Object? walletId;
   final String kind;
   final int? count;
+  final String dueOn;
   final String downPayment;
   final String installmentAmount;
 
@@ -27,8 +29,7 @@ class CreditRepayment {
 }
 
 /// The plan of these choices, in the unit they're typed in.
-PurchasePlan getRepaymentPlan(CreditRepayment repayment,
-        {required Rec wallet, required num amount, required String date}) =>
+PurchasePlan getRepaymentPlan(CreditRepayment repayment, {required num amount, required String date}) =>
     buildPurchasePlan(
       kind: repayment.kind,
       count: repayment.count ?? 1,
@@ -36,7 +37,7 @@ PurchasePlan getRepaymentPlan(CreditRepayment repayment,
       installmentAmount: toAmountNumber(repayment.installmentAmount),
       amount: amount,
       date: date,
-      dueDay: settlementOf(wallet['credit']).toDay,
+      dueOn: repayment.dueOn,
     );
 
 /// What a purchase is saved with: [fields] over the transaction's own, and
@@ -51,8 +52,8 @@ CreditPurchaseFields getCreditPurchaseFields(
   CreditPurchaseFields refused(String error) => (fields: const {}, source: null, error: error);
 
   final wallet = Map<String, dynamic>.from(transaction['resource'] as Map);
-  final plan = getRepaymentPlan(repayment,
-      wallet: wallet, amount: toAmountNumber(transaction['amount']), date: '${transaction['date']}');
+  final plan =
+      getRepaymentPlan(repayment, amount: toAmountNumber(transaction['amount']), date: '${transaction['date']}');
   if (plan.error != null) return refused(plan.error!);
 
   final credit = plan.credit!;
@@ -93,6 +94,7 @@ CreditRepayment? toRepayment(Rec transaction, Rec? downPaymentSource, num Functi
     walletId: resource is Map ? resource['id'] : null,
     kind: '${credit['kind']}',
     count: isInstallment ? creditInt(credit['count'], 1) : null,
+    dueOn: '${credit['dueOn'] ?? dueOnMonthStart}',
     downPayment: isInstallment ? toTyped(credit['downPayment']) : '',
     installmentAmount: isInstallment ? toTyped(credit['installmentAmount']) : '',
     source: downPaymentSource,

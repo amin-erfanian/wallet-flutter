@@ -1,6 +1,7 @@
 // Port of constants/credit-wallets.js: credit wallets (کیف اعتباری), "buy
 // now, pay later" services. One wallet can hold two separate credits, each
 // with its own limit.
+import 'dart:ui' show Color;
 
 /// Everything bought this month is settled at once, next month.
 const String creditMonthly = 'monthly';
@@ -26,7 +27,18 @@ const String customCreditProviderKey = 'custom';
 const String creditWalletIcon = 'credit-card';
 const String creditWalletColor = 'powder-blue';
 
-typedef CreditSettlement = ({int fromDay, int toDay});
+/// CREDIT_DUE_ON: the day a purchase's installments, or the monthly debt a
+/// wallet is added with, are due, from the next month on. Other monthly
+/// purchases are always due on the 1st.
+const String dueOnMonthStart = 'month-start';
+
+/// The purchase's own day of the month.
+const String dueOnPurchaseDay = 'purchase-day';
+
+const Map<String, String> creditDueOnLabels = {
+  dueOnMonthStart: 'اول ماه',
+  dueOnPurchaseDay: 'تاریخ خرید',
+};
 
 /// A predefined service. Picking one fills the add form with these values,
 /// all of which the user can change: the services set the limit per user, so
@@ -35,24 +47,21 @@ class CreditProvider {
   const CreditProvider({
     required this.key,
     required this.name,
-    required this.initials,
-    required this.tone,
+    this.brandLight,
+    this.hasTransparentLogo = false,
     required this.monthly,
     required this.installment,
-    this.settlement = (fromDay: 1, toDay: 5),
   });
 
+  /// Also its logo's file name, in assets/images/credit-wallet.
   final String key;
   final String name;
 
-  /// The drawn logo's letters, on [tone]: a --check-badge-* color pair (it
-  /// has a light and a dark version).
-  final String initials;
-  final String tone;
+  /// brand.bgLight, behind the logo; null for a service without one.
+  final Color? brandLight;
 
-  /// The days of the month its bill is paid in, next month's for the monthly
-  /// purchases.
-  final CreditSettlement settlement;
+  /// The logo has no background of its own, so it's smaller, on a tile.
+  final bool hasTransparentLogo;
 
   // one with isEnabled: false starts switched off, but its values are there
   // once the user switches it on
@@ -64,34 +73,39 @@ const List<CreditProvider> creditProviders = [
   CreditProvider(
     key: 'snapppay',
     name: 'اسنپ‌پی',
-    initials: 'اس',
-    tone: 'collected',
+    brandLight: Color(0xFFE6F4FF),
     monthly: (isEnabled: true, limit: 10000000),
-    installment: (isEnabled: true, limit: 20000000, counts: [3, 4, 6]),
+    installment: (isEnabled: true, limit: 20000000, counts: [4]),
   ),
   CreditProvider(
     key: 'digipay',
     name: 'دیجی‌پی',
-    initials: 'دی',
-    tone: 'in_progress',
-    monthly: (isEnabled: true, limit: 5000000),
-    installment: (isEnabled: false, limit: 100000000, counts: [4, 6, 12]),
+    brandLight: Color(0xFFEBEBFF),
+    monthly: (isEnabled: true, limit: null),
+    installment: (isEnabled: false, limit: null, counts: [4, 6]),
   ),
   CreditProvider(
     key: 'torobpay',
     name: 'ترب‌پی',
-    initials: 'تر',
-    tone: 'entrusted',
+    brandLight: Color(0xFFEFFBE6),
+    hasTransparentLogo: true,
     monthly: (isEnabled: false, limit: null),
-    installment: (isEnabled: true, limit: 15000000, counts: [4]),
+    installment: (isEnabled: true, limit: null, counts: [3, 4]),
   ),
   CreditProvider(
     key: 'tara',
     name: 'تارا',
-    initials: 'تا',
-    tone: 'deposited',
-    monthly: (isEnabled: true, limit: 3000000),
-    installment: (isEnabled: false, limit: 100000000, counts: [9, 12]),
+    brandLight: Color(0xFFF7EAF6),
+    monthly: (isEnabled: true, limit: null),
+    installment: (isEnabled: false, limit: null, counts: [3, 4]),
+  ),
+  CreditProvider(
+    key: 'azkivam',
+    name: 'ازکی وام',
+    brandLight: Color(0xFFE8EEFF),
+    hasTransparentLogo: true,
+    monthly: (isEnabled: false, limit: null),
+    installment: (isEnabled: true, limit: null, counts: [4]),
   ),
 ];
 
@@ -99,8 +113,6 @@ const List<CreditProvider> creditProviders = [
 const CreditProvider customCreditProvider = CreditProvider(
   key: customCreditProviderKey,
   name: '',
-  initials: '',
-  tone: 'returned',
   monthly: (isEnabled: true, limit: null),
   installment: (isEnabled: false, limit: null, counts: []),
 );

@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/typography.dart';
 
 class BaseCarousel<T> extends StatelessWidget {
-  const BaseCarousel({super.key, required this.items, required this.itemBuilder, this.addItem});
+  const BaseCarousel({super.key, required this.items, required this.itemBuilder, this.addItem, this.isWide});
 
   final List<T> items;
   final Widget Function(BuildContext context, T item) itemBuilder;
@@ -15,11 +15,15 @@ class BaseCarousel<T> extends StatelessWidget {
   /// the add-item slot, after the items
   final Widget? addItem;
 
+  /// An item that may be wider than the others' 300px.
+  final bool Function(T item)? isWide;
+
   @override
   Widget build(BuildContext context) {
     Widget wrap(Widget child) => ConstrainedBox(constraints: const BoxConstraints(maxWidth: 300), child: child);
     final children = [
-      for (final item in items) wrap(itemBuilder(context, item)),
+      for (final item in items)
+        isWide?.call(item) ?? false ? itemBuilder(context, item) : wrap(itemBuilder(context, item)),
       if (addItem != null) wrap(addItem!),
     ];
     return ScrollConfiguration(

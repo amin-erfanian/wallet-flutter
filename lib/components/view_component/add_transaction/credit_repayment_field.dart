@@ -17,8 +17,8 @@ import '../../../utilities/credit_bill_utilities.dart';
 import '../../../utilities/credit_repayment_utilities.dart';
 import '../../../utilities/credit_wallet_utilities.dart';
 import '../../../utilities/data_convertor_utilities.dart';
-import '../../../utilities/get_formatted_date.dart';
 import '../../../utilities/js_values.dart';
+import '../../common/base/base_expand.dart';
 import '../../common/base/base_icon.dart';
 import '../../common/base/base_tab_switcher.dart';
 import '../../common/base/base_text_input_new.dart';
@@ -64,6 +64,7 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
   late final List<int> _countOptions;
   late String _kind;
   late int _count;
+  late String _dueOn;
   String _downPayment = '';
   String _installmentAmount = '';
   Map<String, dynamic>? _source;
@@ -77,6 +78,7 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
         walletId: widget.wallet['id'],
         kind: _kind,
         count: _count,
+        dueOn: _dueOn,
         downPayment: _downPayment,
         installmentAmount: _installmentAmount,
         source: _source,
@@ -99,6 +101,7 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
     }.toList()
       ..sort();
     _count = (initial?.count ?? 0) > 0 ? initial!.count! : (_countOptions.firstOrNull ?? 1);
+    _dueOn = initial?.dueOn ?? dueOnMonthStart;
     _source = initial != null ? initial.source : _findDefaultSource();
     _downPayment = initial?.downPayment ?? '';
     _installmentAmount = initial?.installmentAmount ?? '';
@@ -187,8 +190,6 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
     return own == null ? null : ref.watch(mainCurrencyProvider).mainUnitAmount(own.remaining, widget.wallet['currency']);
   }
 
-  static String _day(String date) => formatJalaaliFullDate(date, showDayName: false, showYear: false);
-
   // a number that can be negative, kept in one piece in the RTL line
   static String _signed(num amount) => '\u2066${formatNumberWithCommas(jsNum(amount))}\u2069';
 
@@ -198,7 +199,7 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
     final purchaseAmount = _purchaseAmount;
     final plan = purchaseAmount == 0
         ? null
-        : getRepaymentPlan(_repayment, wallet: widget.wallet, amount: purchaseAmount, date: widget.date);
+        : getRepaymentPlan(_repayment, amount: purchaseAmount, date: widget.date);
     final remaining = _remaining();
     // the down payment is given back right away
     final usedAmount = _isMonthly ? purchaseAmount : purchaseAmount + (plan?.fee ?? 0) - _downPaymentNumber;
@@ -207,32 +208,31 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
     final value = small.copyWith(fontWeight: FontWeight.w700, color: p.onSurface);
 
     final installments = [for (final i in plan?.credit?['installments'] as List? ?? const []) i as Map];
-    final schedule = <({String date, String label, num amount})>[
-      if (_downPaymentNumber != 0) (date: _day(widget.date), label: 'پیش‌پرداخت', amount: _downPaymentNumber),
-      for (var i = 0; i < installments.length; i++)
-        (
-          date: _day('${installments[i]['dueDate']}'),
-          label: 'قسط ${i + 1} از ${installments.length}',
-          amount: installments[i]['amount'] as num,
-        ),
-    ];
+    // the rows open and close too, when the count changes: there's one for
+    // each installment of the longest plan
+    final rowsCount = math.max(installments.length, _countOptions.lastOrNull ?? 0);
+    Widget scheduleRow(String date, String label, num amount, {required bool isLast}) => Container(
+          padding: EdgeInsets.symmetric(vertical: space(1.5)),
+          decoration: isLast ? null : BoxDecoration(border: Border(bottom: BorderSide(color: p.surfaceContainerHigh))),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: formatDueDay(date), style: TextStyle(color: p.onSurface)),
+                    TextSpan(text: ' · $label'),
+                  ]),
+                  style: small,
+                ),
+              ),
+              SizedBox(width: space(2)),
+              Text(formatNumberWithCommas(amount), style: value),
+            ],
+          ),
+        );
 
-    final lines = [
-      if (_isMonthly)
-        _line('مهلت تسویه', formatSettlementRange(getMonthStart(widget.date, 1), settlementOf(_credit)), small, value)
-      else if (plan?.credit != null) ...[
-        _line('مجموع پرداختی', formatNumberWithCommas(jsNum(purchaseAmount + plan!.fee)), small, value),
-        if (plan.fee != 0)
-          _line('سود / کارمزد', formatNumberWithCommas(plan.fee), small, value.copyWith(color: p.error)),
-      ],
-      if (remaining != null)
-        _line(
-          'اعتبار ${creditKindLabels[_kind]} باقی‌مانده',
-          '${usedAmount != 0 ? '${_signed(remaining)} ← ' : ''}${_signed(remaining - usedAmount)}',
-          small,
-          value.copyWith(color: usedAmount > remaining ? p.error : p.success),
-        ),
-    ];
+    Widget boxLine(String label, String text, TextStyle style) =>
+        Padding(padding: EdgeInsets.only(bottom: space(1)), child: _line(label, text, small, style));
 
     final children = <Widget>[
       Text('روش بازپرداخت', style: PoolatoTypography.vTitleSmall.copyWith(color: p.onSurface)),
@@ -242,83 +242,120 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
           value: _kind,
           onChanged: (kind) => _update(() => _kind = kind),
         ),
-      if (!_isMonthly) ...[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('تعداد اقساط', style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
-            SizedBox(height: space(1.5)),
-            _countButtons(p),
-          ],
-        ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _amountInput(p, 'creditDownPayment', 'پیش‌پرداخت', _downPayment, _setDownPayment)),
-            SizedBox(width: space(2)),
-            Expanded(
-              child: _amountInput(
-                  p, 'creditInstallmentAmount', 'مبلغ هر قسط', _installmentAmount, _setInstallmentAmount),
-            ),
-          ],
-        ),
-        if (_downPaymentNumber != 0)
-          BaseTextInputNew(
-            name: 'creditDownPaymentSource',
-            readOnly: true,
-            onTap: _pickSource,
-            label: 'پیش‌پرداخت از',
-            placeholder: 'انتخاب کنید',
-            value: '${_source?['name'] ?? ''}',
-            append: RotatedBox(quarterTurns: 3, child: BaseIcon('arrow-left', size: 24, color: p.onSurface)),
-            onChanged: (_) {},
-          ),
-        if (plan?.error != null)
-          Text(plan!.error!, style: PoolatoTypography.bodySmall.copyWith(color: p.error))
-        else if (schedule.isNotEmpty)
+      BaseExpand(
+        isOpen: !_isMonthly,
+        builder: () => columnWithGaps(space(3), [
           Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final payment in schedule)
-                Container(
-                  padding: EdgeInsets.symmetric(vertical: space(1.5)),
-                  decoration: payment == schedule.last
-                      ? null
-                      : BoxDecoration(border: Border(bottom: BorderSide(color: p.surfaceContainerHigh))),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text.rich(
-                          TextSpan(children: [
-                            TextSpan(text: payment.date, style: TextStyle(color: p.onSurface)),
-                            TextSpan(text: ' · ${payment.label}'),
-                          ]),
-                          style: small,
-                        ),
-                      ),
-                      SizedBox(width: space(2)),
-                      Text(formatNumberWithCommas(payment.amount), style: value),
-                    ],
-                  ),
+              Text('تعداد اقساط', style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
+              SizedBox(height: space(1.5)),
+              _countButtons(p),
+            ],
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text('سررسید اقساط', style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
+              SizedBox(height: space(1.5)),
+              BaseTabSwitcher(
+                tabs: [for (final e in creditDueOnLabels.entries) (key: e.key, label: e.value)],
+                value: _dueOn,
+                onChanged: (dueOn) => _update(() => _dueOn = dueOn),
+              ),
+            ],
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _amountInput(p, 'creditDownPayment', 'پیش‌پرداخت', _downPayment, _setDownPayment)),
+              SizedBox(width: space(2)),
+              Expanded(
+                child: _amountInput(
+                    p, 'creditInstallmentAmount', 'مبلغ هر قسط', _installmentAmount, _setInstallmentAmount),
+              ),
+            ],
+          ),
+          BaseExpand(
+            isOpen: _downPaymentNumber != 0,
+            builder: () => BaseTextInputNew(
+              name: 'creditDownPaymentSource',
+              readOnly: true,
+              onTap: _pickSource,
+              label: 'پیش‌پرداخت از',
+              placeholder: 'انتخاب کنید',
+              value: '${_source?['name'] ?? ''}',
+              append: RotatedBox(quarterTurns: 3, child: BaseIcon('arrow-left', size: 24, color: p.onSurface)),
+              onChanged: (_) {},
+            ),
+          ),
+          BaseExpand(
+            isOpen: plan?.error != null,
+            builder: () => Text(plan!.error!, style: PoolatoTypography.bodySmall.copyWith(color: p.error)),
+          ),
+          BaseExpand(
+            isOpen: plan?.error == null && (_downPaymentNumber != 0 || installments.isNotEmpty),
+            builder: () => Column(
+              children: [
+                BaseExpand(
+                  isOpen: _downPaymentNumber != 0,
+                  builder: () => scheduleRow(widget.date, 'پیش‌پرداخت', _downPaymentNumber, isLast: installments.isEmpty),
                 ),
-            ],
+                for (var i = 0; i < rowsCount; i++)
+                  BaseExpand(
+                    isOpen: i < installments.length,
+                    builder: () => scheduleRow(
+                      '${installments[i]['dueDate']}',
+                      'قسط ${i + 1} از ${installments.length}',
+                      installments[i]['amount'] as num,
+                      isLast: i == installments.length - 1,
+                    ),
+                  ),
+              ],
+            ),
           ),
-      ],
-      if (lines.isNotEmpty)
-        Container(
-          padding: EdgeInsets.symmetric(vertical: space(2.5), horizontal: space(3)),
-          decoration: BoxDecoration(color: p.surfaceContainerLow, borderRadius: BorderRadius.circular(Radii.r3x)),
-          child: Column(
-            children: [
-              for (var i = 0; i < lines.length; i++) ...[if (i > 0) SizedBox(height: space(1)), lines[i]],
-            ],
-          ),
+        ]),
+      ),
+      Container(
+        padding: EdgeInsets.symmetric(vertical: space(2.5), horizontal: space(3)),
+        decoration: BoxDecoration(color: p.surfaceContainerLow, borderRadius: BorderRadius.circular(Radii.r3x)),
+        child: Column(
+          children: [
+            BaseExpand(
+              isOpen: _isMonthly,
+              builder: () => boxLine('سررسید', formatDueDay(getMonthStart(widget.date, 1)), value),
+            ),
+            BaseExpand(
+              isOpen: !_isMonthly && plan?.credit != null,
+              builder: () => Column(
+                children: [
+                  boxLine('مجموع پرداختی', formatNumberWithCommas(jsNum(purchaseAmount + plan!.fee)), value),
+                  BaseExpand(
+                    isOpen: plan.fee != 0,
+                    builder: () =>
+                        boxLine('سود / کارمزد', formatNumberWithCommas(plan.fee), value.copyWith(color: p.error)),
+                  ),
+                ],
+              ),
+            ),
+            if (remaining != null)
+              _line(
+                'اعتبار ${creditKindLabels[_kind]} باقی‌مانده',
+                '${usedAmount != 0 ? '${_signed(remaining)} ← ' : ''}${_signed(remaining - usedAmount)}',
+                small,
+                value.copyWith(color: usedAmount > remaining ? p.error : p.success),
+              ),
+          ],
         ),
-      if (!_isMonthly && plan?.credit != null)
-        Text(
+      ),
+      BaseExpand(
+        isOpen: !_isMonthly && plan?.credit != null,
+        builder: () => Text(
           '${_downPaymentNumber != 0 ? 'پیش‌پرداخت به‌صورت انتقال از ${_source != null ? '«${_source!['name']}»' : 'کیف پول انتخابی'} ثبت می‌شود و ' : ''}'
           'هر قسط به قبض ماه خودش در ${widget.wallet['name']} اضافه می‌شود.',
           style: TextStyle(fontFamily: kFontFamily, fontSize: 11, height: 16 / 11, color: p.onSurfaceVariant),
         ),
+      ),
     ];
 
     return Container(
@@ -328,12 +365,7 @@ class _CreditRepaymentFieldState extends ConsumerState<CreditRepaymentField> {
         border: Border.all(color: p['surface-outline-variant']),
         borderRadius: BorderRadius.circular(space(4)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < children.length; i++) ...[if (i > 0) SizedBox(height: space(3)), children[i]],
-        ],
-      ),
+      child: columnWithGaps(space(3), children),
     );
   }
 

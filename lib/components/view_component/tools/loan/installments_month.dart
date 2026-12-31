@@ -18,7 +18,6 @@ import '../../../../stores/resource/resource_notifier.dart' show creditWalletsPr
 import '../../../../stores/transaction/transaction_notifier.dart' show creditStatementsProvider;
 import '../../../../theme/poolato_colors.dart';
 import '../../../../theme/typography.dart';
-import '../../../../utilities/credit_wallet_utilities.dart';
 import '../../../../utilities/data_convertor_utilities.dart';
 import '../../../../utilities/jalaali_calculations.dart';
 import '../../../../utilities/js_values.dart';
@@ -83,7 +82,6 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
           'currency': wallet['currency'],
           'amount': bill.remaining != 0 ? bill.remaining : bill.amount,
           'date': bill.dueDate,
-          'rangeText': formatSettlementRange(bill.dueDate, settlementOf(wallet['credit'])),
           'currentPayment': 1,
           'totalPaymentsCount': 1,
           'paidPayments': [if (bill.remaining == 0) 1],
@@ -512,7 +510,7 @@ class _InstallmentsMonthState extends ConsumerState<InstallmentsMonth> {
                     SizedBox(height: space(0.5)),
                     Text(
                         creditWallet != null
-                            ? 'مهلت ${item['rangeText']}'
+                            ? 'سررسید ${_dayAndMonth('${item['date']}')}'
                             : 'قسط ${item['currentPayment']} از ${item['totalPaymentsCount']} · ${_dayAndMonth('${item['date']}')}',
                         style: PoolatoTypography.bodySmall.copyWith(color: p.onSurfaceVariant)),
                   ],

@@ -319,7 +319,14 @@ Upstream changes from the 1.24.3 pull that land in them (port the new versions d
 - Phase 13: saderat SMS sample/handler change (`bank-sms-handlers.test.js`)
 
 ## Client sync log
-The Flutter port follows `client` commit **426b0bc2** (develop, v2.2.0, versionCode 76; Flutter is 2.2.0+77). After the next pull, diff from there: `git -C <client> diff --stat 426b0bc2 HEAD`, apply what touches ported code, and move this marker.
+The Flutter port follows `client` commit **7346959a** (develop, v2.2.2; Flutter is still 2.2.0+77). After the next pull, diff from there: `git -C <client> diff --stat 7346959a HEAD`, apply what touches ported code, and move this marker.
+- 2026-12-31 (session 12; automated tests only, device test pending): 426b0bc2..7346959a (2.2.0 → 2.2.2). Applied:
+  - **credit wallets have no settlement days**: a purchase in installments has `credit.dueOn` ('month-start', the default, or 'purchase-day'); monthly ones are due on the next month's 1st. Installments saved without `dueOn` count as due on their month's 1st. A bill is due with its first unpaid part.
+  - **wallet form**: previous installments can't be entered anymore (an older wallet keeps its own); the monthly debt is due on the 1st or a month after a picked date (`opening.monthlyDate`).
+  - **`base_expand.dart`** (`BaseExpand`, `columnWithGaps`): fields open and close smoothly in the wallet form and the credit purchase form.
+  - **dashboard**: credit wallets are last in the wallets carousel (`credit_resource_component.dart`).
+  - **service logos** (`assets/images/credit-wallet/`), the azkivam service, new presets, services in a sideways list.
+  - Not applied: the carousel's desktop grid.
 - 2026-12-30 (session 11; automated tests only, device test pending): 91af2c56..426b0bc2 (2.1.1 → 2.2.0). Applied:
   - **credit wallets**: add/edit form (`add_credit_resource.dart`, state in `credit_form.dart`), the wallets page's type filters and credit list, the wallet's page (`/tools/resources/credit/:id`: next bill and its payment, later bills, installment purchases, reminders, terms), purchases in the add and edit forms (`credit_repayment_field.dart`), monthly bills among the installments, payment reminders ('credit' target, 3 at most) also on the reminders page.
   - **dashboard**: the header's icons use the header icon color.

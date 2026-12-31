@@ -27,8 +27,10 @@ import '../../stores/resource/resource_notifier.dart';
 import '../../stores/user/user_notifier.dart';
 import '../../theme/poolato_colors.dart';
 import '../../theme/typography.dart';
+import '../../utilities/credit_wallet_utilities.dart' show isCreditWallet;
 import '../../utilities/data_convertor_utilities.dart';
 import '../add_resource/add_resource_view.dart';
+import '../tools/resources/credit_wallet_detail.dart' show openCreditWalletDetail;
 import '../tools/resources/currencies_breakdown.dart';
 import '../tools/resources/resource_detail.dart' show openResourceDetail;
 import 'dashboard_widgets.dart';
@@ -74,7 +76,9 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
       ref.read(userProvider.notifier).patch({'widgets': widgets});
 
   // a wallet's own page, with its transactions
-  void _showResourceTransactions(Map<String, dynamic> resource) => openResourceDetail(context, resource['id']);
+  void _showResourceTransactions(Map<String, dynamic> resource) => isCreditWallet(resource)
+      ? openCreditWalletDetail(context, resource['id'])
+      : openResourceDetail(context, resource['id']);
 
   void _goToSettings() => context.pushNamed(RouteNames.dashboardSettings);
 
@@ -102,7 +106,8 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final sortedResources = ref.watch(sortedResourcesProvider);
+    // credit wallets come last; they aren't part of the total balance
+    final carouselResources = [...ref.watch(sortedResourcesProvider), ...ref.watch(creditWalletsProvider)];
     final totalBalance = ref.watch(totalBalanceProvider);
     final mainCurrency = ref.watch(mainCurrencyProvider);
     final activeWidgets = [
@@ -170,7 +175,7 @@ class _DashboardViewState extends ConsumerState<DashboardView> {
                           ),
                         ),
                         ResourceCarousel(
-                          resourceList: sortedResources,
+                          resourceList: carouselResources,
                           onCreateResource: () => showAddResourceFlow(context, ref),
                           onResourceTap: _showResourceTransactions,
                         ),

@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../components/common/base/base_bottom_sheet.dart';
+import '../../components/common/base/base_expand.dart';
 import '../../components/common/base/base_icon.dart';
 import '../../components/common/base/base_sheet_header.dart';
 import '../../components/common/base/base_tab_switcher.dart';
@@ -247,8 +248,9 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
         append: const _SelectChevron(),
         onChanged: (_) {},
       ),
-      if (m.isCreditPurchase)
-        CreditRepaymentField(
+      BaseExpand(
+        isOpen: m.isCreditPurchase,
+        builder: () => CreditRepaymentField(
           key: ValueKey(m.resource!['id']),
           wallet: m.resource!,
           amount: m.amount,
@@ -258,6 +260,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
           transactionId: m.transactionId,
           onChanged: (repayment) => m.repayment = repayment,
         ),
+      ),
       if (m.type == 'transfer')
         BaseTextInputNew(
           name: 'destination',
@@ -321,15 +324,7 @@ class _TransactionFormState extends ConsumerState<TransactionForm> {
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(space(4), space(2), space(4), 0),
                   sliver: SliverToBoxAdapter(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var i = 0; i < fields.length; i++) ...[
-                          if (i > 0) SizedBox(height: space(5)),
-                          fields[i],
-                        ],
-                      ],
-                    ),
+                    child: columnWithGaps(space(5), fields),
                   ),
                 ),
                 SliverFillRemaining(
